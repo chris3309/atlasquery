@@ -1,0 +1,811 @@
+import { examples, prepareOverpassRequest, templateQuery } from './query.js';
+import { aiInstructions, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
+import { readOverpassResponse } from './overpass.js';
+
+const byId = id => document.getElementById(id);
+const query = byId('query-text');
+const prompt = byId('prompt');
+const run = byId('run');
+const generate = byId('generate');
+const mapElement = byId('map');
+const mapPanel = mapElement.parentElement;
+const home = [37.7705, -122.433];
+const pageSize = 5;
+const globalServer = 'https://overpass.private.coffee/api/interpreter';
+const regionOrigin = 'https://ovp.dresel.systems';
+const servers = {
+  auto: { label: 'Automatic' },
+  global: { label: 'Global · Private.coffee', url: globalServer },
+  north: { label: 'North America · Dresel', url: regionOrigin + '/api-na/interpreter' },
+  central: { label: 'Central America · Dresel', url: regionOrigin + '/api-ca/interpreter' },
+  south: { label: 'South America · Dresel', url: regionOrigin + '/api-sa/interpreter' },
+  europe: { label: 'Europe · Dresel', url: regionOrigin + '/api/interpreter' },
+  asia: { label: 'Asia · Dresel', url: regionOrigin + '/api-as/interpreter' },
+  africa: { label: 'Africa · Dresel', url: regionOrigin + '/api-af/interpreter' },
+  oceania: { label: 'Oceania · Dresel', url: regionOrigin + '/api-oc/interpreter' }
+};
+const historyKey = 'atlas-query-history-v1';
+
+let payload = null;
+let features = [];
+let elements = [];
+let selected = null;
+let page = 0;
+let controller = null;
+let aiMode = 'Templates';
+let toastTimer;
+let serverChoice = 'auto';
+let basemap = 'dark';
+let vectorMap;
+let vectorLoadTimer;
+let useRasterStreets = false;
+let samplePending = true;
+let generatedPlan = null;
+const resolvedAreas = new Map();
+const layers = new Map();
+
+const map = L.map(mapElement, { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView(home, 13);
+map.attributionControl.setPrefix(false);
+const osmAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
+const openFreeMapAttribution = '<a href="https://openfreemap.org/">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> ' + osmAttribution;
+const raster = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+  maxZoom: 19,
+  attribution: osmAttribution,
+  referrerPolicy: 'strict-origin-when-cross-origin'
+});
+const satellite = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', {
+  className: 'atlas-satellite-tiles',
+  maxNativeZoom: 14,
+  maxZoom: 19,
+  attribution: '<a href="https://cloudless.eox.at/">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017) | ' + osmAttribution
+});
+const overlay = L.featureGroup().addTo(map);
+L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
+
+function showBasemapStatus(message = '') {
+  const status = byId('map-alert');
+  status.textContent = message;
+  status.hidden = !message;
+}
+
+function removeVectorBasemap() {
+  clearTimeout(vectorLoadTimer);
+  if (vectorMap) {
+    map.removeLayer(vectorMap);
+    vectorMap = null;
+  }
+}
+
+function rasterFallback() {
+  removeVectorBasemap();
+  useRasterStreets = true;
+  mapElement.classList.add('raster-base');
+  raster.addTo(map);
+}
+
+for (const [layer, error] of [[raster, 'Basemap temporarily unavailable'], [satellite, 'Satellite imagery temporarily unavailable']]) {
+  layer.on('tileerror', () => {
+    if (map.hasLayer(layer)) showBasemapStatus(error);
+  });
+  layer.on('tileload', () => {
+    if (map.hasLayer(layer)) showBasemapStatus();
+  });
+}
+
+function showStreetBasemap() {
+  if (useRasterStreets) {
+    mapElement.classList.add('raster-base');
+    raster.addTo(map);
+    return;
+  }
+
+  const style = 'https://tiles.openfreemap.org/styles/' + (basemap === 'light' ? 'positron' : 'dark');
+  if (vectorMap) {
+    vectorMap.getMaplibreMap().setStyle(style);
+    return;
+  }
+
+  try {
+    const context = document.createElement('canvas').getContext('webgl2');
+    if (!context) throw new Error('WebGL 2 is unavailable');
+    context.getExtension('WEBGL_lose_context')?.loseContext();
+    vectorMap = L.maplibreGL({
+      style,
+      attributionControl: { customAttribution: openFreeMapAttribution },
+      padding: 0.1
+    }).addTo(map);
+    const base = vectorMap.getMaplibreMap();
+    vectorLoadTimer = setTimeout(() => {
+      if (!base.loaded()) rasterFallback();
+    }, 14000);
+    base.once('load', () => {
+      clearTimeout(vectorLoadTimer);
+      showBasemapStatus();
+    });
+  } catch {
+    rasterFallback();
+  }
+}
+
+function setBasemap(next) {
+  if (next === basemap) return;
+  const fromSatellite = basemap === 'satellite';
+  basemap = next;
+  mapElement.classList.toggle('light', basemap === 'light');
+  if (basemap === 'satellite') {
+    removeVectorBasemap();
+    map.removeLayer(raster);
+    mapElement.classList.remove('raster-base');
+    showBasemapStatus('Loading satellite imagery…');
+    satellite.addTo(map);
+  } else {
+    if (fromSatellite) {
+      map.removeLayer(satellite);
+      showBasemapStatus('Loading basemap…');
+    }
+    showStreetBasemap();
+  }
+}
+
+showStreetBasemap();
+
+function showMessage(id, content = '', error = false) {
+  const node = byId(id);
+  node.classList.toggle('error', error);
+  node.hidden = !content;
+  node.textContent = content;
+}
+
+function toast(content) {
+  const node = byId('toast');
+  clearTimeout(toastTimer);
+  node.textContent = content;
+  node.hidden = false;
+  toastTimer = setTimeout(() => { node.hidden = true; }, 2600);
+}
+
+function element(tag, className, content) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (content != null) node.textContent = content;
+  return node;
+}
+
+function updateEditor() {
+  const source = query.value;
+  const token = /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\{\{\s*bbox\s*\}\}|\b(?:out|json|geom|center|nwr|node|way|relation|rel|timeout|around|area|skel|body)\b|\b\d+(?:\.\d+)?\b)/gi;
+  const fragment = document.createDocumentFragment();
+  let end = 0;
+  for (const match of source.matchAll(token)) {
+    const text = match[0];
+    fragment.append(document.createTextNode(source.slice(end, match.index)));
+    const part = text.startsWith('//') ? 'comment' : text.startsWith('{{') ? 'macro' :
+      /^['"]/.test(text) ? 'string' : /^\d/.test(text) ? 'number' : 'keyword';
+    fragment.append(element('span', `code-${part}`, text));
+    end = match.index + text.length;
+  }
+  fragment.append(document.createTextNode(source.slice(end) + '\n'));
+  byId('highlight').replaceChildren(fragment);
+  byId('line-numbers').textContent = source.split('\n').map((_, index) => index + 1).join('\n');
+  scrollEditor();
+}
+
+function scrollEditor() {
+  byId('highlight').scrollTop = query.scrollTop;
+  byId('highlight').scrollLeft = query.scrollLeft;
+  byId('line-numbers').scrollTop = query.scrollTop;
+}
+
+function setQuery(value, plan = null) {
+  generatedPlan = plan;
+  query.value = value;
+  query.scrollTo(0, 0);
+  updateEditor();
+  showMessage('run-message');
+}
+
+function setExample(key) {
+  const example = examples[key];
+  prompt.value = example.prompt;
+  setQuery(example.query);
+  showMessage('generate-message');
+}
+
+function setMode(mode) {
+  aiMode = mode;
+  byId('ai-mode').textContent = mode;
+}
+
+async function getCloudMode() {
+  const response = await fetch('/api/status', { signal: AbortSignal.timeout(4000) });
+  if (response.ok && (await response.json()).cloud) setMode('OpenAI');
+}
+
+const nanoOptions = {
+  expectedInputs: [{ type: 'text', languages: ['en'] }],
+  expectedOutputs: [{ type: 'text', languages: ['en'] }]
+};
+
+async function initializeAssistant() {
+  if (globalThis.LanguageModel) {
+    try {
+      const available = await LanguageModel.availability(nanoOptions);
+      if (available !== 'unavailable') setMode('On-device AI');
+    } catch {
+      // Templates are available even when the browser model is disabled.
+    }
+  }
+  await getCloudMode().catch(() => {});
+}
+
+async function interpretSearch(description, source, hasTemplate) {
+  if (source === 'OpenAI') {
+    const response = await fetch('/api/generate', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ prompt: description }),
+      signal: AbortSignal.timeout(25000)
+    });
+    const result = await response.json();
+    if (!response.ok) {
+      throw new Error(response.status === 422 && result.error ? result.error : 'The AI provider is unavailable. Try again shortly.');
+    }
+    return result.intent;
+  }
+
+  const signal = AbortSignal.timeout(hasTemplate ? 8000 : 35000);
+  const session = await LanguageModel.create({
+    ...nanoOptions,
+    signal,
+    initialPrompts: [{ role: 'system', content: aiInstructions }],
+    monitor(monitor) {
+      monitor.addEventListener('downloadprogress', () => {
+        showMessage('generate-message', 'Downloading the browser’s AI model…');
+      });
+    }
+  });
+  try {
+    return parseQueryIntent(await session.prompt(description, {
+      responseConstraint: queryIntentSchema, omitResponseConstraintInput: true, signal
+    }));
+  } finally {
+    session.destroy();
+  }
+}
+
+async function resolveArea(place) {
+  const key = place.trim().toLowerCase();
+  if (resolvedAreas.has(key)) return resolvedAreas.get(key);
+  const lookup = compileAreaLookup(place);
+  const localEndpoint = regionalEndpoint(viewport());
+  const endpoints = servers[serverChoice].url ? [servers[serverChoice].url] : [...new Set([globalServer, localEndpoint].filter(Boolean))];
+  const result = await requestOverpass(lookup, endpoints, AbortSignal.timeout(25000), 12000);
+  if (result.remark) throw new Error('The boundary lookup did not complete. Try again or select a different Overpass server.');
+  const matches = new Map(result.elements.flatMap(item => {
+    const { minlat, minlon, maxlat, maxlon } = item.bounds || {};
+    const bounds = [minlat, minlon, maxlat, maxlon];
+    return item.type === 'relation' && Number.isSafeInteger(item.id) && item.id > 0 &&
+      item.tags?.boundary === 'administrative' && validBounds(bounds)
+      ? [[item.id, { id: item.id, name: item.tags.name || place, bounds }]] : [];
+  }));
+  if (!matches.size) throw new Error(`No exact administrative boundary matched “${place}” on the selected server. Add its jurisdiction or choose another server.`);
+  if (matches.size !== 1) throw new Error(`More than one boundary matched “${place}”. Include its state or country after a comma.`);
+  const area = matches.values().next().value;
+  if (resolvedAreas.size >= 25) resolvedAreas.delete(resolvedAreas.keys().next().value);
+  resolvedAreas.set(key, area);
+  return area;
+}
+
+function fitArea([south, west, north, east]) {
+  map.fitBounds([[south, west], [north, east < west ? east + 360 : east]], { maxZoom: 15 });
+}
+
+async function generateQuery() {
+  const description = prompt.value.trim();
+  if (!description) {
+    showMessage('generate-message', 'Describe the features you want to find.', true);
+    prompt.focus();
+    return;
+  }
+  generate.disabled = true;
+  const template = templateQuery(description);
+  const source = aiMode;
+  let intent;
+  try {
+    if (source !== 'Templates') {
+      showMessage('generate-message', 'Interpreting your search…');
+      intent = await interpretSearch(description, source, Boolean(template));
+    }
+    if (prompt.value.trim() !== description) return;
+    if (intent && intent.status !== 'query') {
+      showMessage('generate-message', intent.message, true);
+      return;
+    }
+    if (intent) {
+      const { plan } = intent;
+      if (plan.scope !== 'viewport') showMessage('generate-message', 'Looking up the administrative boundary…');
+      const area = plan.scope === 'viewport' ? null : await resolveArea(plan.place);
+      if (prompt.value.trim() !== description) return;
+      const compiled = compileQueryPlan(plan, viewport(), area);
+      setQuery(compiled.query, { plan, area });
+      if (plan.scope === 'area') fitArea(area.bounds);
+      showMessage('generate-message', area ? `Query ready for ${area.name}. Review it, then run it.` : 'Query ready to review and run.');
+    } else if (template) {
+      setQuery(template);
+      showMessage('generate-message', 'Template query ready to review and run.');
+    } else {
+      showMessage('generate-message', 'Describe a common mapped feature, select an example, or enter Overpass QL directly.', true);
+    }
+  } catch (error) {
+    if (prompt.value.trim() !== description) return;
+    if (template && !intent) {
+      setQuery(template);
+      showMessage('generate-message', 'Template query ready to review and run.');
+    } else {
+      showMessage('generate-message', error.name === 'TimeoutError' ? 'The query assistant timed out. Try again.' : error.message, true);
+    }
+  } finally {
+    if (prompt.value.trim() !== description) showMessage('generate-message', 'Generate again to use the updated description.');
+    generate.disabled = false;
+  }
+}
+
+function viewport() {
+  const bounds = map.getBounds();
+  const west = bounds.getWest();
+  const east = bounds.getEast();
+  if (east - west >= 360) return [bounds.getSouth(), -180, bounds.getNorth(), 180];
+  return [
+    bounds.getSouth(), L.Util.wrapNum(west, [-180, 180], true),
+    bounds.getNorth(), L.Util.wrapNum(east, [-180, 180], true)
+  ];
+}
+
+function updateRun(working) {
+  run.querySelector('use').setAttribute('href', working ? '#i-stop' : '#i-play');
+  run.querySelector('span').textContent = working ? 'Cancel query' : 'Run query';
+  run.querySelector('kbd').hidden = working;
+}
+
+function regionalEndpoint(bounds) {
+  if (!bounds) return null;
+  const [south, west, north, east] = bounds;
+  return south >= 25 && north <= 73 && west >= -168 && east <= -52 && west < east ? servers.north.url : null;
+}
+
+function endpointOrder(bounds) {
+  if (servers[serverChoice].url) return [servers[serverChoice].url];
+  const regional = regionalEndpoint(bounds);
+  return regional ? [regional, globalServer] : [globalServer];
+}
+
+async function requestOverpass(expanded, endpoints, signal, serverTimeout = 30000) {
+  for (const [index, url] of endpoints.entries()) {
+    try {
+      const response = await fetch(url, {
+        method: 'POST',
+        body: new URLSearchParams({ data: expanded }),
+        signal: endpoints.length > 1 ? AbortSignal.any([signal, AbortSignal.timeout(serverTimeout)]) : signal
+      });
+      return await readOverpassResponse(response);
+    } catch (error) {
+      const retryable = error.retryable || error.name === 'TimeoutError' || error instanceof TypeError;
+      if (signal.aborted || index === endpoints.length - 1 || !retryable) throw error;
+    }
+  }
+}
+
+async function runQuery() {
+  if (controller) {
+    controller.abort();
+    return;
+  }
+  let prepared;
+  let compiled;
+  const savedPlan = generatedPlan;
+  const bounds = viewport();
+  const description = prompt.value.trim();
+  try {
+    if (savedPlan) {
+      compiled = compileQueryPlan(savedPlan.plan, bounds, savedPlan.area);
+      if (query.value !== compiled.query) setQuery(compiled.query, savedPlan);
+    }
+    prepared = prepareOverpassRequest(query.value, bounds);
+  } catch (error) {
+    showMessage('run-message', error.message, true);
+    return;
+  }
+  const source = query.value;
+  const endpoints = endpointOrder(compiled?.bounds ?? (prepared.usesViewport ? bounds : null));
+  controller = new AbortController();
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(55000)]);
+  samplePending = false;
+  updateRun(true);
+  showMessage('run-message', 'Waiting for Overpass…');
+  mapPanel.classList.remove('map-moved');
+  try {
+    const result = await requestOverpass(prepared.query, endpoints, signal);
+    if (result.remark && !result.elements.length) throw new Error(`Overpass did not complete the query. ${String(result.remark).slice(0, 300)}`);
+    const atLimit = compiled?.limit && result.elements.length >= compiled.limit;
+    updateResults(result, result.remark ? 'Partial results' : atLimit ? 'Output limit reached' : 'Live data');
+    if (!result.remark) rememberQuery({ source, description, time: Date.now(), generated: savedPlan });
+    const matchCount = countedFeatures(result);
+    showMessage('run-message', result.remark
+      ? `Overpass returned partial results. ${String(result.remark).slice(0, 220)}`
+      : atLimit ? `Output reached ${compiled.limit.toLocaleString()} features. Narrow the search or ask for a count.`
+        : matchCount === 0 ? 'The query completed with zero mapped matches. Check the scope and filters.' : '', Boolean(result.remark));
+  } catch (error) {
+    const message = error.name === 'AbortError' ? 'Query canceled.' :
+      error.name === 'TimeoutError' ? 'The request timed out. Try a smaller map area.' :
+      error instanceof TypeError || error instanceof SyntaxError ? 'Could not read a response from Overpass. Check your connection or try again.' : error.message;
+    showMessage('run-message', message, error.name !== 'AbortError');
+  } finally {
+    controller = null;
+    updateRun(false);
+  }
+}
+
+function countedFeatures(result) {
+  const count = result.elements.length === 1 && result.elements[0].type === 'count' ? result.elements[0].tags?.total : null;
+  return count != null && /^\d+$/.test(String(count)) ? Number(count) : result.elements.length;
+}
+
+function keyFor(item) {
+  return `${item.type}/${item.id}`;
+}
+
+function coordinates(item) {
+  if (Number.isFinite(item.lat) && Number.isFinite(item.lon)) return [item.lat, item.lon];
+  if (Number.isFinite(item.center?.lat) && Number.isFinite(item.center?.lon)) return [item.center.lat, item.center.lon];
+  const layer = layers.get(keyFor(item));
+  if (layer?.getLatLng) {
+    const point = layer.getLatLng();
+    return [point.lat, point.lng];
+  }
+  if (layer?.getBounds?.().isValid()) {
+    const center = layer.getBounds().getCenter();
+    return [center.lat, center.lng];
+  }
+  return null;
+}
+
+function featureName(item) {
+  return item.tags?.name || item.tags?.['name:en'] || (item.id ? `Unnamed ${item.type}` : 'Count summary');
+}
+
+function mainTag(item) {
+  const tags = item.tags || {};
+  const key = ['amenity', 'leisure', 'highway', 'shop', 'tourism', 'railway', 'natural', 'landuse', 'building', 'route', 'boundary']
+    .find(name => tags[name] != null) ?? Object.keys(tags).find(name => name !== 'name' && !name.startsWith('name:'));
+  return key ? `${key}=${tags[key]}` : '—';
+}
+
+function popupFor(item) {
+  const container = element('div');
+  container.append(element('h3', null, featureName(item)));
+  const location = coordinates(item);
+  if (location) {
+    const url = new URL('https://www.google.com/maps/search/');
+    url.searchParams.set('api', '1');
+    url.searchParams.set('query', location.join(','));
+    const link = element('a', 'popup-maps-link', 'Open in Google Maps');
+    link.href = url.href;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    container.append(link);
+  }
+  const tags = element('dl');
+  for (const [key, value] of Object.entries(item.tags || {}).slice(0, 30)) {
+    tags.append(element('dt', null, key), element('dd', null, value));
+  }
+  container.append(tags);
+  if (/^(node|way|relation)$/.test(item.type) && Number.isInteger(item.id) && item.id > 0) {
+    const link = element('a', null, `View OSM ${item.type} ${item.id}`);
+    link.href = `https://www.openstreetmap.org/${item.type}/${item.id}`;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    container.append(link);
+  }
+  return container;
+}
+
+function selectResult(key, move) {
+  selected = key;
+  renderRows();
+  const layer = layers.get(key);
+  if (move && layer) {
+    const center = layer.getLatLng ? layer.getLatLng() : layer.getBounds().getCenter();
+    if (!map.getBounds().pad(-0.1).contains(center)) map.panTo(center);
+    layer.openPopup();
+  }
+}
+
+const lineStyle = { color: '#5debce', weight: 2.4, fillColor: '#50cdb0', fillOpacity: .24 };
+const pointStyle = {
+  color: '#aff9e9', fillColor: '#53e0bf', fillOpacity: .92, weight: 1, radius: 4.4, className: 'atlas-marker'
+};
+
+function updateResults(next, label) {
+  payload = next;
+  elements = [...new Map(payload.elements.map((item, index) => [
+    item.id == null ? `summary-${index}` : keyFor(item), item
+  ])).values()];
+  const index = new Map(elements.filter(item => item.id != null).map(item => [keyFor(item), item]));
+  const converted = osmtogeojson(next, { flatProperties: false });
+  features = converted.features.filter(feature => index.has(feature.id));
+  const available = new Set(features.map(feature => feature.id));
+  for (const [key, item] of index) {
+    if (available.has(key)) continue;
+    const center = item.center;
+    if (!Number.isFinite(center?.lat) || !Number.isFinite(center?.lon)) continue;
+    features.push({
+      type: 'Feature',
+      id: key,
+      properties: { type: item.type, id: item.id, tags: item.tags ?? {}, geometryFallback: 'center' },
+      geometry: { type: 'Point', coordinates: [center.lon, center.lat] }
+    });
+  }
+  overlay.clearLayers();
+  layers.clear();
+  selected = null;
+  page = 0;
+  byId('filter-results').value = '';
+  for (const feature of features) {
+    const original = index.get(feature.id);
+    const layer = L.geoJSON(feature, {
+      style: lineStyle,
+      pointToLayer: (_, latlng) => L.circleMarker(latlng, pointStyle)
+    });
+    const children = layer.getLayers();
+    if (!children.length) continue;
+    const target = children.length === 1 ? children[0] : layer;
+    if (target.getBounds && !target.getBounds().isValid()) continue;
+    target.bindPopup(() => popupFor(original));
+    target.on('click', () => selectResult(feature.id, false));
+    overlay.addLayer(target);
+    layers.set(feature.id, target);
+  }
+  byId('result-count').textContent = countedFeatures(payload).toLocaleString();
+  byId('source-label').textContent = label;
+  byId('export').disabled = !features.length;
+  if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
+  renderRows();
+}
+
+function renderRows() {
+  const filter = byId('filter-results').value.trim().toLocaleLowerCase();
+  const filtered = filter ? elements.filter(item =>
+    `${featureName(item)} ${mainTag(item)} ${keyFor(item)}`.toLocaleLowerCase().includes(filter)
+  ) : elements;
+  const offset = page * pageSize;
+  const rows = filtered.slice(offset, offset + pageSize).map(item => {
+    const key = keyFor(item);
+    const row = element('tr', selected === key ? 'is-selected' : null);
+    const name = element('button', 'row-name', featureName(item));
+    name.disabled = !layers.has(key);
+    name.addEventListener('click', () => selectResult(key, true));
+    const coord = coordinates(item);
+    const tag = element('span', 'osm-tag', mainTag(item));
+    [name, tag, element('span', 'element', item.type), coord ? coord.map(number => number.toFixed(5)).join(', ') : '—'].forEach(value => {
+      const cell = element('td');
+      cell.append(value);
+      row.append(cell);
+    });
+    return row;
+  });
+  if (!rows.length) {
+    const row = element('tr');
+    const cell = element('td', null, filter ? 'No results match the filter.' : 'No results to display.');
+    cell.colSpan = 4;
+    row.append(cell);
+    rows.push(row);
+  }
+  byId('result-rows').replaceChildren(...rows);
+  byId('page-info').textContent = filtered.length
+    ? `${offset + 1}–${Math.min(offset + pageSize, filtered.length)} of ${filtered.length.toLocaleString()} results`
+    : '0 results';
+  byId('previous').disabled = page === 0;
+  byId('next').disabled = offset + pageSize >= filtered.length;
+}
+
+function renderRaw() {
+  byId('raw-json').textContent = payload ? JSON.stringify(payload, null, 2) : 'No query results yet.';
+}
+
+function setTab(view) {
+  const table = view === 'table';
+  for (const [id, active] of [['table', table], ['json', !table]]) {
+    const tab = byId(`tab-${id}`);
+    tab.setAttribute('aria-selected', String(active));
+    tab.tabIndex = active ? 0 : -1;
+    byId(`${id}-panel`).hidden = !active;
+  }
+  byId('filter-results').parentElement.hidden = !table;
+  if (!table) renderRaw();
+}
+
+function exportResults() {
+  if (!features.length) return;
+  const data = { type: 'FeatureCollection', attribution: '© OpenStreetMap contributors, https://www.openstreetmap.org/copyright', features };
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/geo+json' }));
+  const link = element('a');
+  link.href = url;
+  link.download = 'atlas-query-results.geojson';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`Exported ${features.length.toLocaleString()} features with geometry`);
+}
+
+function readHistory() {
+  try {
+    const stored = JSON.parse(localStorage.getItem(historyKey) || '[]');
+    return Array.isArray(stored) ? stored.filter(item => typeof item?.source === 'string' && Number.isFinite(item.time)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function rememberQuery(item) {
+  const history = readHistory().filter(entry => entry.source !== item.source);
+  try {
+    localStorage.setItem(historyKey, JSON.stringify([item, ...history].slice(0, 15)));
+  } catch {
+    // Query results remain usable when local storage is blocked.
+  }
+}
+
+function showDialog(title, content) {
+  const dialog = byId('dialog');
+  dialog.setAttribute('aria-labelledby', 'dialog-title');
+  byId('dialog-title').textContent = title;
+  byId('dialog-content').replaceChildren(content);
+  dialog.showModal();
+}
+
+function showHistory() {
+  const history = readHistory();
+  if (!history.length) {
+    showDialog('Query history', element('p', null, 'Successful queries you run will appear here.'));
+    return;
+  }
+  const list = element('div', 'history-list');
+  for (const entry of history) {
+    const button = element('button', 'btn');
+    button.append(
+      element('span', null, entry.description || entry.source.split('\n')[0].slice(0, 80)),
+      element('span', null, new Date(entry.time).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }))
+    );
+    button.addEventListener('click', () => {
+      setQuery(entry.source, entry.generated ?? null);
+      prompt.value = entry.description || '';
+      showMessage('generate-message');
+      byId('dialog').close();
+      query.focus();
+    });
+    list.append(button);
+  }
+  showDialog('Query history', list);
+}
+
+function showCoordinates() {
+  const { lat, lng } = map.getCenter().wrap();
+  byId('map-coords').textContent = `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? 'S' : 'N'}  ·  ${Math.abs(lng).toFixed(4)}° ${lng < 0 ? 'W' : 'E'}`;
+  const nearHome = Math.abs(lat - home[0]) < .075 && Math.abs(lng - home[1]) < .09;
+  byId('map-label').textContent = nearHome ? 'San Francisco, CA' : 'Map viewport';
+}
+
+query.addEventListener('input', () => {
+  generatedPlan = null;
+  updateEditor();
+  showMessage('generate-message');
+  showMessage('run-message');
+});
+query.addEventListener('scroll', scrollEditor);
+generate.addEventListener('click', generateQuery);
+run.addEventListener('click', runQuery);
+byId('view-search').addEventListener('click', runQuery);
+for (const button of document.querySelectorAll('[data-example]')) {
+  button.addEventListener('click', () => setExample(button.dataset.example));
+}
+byId('copy-query').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText(query.value);
+    toast('Query copied');
+  } catch {
+    query.focus();
+    query.select();
+    toast('Query selected for copying');
+  }
+});
+byId('zoom-in').addEventListener('click', () => map.zoomIn());
+byId('zoom-out').addEventListener('click', () => map.zoomOut());
+byId('fit-map').addEventListener('click', () => {
+  const bounds = overlay.getBounds();
+  if (bounds.isValid()) map.fitBounds(bounds.pad(.12), { maxZoom: 16 });
+  else map.setView(home, 13);
+});
+const layerPicker = byId('map-layer-picker');
+const layerToggle = byId('map-style');
+const layerOptions = layerPicker.querySelectorAll('[data-basemap]');
+for (const button of layerOptions) {
+  button.addEventListener('click', () => {
+    setBasemap(button.dataset.basemap);
+    for (const option of layerOptions) option.setAttribute('aria-pressed', String(option === button));
+    layerToggle.title = `Basemap: ${button.textContent}`;
+    layerToggle.setAttribute('aria-label', layerToggle.title);
+    layerPicker.open = false;
+    layerToggle.focus();
+  });
+}
+document.addEventListener('pointerdown', event => {
+  if (layerPicker.open && !layerPicker.contains(event.target)) layerPicker.open = false;
+});
+layerPicker.addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !layerPicker.open) return;
+  layerPicker.open = false;
+  layerToggle.focus();
+});
+byId('export').addEventListener('click', exportResults);
+byId('tab-table').addEventListener('click', () => setTab('table'));
+byId('tab-json').addEventListener('click', () => setTab('json'));
+document.querySelector('[role="tablist"]').addEventListener('keydown', event => {
+  if (event.target.getAttribute('role') !== 'tab' || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  event.preventDefault();
+  const view = event.key === 'Home' ? 'table' : event.key === 'End' ? 'json' : event.target.id === 'tab-table' ? 'json' : 'table';
+  setTab(view);
+  byId(`tab-${view}`).focus();
+});
+byId('previous').addEventListener('click', () => { page--; renderRows(); });
+byId('next').addEventListener('click', () => { page++; renderRows(); });
+byId('filter-results').addEventListener('input', () => { page = 0; renderRows(); });
+byId('help-button').addEventListener('click', () => showDialog('Using Atlas Query', byId('help-content').content.cloneNode(true)));
+byId('history-button').addEventListener('click', showHistory);
+byId('server-button').addEventListener('click', () => {
+  const content = element('div', 'server-options');
+  const label = element('label', null, 'Server used for live queries');
+  label.htmlFor = 'overpass-server';
+  const select = element('select');
+  select.id = 'overpass-server';
+  for (const [key, server] of Object.entries(servers)) select.append(new Option(server.label, key));
+  select.value = serverChoice;
+  select.addEventListener('change', () => {
+    serverChoice = select.value;
+    byId('dialog').close();
+    toast(`Server set to ${servers[serverChoice].label}`);
+  });
+  content.append(label, select, element('p', null, 'Automatic uses a regional server for viewport queries within North America and a global server elsewhere.'));
+  showDialog('Overpass server', content);
+});
+document.addEventListener('keydown', event => {
+  if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !byId('dialog').open) {
+    event.preventDefault();
+    runQuery();
+  }
+});
+map.on('moveend', () => {
+  if (generatedPlan?.plan.nearby && generatedPlan.plan.scope !== 'area' && !controller) {
+    try {
+      const refreshed = compileQueryPlan(generatedPlan.plan, viewport(), generatedPlan.area);
+      if (refreshed.query !== query.value) setQuery(refreshed.query, generatedPlan);
+    } catch (error) {
+      showMessage('run-message', error.message, true);
+    }
+  }
+  showCoordinates();
+  mapPanel.classList.add('map-moved');
+});
+
+setExample('cafes');
+setTab('table');
+showCoordinates();
+renderRows();
+byId('export').disabled = true;
+if (/Mac|iPhone|iPad/.test(navigator.platform)) run.querySelector('kbd').textContent = '⌘ ↵';
+initializeAssistant();
+fetch('/sample.json')
+  .then(response => {
+    if (!response.ok) throw new Error('Sample unavailable');
+    return response.json();
+  })
+  .then(data => { if (samplePending) updateResults(data, 'Sample data'); })
+  .catch(() => { if (samplePending) byId('source-label').textContent = 'Run a query to begin'; });

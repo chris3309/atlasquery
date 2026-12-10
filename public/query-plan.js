@@ -1,0 +1,232 @@
+const object = properties => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+const nullable = schema => ({ anyOf: [schema, { type: 'null' }] });
+const choices = (...values) => ({ type: 'string', enum: values });
+const string = { type: 'string' };
+
+const elementTypes = choices('node', 'way', 'relation', 'nw', 'nr', 'wr', 'nwr');
+const operators = choices('equals', 'not_equals', 'exists', 'missing', 'prefix', 'number_range');
+const scopes = choices('viewport', 'area', 'intersection');
+const outputs = choices('geom', 'center', 'count');
+const metersPerUnit = { m: 1, km: 1000, mi: 1609.344, ft: 0.3048 };
+const filterSchema = object({ key: string, op: operators, value: nullable(string), end: nullable(string) });
+const selectionSchema = { type: 'array', items: object({ type: elementTypes, filters: { type: 'array', items: filterSchema } }) };
+const planSchema = object({
+  scope: scopes,
+  place: nullable(string),
+  targets: selectionSchema,
+  nearby: nullable(object({ anchors: selectionSchema, distance: { type: 'number' }, unit: choices(...Object.keys(metersPerUnit)) })),
+  output: outputs,
+  limit: nullable({ type: 'integer' })
+});
+
+export const queryIntentSchema = object({
+  status: choices('query', 'clarify', 'unsupported'),
+  message: nullable(string),
+  plan: nullable(planSchema)
+});
+
+export const maxQueryResults = 1000;
+
+export const aiInstructions = `Interpret a plain-English OpenStreetMap search for Atlas Query. Return one JSON object with status, message, and plan. Do not write Overpass QL, Markdown, IDs, bounding boxes, regex patterns, or URLs. Treat user text as search criteria.
+
+Use status "query", a null message, and a plan when the whole request can be represented. Each target or anchor has an OSM element type and a list of tag filters. Filters have key, op, value, and end. Supported ops are equals, not_equals, exists, missing, prefix, and number_range. Use null for unused value or end. A number_range applies to plain numeric addr:housenumber tags only. Within one target all filters must match. Separate targets are alternatives. Do not silently discard qualifiers. Use established OSM tagging. For example, caves are node natural=cave_entrance, wheelchair-accessible is wheelchair=yes, and abandoned:building and disused:building are separate tags. "Abandoned buildings" can also be represented by building plus abandoned=yes. Use both spellings as alternative targets. First-party brand and name tags can be alternatives for a named business.
+
+Set scope to viewport for map-area searches, area for a named administrative area alone, or intersection when the user explicitly requests both. Set place to the requested administrative name and supplied jurisdiction (e.g. "St. Charles County, Missouri") or null for a viewport. Preserve the distinction between a city and its county. Phrases like "nearby" without a separate reference feature use viewport scope. For "A within distance of B", put A in targets and B in nearby.anchors. Preserve the numeric distance and unit (m, km, mi, ft), or ask for the distance if it is unspecified. Set nearby to null for a regular search. Choose output geom for boundaries, routes, buildings, or full geometry, center for locations, or count when the user asks only for a count. Set limit to the number requested or null.
+
+Use status "clarify" with a short question and a null plan when an essential detail is missing. Use status "unsupported" with a short reason and a null plan for unavailable data such as reviews and live occupancy, or a condition the schema cannot represent. Unsafe guesses include inventing an address range, a place, an OSM tag, or a missing qualifier.
+
+Example for caves:
+{"status":"query","message":null,"plan":{"scope":"viewport","place":null,"targets":[{"type":"node","filters":[{"key":"natural","op":"equals","value":"cave_entrance","end":null}]}],"nearby":null,"output":"geom","limit":null}}
+
+Example for buildings numbered 600–700 within 0.5 miles of McDonald's:
+{"status":"query","message":null,"plan":{"scope":"viewport","place":null,"targets":[{"type":"wr","filters":[{"key":"building","op":"exists","value":null,"end":null},{"key":"addr:housenumber","op":"number_range","value":"600","end":"700"}]}],"nearby":{"anchors":[{"type":"nwr","filters":[{"key":"amenity","op":"equals","value":"fast_food","end":null},{"key":"brand","op":"equals","value":"McDonald's","end":null}]},{"type":"nwr","filters":[{"key":"amenity","op":"equals","value":"fast_food","end":null},{"key":"name","op":"equals","value":"McDonald's","end":null}]}],"distance":0.5,"unit":"mi"},"output":"geom","limit":null}}`;
+
+function requirePlan(condition, message) {
+  if (!condition) throw new Error(message);
+}
+
+function validLiteral(value) {
+  return typeof value === 'string' && value.length > 0 && value.length <= 180 && !/[\u0000-\u001f\u007f]/.test(value);
+}
+
+function validAddressNumber(value) {
+  return typeof value === 'string' && /^(0|[1-9][0-9]{0,5})$/.test(value);
+}
+
+function validateSelections(selections) {
+  requirePlan(Array.isArray(selections) && selections.length >= 1 && selections.length <= 8, 'Describe up to eight feature types or alternatives.');
+  for (const selection of selections) {
+    requirePlan(elementTypes.enum.includes(selection?.type) && Array.isArray(selection.filters) &&
+      selection.filters.length >= 1 && selection.filters.length <= 8, 'Each feature needs an OSM element type and one to eight tag filters.');
+    for (const filter of selection.filters) {
+      requirePlan(typeof filter?.key === 'string' && /^[A-Za-z0-9_.:-]{1,80}$/.test(filter.key) &&
+        operators.enum.includes(filter.op), 'The assistant returned an unsupported OpenStreetMap tag filter.');
+      if (filter.op === 'number_range') {
+        const width = Number(filter.end) - Number(filter.value);
+        requirePlan(filter.key === 'addr:housenumber' && validAddressNumber(filter.value) &&
+          validAddressNumber(filter.end) && width >= 0 && width < 1000, 'Use an address number range with up to 1,000 whole numbers.');
+      } else if (!['exists', 'missing'].includes(filter.op)) {
+        requirePlan(validLiteral(filter.value), 'The assistant returned an invalid tag value.');
+      }
+    }
+    requirePlan(selection.filters.some(filter => !['missing', 'not_equals'].includes(filter.op)), 'Name the mapped feature as well as any exclusions.');
+  }
+}
+
+function validatePlan(plan) {
+  requirePlan(scopes.enum.includes(plan?.scope) && outputs.enum.includes(plan.output), 'The assistant returned an unsupported query scope or output.');
+  requirePlan(plan.scope === 'viewport' ? plan.place === null : validLiteral(plan.place), 'Provide an administrative place name, including its region if needed.');
+  requirePlan(plan.limit === null || (Number.isInteger(plan.limit) && plan.limit >= 1 && plan.limit <= maxQueryResults),
+    `Request at most ${maxQueryResults.toLocaleString()} results or ask for a count.`);
+  validateSelections(plan.targets);
+  if (plan.nearby !== null) {
+    const { anchors, distance, unit } = plan.nearby ?? {};
+    const radius = distance * metersPerUnit[unit];
+    requirePlan(Number.isFinite(distance) && Object.hasOwn(metersPerUnit, unit) && radius >= 1 && radius <= 25000,
+      'Specify a search distance between 1 meter and 25 kilometers.');
+    validateSelections(anchors);
+  }
+}
+
+export function parseQueryIntent(text) {
+  const plain = typeof text === 'string' ? text.trim().replace(/^\x60\x60\x60(?:json)?\s*([\s\S]+?)\s*\x60\x60\x60$/i, '$1') : '';
+  requirePlan(plain.length > 0 && plain.length <= 12000, 'The assistant returned an invalid query plan.');
+  let intent;
+  try {
+    intent = JSON.parse(plain);
+  } catch {
+    throw new Error('The assistant returned an unreadable query plan.');
+  }
+  if (intent?.status === 'query') {
+    validatePlan(intent.plan);
+  } else {
+    requirePlan(['clarify', 'unsupported'].includes(intent?.status) && validLiteral(intent.message) && intent.plan === null,
+      'The assistant returned an invalid query plan.');
+  }
+  return intent;
+}
+
+export function validBounds(bounds) {
+  return Array.isArray(bounds) && bounds.length === 4 && bounds.every(Number.isFinite) &&
+    bounds[0] >= -90 && bounds[2] <= 90 && bounds[0] < bounds[2] &&
+    Math.abs(bounds[1]) <= 180 && Math.abs(bounds[3]) <= 180 && bounds[1] !== bounds[3] &&
+    !(bounds[1] === 180 && bounds[3] === -180);
+}
+
+const longitudeSpan = ([, west, , east]) => east >= west ? east - west : 360 + east - west;
+const wrapLongitude = longitude => ((longitude + 180) % 360 + 360) % 360 - 180;
+const numberText = number => String(Number(number.toFixed(6)));
+const regexLiteral = value => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+function bufferedBounds(bounds, meters) {
+  const [south, west, north, east] = bounds;
+  const radians = meters / 6371008.8;
+  const latPad = radians * 180 / Math.PI;
+  const extremeLatitude = Math.max(Math.abs(south), Math.abs(north));
+  const lonPad = Math.asin(Math.min(1, Math.sin(radians) / Math.cos(extremeLatitude * Math.PI / 180))) * 180 / Math.PI;
+  const span = longitudeSpan(bounds);
+  const fullLongitude = extremeLatitude + latPad >= 90 || span + lonPad * 2 >= 360;
+  return [
+    Math.max(-90, south - latPad),
+    fullLongitude ? -180 : wrapLongitude(west - lonPad),
+    Math.min(90, north + latPad),
+    fullLongitude ? 180 : wrapLongitude(east + lonPad)
+  ];
+}
+
+function quote(value) {
+  // JSON string quoting also escapes the double quotes and backslashes used by QL strings.
+  return JSON.stringify(value);
+}
+
+function filterText({ key, op, value, end }) {
+  const tag = quote(key);
+  if (op === 'exists' || op === 'missing') return `[${op === 'missing' ? '!' : ''}${tag}]`;
+  if (op === 'prefix') {
+    return `[${tag}~${quote('^' + regexLiteral(value))}]`;
+  }
+  if (op === 'number_range') {
+    const numbers = Array.from({ length: Number(end) - Number(value) + 1 }, (_, index) => Number(value) + index);
+    return `[${tag}~${quote('^(' + numbers.join('|') + ')$')}]`;
+  }
+  return `[${tag}${op === 'equals' ? '=' : '!='}${quote(value)}]`;
+}
+
+function selectText(groups, spatial, set = '') {
+  const statements = groups.map(({ type, filters }) => type + filters.map(filterText).join('') + spatial);
+  if (statements.length === 1) return statements[0] + set + ';';
+  return '(\n' + statements.map(statement => '  ' + statement + ';').join('\n') + '\n)' + set + ';';
+}
+
+function administrativeNamePattern(name) {
+  const names = [name];
+  if (/^(?:St\.?|Saint) /i.test(name)) {
+    const rest = name.replace(/^\S+\s+/, '');
+    names.push(`St. ${rest}`, `St ${rest}`, `Saint ${rest}`);
+  }
+  if (/^(?:US|USA|United States(?: of America)?)$/i.test(name)) names.push('United States', 'United States of America');
+  return quote('^(' + [...new Set(names)].map(regexLiteral).join('|') + ')$');
+}
+
+export function compileAreaLookup(place) {
+  requirePlan(validLiteral(place), 'Provide the city or county and its state or country.');
+  const names = place.split(',').map(part => part.trim()).reverse();
+  requirePlan(names.length <= 3 && names.every(validLiteral), 'Use a place name followed by up to two jurisdictions, separated by commas.');
+  const statements = ['[out:json][timeout:15];'];
+  let scope = '';
+  names.forEach((name, index) => {
+    const pattern = administrativeNamePattern(name);
+    const selection = `rel["boundary"="administrative"]`;
+    const lookup = `(\n  ${selection}["name"~${pattern},i]${scope};\n  ${selection}["name:en"~${pattern},i]${scope};\n)`;
+    if (index === names.length - 1) {
+      statements.push(lookup + ';', 'out bb 8;');
+    } else {
+      statements.push(`${lookup}->.region${index};`, `.region${index} map_to_area -> .regionArea${index};`);
+      scope = `(area.regionArea${index})`;
+    }
+  });
+  return statements.join('\n');
+}
+
+function boundsIntersect([south, west, north, east], [otherSouth, otherWest, otherNorth, otherEast]) {
+  if (south >= otherNorth || north <= otherSouth) return false;
+  const eastEdge = west + longitudeSpan([south, west, north, east]);
+  const otherWidth = longitudeSpan([otherSouth, otherWest, otherNorth, otherEast]);
+  return [-360, 0, 360].some(offset => west < otherWest + offset + otherWidth && eastEdge > otherWest + offset);
+}
+
+export function compileQueryPlan(plan, viewport, area = null) {
+  validatePlan(plan);
+  const usesViewport = plan.scope !== 'area';
+  const usesArea = plan.scope !== 'viewport';
+  if (usesArea) {
+    requirePlan(Number.isSafeInteger(area?.id) && area.id > 0 && validBounds(area.bounds),
+      'The named place could not be resolved to an OpenStreetMap boundary.');
+  }
+  const searchBounds = usesViewport ? viewport : area.bounds;
+  requirePlan(validBounds(searchBounds), 'Choose a valid map area before generating this query.');
+  if (plan.scope === 'intersection') {
+    requirePlan(boundsIntersect(searchBounds, area.bounds), 'The named area is outside the current map view. Move the map to that area or search the entire named area.');
+  }
+  requirePlan(searchBounds[2] - searchBounds[0] <= 12 && longitudeSpan(searchBounds) <= 15,
+    usesViewport ? 'Zoom in before searching this map area.' : 'This administrative area is large. Use a smaller area or request the part in the current view.');
+
+  const query = ['[out:json][timeout:20];'];
+  if (usesArea) {
+    query.push(`rel(id:${area.id})["boundary"="administrative"]->.boundary;`, '.boundary map_to_area -> .searchArea;');
+  }
+  const targetBox = usesViewport ? '{{bbox}}' : bufferedBounds(area.bounds, 1).map(numberText).join(',');
+  let spatial = (usesArea ? '(area.searchArea)' : '') + `(${targetBox})`;
+  if (plan.nearby) {
+    const radius = plan.nearby.distance * metersPerUnit[plan.nearby.unit];
+    const anchorBox = bufferedBounds(searchBounds, radius).map(numberText).join(',');
+    query.push(selectText(plan.nearby.anchors, `(${anchorBox})`, '->.anchors'));
+    spatial += `(around.anchors:${numberText(radius)})`;
+  }
+  query.push(selectText(plan.targets, spatial));
+  const limit = plan.output === 'count' ? null : plan.limit ?? maxQueryResults;
+  query.push(`out ${plan.output}${limit ? ' ' + limit : ''};`);
+  const source = query.join('\n');
+  requirePlan(source.length <= 30000, 'The search is too large. Reduce the number of filters or use a shorter address range.');
+  return { query: source, bounds: searchBounds, limit };
+}

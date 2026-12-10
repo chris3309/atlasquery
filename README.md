@@ -1,0 +1,24 @@
+# Atlas Query
+
+Atlas Query is an OpenStreetMap query workspace. Generate Overpass QL from a description, review it in the editor, run it against Overpass, and inspect the results on a map or in a table. The startup view contains a saved sample of 32 San Francisco cafés from OpenStreetMap.
+
+## Run locally
+
+Use Node.js 18 or later from this directory.
+
+```sh
+npm run dev
+```
+
+Open http://localhost:4173. The app uses the browser’s built-in language model on supported desktop Chrome devices. Other browsers can use the built-in query templates or run editable Overpass QL. To use OpenAI locally, set `OPENAI_API_KEY` in the project’s `.env` and restart `npm run dev`. `OPENAI_MODEL` and `PORT` default to `gpt-4.1-mini` and `4173`. Shell environment variables override `.env`. For a hosted Site, set the key as a private Sites runtime secret and keep the Site private when using its shared key.
+
+## Query behavior
+
+- The assistant returns a structured search plan. Atlas Query compiles it to Overpass QL for review. Select **Run query** to execute it, or edit the QL directly.
+- `{{bbox}}` expands to the current map viewport. A named administrative search resolves an exact OpenStreetMap boundary using the supplied jurisdictions, for example `St. Charles County, Missouri`. For proximity searches, the anchor search includes a margin beyond the target bounds.
+- Export downloads returned features that have map geometry as GeoJSON. Raw JSON includes the full Overpass response, including records without geometry.
+- Query history is stored in the current browser.
+- Live queries use the selected Overpass server. Automatic mode uses the Dresel North America instance for supported searches with bounds in that region and the global Private.coffee instance elsewhere. OpenFreeMap supplies the default basemap.
+- The map’s layers button switches between Dark, Light, and Satellite. Satellite uses the [EOxCloudless 2016 mosaic](https://cloudless.eox.at/license-non-commercial), which contains modified Copernicus Sentinel data from 2016 and 2017.
+
+`npm test` runs the query compiler and Overpass response regression checks. `npm run build` creates the Cloudflare Worker bundle used by Sites.
