@@ -69,6 +69,7 @@ export function prepareOverpassRequest(source, viewportBounds) {
     usesViewport = true;
     return viewportBounds.map(value => value.toFixed(6)).join(',');
   });
+  if (expanded.length > 30000) throw new Error('Queries must be 30,000 characters or fewer after expanding map bounds.');
 
   const leading = expanded.match(/^(?:\s+|\/\/[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)*/)[0];
   const body = expanded.slice(leading.length);
