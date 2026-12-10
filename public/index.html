@@ -54,11 +54,15 @@
   <main class="workspace">
     <aside class="sidebar" aria-label="Query workspace">
       <div class="sidebar-intro"><h1>Query workspace</h1><p>Search the world’s open map data.</p></div>
+      <div class="workspace-modes" role="group" aria-label="Search mode">
+        <button class="btn" id="mode-query" type="button" aria-pressed="true">Query</button>
+        <button class="btn" id="mode-clues" type="button" aria-pressed="false" aria-controls="clue-panel">Where was this taken?</button>
+      </div>
       <section class="composer" aria-labelledby="assistant-heading">
         <div class="section-line"><h2 id="assistant-heading"><svg><use href="#i-spark"/></svg> Query assistant</h2><span class="mode-label" id="ai-mode">Templates</span></div>
         <label class="sr-only" for="prompt">Describe what to find on the map</label>
         <textarea id="prompt" maxlength="600" rows="3" placeholder="Describe what to find on the map">Find cafés in the current map area.</textarea>
-        <button class="btn generate" id="generate"><svg><use href="#i-spark"/></svg> Generate query</button>
+        <button class="btn generate" id="generate"><svg><use href="#i-spark"/></svg><span id="generate-label">Generate query</span></button>
         <p class="message" id="generate-message" role="status" hidden></p>
       </section>
       <section class="examples" aria-labelledby="examples-heading">
@@ -68,6 +72,22 @@
           <button class="chip" data-example="parks"><svg><use href="#i-tree"/></svg> Parks</button>
           <button class="chip" data-example="cycleways"><svg><use href="#i-bike"/></svg> Cycleways</button>
         </div>
+      </section>
+      <section class="clue-panel" id="clue-panel" aria-labelledby="clues-heading" hidden>
+        <div class="section-line"><h2 id="clues-heading"><svg><use href="#i-target"/></svg> Clues</h2></div>
+        <p class="clue-note">Use this mode for your own photos or published media. Do not use it to locate people.</p>
+        <fieldset id="clue-fields">
+          <label for="clue-target">Candidate feature</label>
+          <input type="text" id="clue-target" list="clue-features" placeholder="Church or building=church" aria-describedby="clue-feature-help">
+          <datalist id="clue-features"></datalist>
+          <div id="clue-rows" aria-label="Spatial clues"></div>
+          <div class="clue-actions">
+            <button class="btn" id="add-clue" type="button"><svg><use href="#i-plus"/></svg> Add clue</button>
+            <button class="btn" id="clue-example" type="button">Church example</button>
+          </div>
+        </fieldset>
+        <p class="clue-note" id="clue-feature-help">Choose a feature or enter an OSM tag like <code>waterway=river</code>.</p>
+        <p class="message" id="clue-message" role="status" hidden></p>
       </section>
       <section class="query" aria-labelledby="query-heading">
         <div class="section-line"><h2 id="query-heading"><svg><use href="#i-code"/></svg> Overpass QL</h2><button class="btn icon-btn" id="copy-query" title="Copy query" aria-label="Copy query"><svg><use href="#i-copy"/></svg></button></div>
@@ -109,7 +129,7 @@
           <label class="results-search"><svg><use href="#i-search"/></svg><input id="filter-results" type="search" placeholder="Filter results" aria-label="Filter results"></label>
         </div>
         <div id="table-panel" role="tabpanel" aria-labelledby="tab-table">
-          <div class="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">OSM tag</th><th scope="col">Element</th><th scope="col">Coordinates</th></tr></thead><tbody id="result-rows"></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">OSM tag</th><th scope="col">Element</th><th scope="col" id="clue-score-heading" title="Relative proximity to the near clues" hidden>Clue fit</th><th scope="col">Coordinates</th></tr></thead><tbody id="result-rows"></tbody></table></div>
           <div class="pagination"><span id="page-info"></span><div><button class="btn icon-btn" id="previous" aria-label="Previous results page"><svg><use href="#i-chevron-left"/></svg></button><button class="btn icon-btn" id="next" aria-label="Next results page"><svg><use href="#i-chevron-right"/></svg></button></div></div>
         </div>
         <div id="json-panel" role="tabpanel" aria-labelledby="tab-json" hidden><pre id="raw-json" tabindex="0"></pre></div>
@@ -122,6 +142,7 @@
     <ol class="help-steps">
       <li><strong>Choose an area.</strong> Pan and zoom the map to the place you want to search. Use the layers button to switch between Dark, Light, and Satellite views.</li>
       <li><strong>Build a query.</strong> Describe features in the assistant, select an example, or edit the Overpass QL directly. <code>{{bbox}}</code> expands to the current map bounds. For a named area, include its state or country, such as St. Charles County, Missouri.</li>
+      <li><strong>Search by clues.</strong> In Where was this taken?, describe a candidate feature and its surroundings or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags or open its location in Google Maps. Export features with map geometry as GeoJSON.</li>
     </ol>
     <p>The assistant uses a configured OpenAI model, Chrome’s on-device model when available, or built-in templates for common OpenStreetMap features.</p>

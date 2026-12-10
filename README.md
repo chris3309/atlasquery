@@ -16,9 +16,17 @@ Open http://localhost:4173. The app uses the browser’s built-in language model
 
 - The assistant returns a structured search plan. Atlas Query compiles it to Overpass QL for review. Select **Run query** to execute it, or edit the QL directly.
 - `{{bbox}}` expands to the current map viewport. A named administrative search resolves an exact OpenStreetMap boundary using the supplied jurisdictions, for example `St. Charles County, Missouri`. For proximity searches, the anchor search includes a margin beyond the target bounds.
-- Export downloads returned features that have map geometry as GeoJSON. Raw JSON includes the full Overpass response, including records without geometry.
+- Export downloads returned features that have map geometry as GeoJSON. Raw JSON includes returned result records, including records without geometry.
 - Query history is stored in the current browser.
 - Live queries use the selected Overpass server. Automatic mode uses the Dresel North America instance for supported searches with bounds in that region and the global Private.coffee instance elsewhere. OpenFreeMap supplies the default basemap.
 - The map’s layers button switches between Dark, Light, and Satellite. Satellite uses the [EOxCloudless 2016 mosaic](https://cloudless.eox.at/license-non-commercial), which contains modified Copernicus Sentinel data from 2016 and 2017.
+
+## Where was this taken?
+
+Choose **Where was this taken?** in the sidebar to search by landmarks from your own photos or published media. Describe the candidate and surrounding features, then select **Interpret clues**. You can also enter the candidate and clues by hand or load the **Church example**. Feature fields accept presets or OpenStreetMap tags such as `waterway=river`. Phase 1 uses text and editable clues.
+
+Review up to six clues before running the search. **Near** requires a mapped feature within the radius and **Far** rules it out within that radius. Every clue applies to the same candidate. Distances run from 1 meter to 25 kilometers. Named area lookups and the Overpass search start when you select **Run query**. Clue history stores the search plan.
+
+Results with Near clues are sorted by **Clue fit**, the average of each clue’s relative proximity to its closest mapped anchor. The score measures from the candidate’s point or bounding-box center to anchor points or line segments. Atlas Query reads clipped anchor geometry in marked blocks of the same Overpass response and leaves it out of the map, results table, and export. Ranking can be unavailable when anchor geometry is incomplete or exceeds 1,000 anchors per clue. Far clues affect which candidates qualify. Generated feature searches return up to 1,000 candidates. Coverage depends on OpenStreetMap tagging, and a fit score measures the clues supplied rather than the likelihood of a photo’s origin.
 
 `npm test` runs the query compiler and Overpass response regression checks. `npm run build` creates the Cloudflare Worker bundle used by Sites.
