@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { compileAreaLookup, compileQueryPlan, parseQueryIntent } from '../public/query-plan.js';
+import { churchClueExample, compileAreaLookup, compileQueryPlan, parseQueryIntent, planConstraints } from '../public/query-plan.js';
 import { prepareOverpassRequest, templateQuery } from '../public/query.js';
 import { readOverpassResponse } from '../public/overpass.js';
 
@@ -58,6 +58,39 @@ test('expands the anchor search for proximity and uses exact inclusive address e
   for (const address of ['599', '701', '650A', '600-700', '0600']) assert.equal(pattern.test(address), false);
   const acrossDateLine = compileQueryPlan(search, [10, 179.998, 10.01, -179.996]);
   assert.match(acrossDateLine.query, /\([0-9.]+,179\.[0-9]+,[0-9.]+,-179\.[0-9]+\);/);
+});
+
+test('chains near clues on every target and subtracts candidates matching a far clue', () => {
+  const search = { ...churchClueExample, targets: [...churchClueExample.targets, target('way', filter('building', 'equals', 'church'))] };
+  const { query, ranking } = compileQueryPlan(search, stCharlesView);
+  assert.match(query, /way\["junction"="roundabout"\]\(38\.748651,-90\.551731,38\.821349,-90\.418269\)->\.c0;/);
+  assert.match(query, /way\["waterway"="river"\]\(38\.747302,-90\.553463,38\.822698,-90\.416537\)->\.c1;/);
+  assert.match(query, /way\["railway"="rail"\]\(38\.741007,-90\.561543,38\.828993,-90\.408457\)->\.c2;/);
+  assert.equal(query.split('({{bbox}})(around.c0:150)(around.c1:300);').length - 1, 2);
+  assert.match(query, /\)->\.hits;\nnwr\.hits\(around\.c2:1000\)->\.far2;\n\(\.hits; - \.far2;\)->\.hits;\n\.hits out geom 1000;$/);
+  assert.deepEqual(ranking.map(({ name, radius }) => [name, radius]), [['c0', 150], ['c1', 300]]);
+  const farOnly = compileQueryPlan({ ...search, constraints: search.constraints.slice(2), output: 'count' }, stCharlesView);
+  assert.match(farOnly.query, /nwr\.hits\(around\.c0:1000\)->\.far0;/);
+  assert.match(farOnly.query, /\.hits out count;$/);
+  assert.deepEqual(farOnly.ranking, []);
+});
+
+test('accepts a legacy nearby plan and keeps its editor QL identical', () => {
+  const nearby = { anchors: [target('way', filter('junction', 'equals', 'roundabout'))], distance: 150, unit: 'm' };
+  const legacy = { ...cave, nearby };
+  const { query, ranking } = compileQueryPlan(legacy, stCharlesView);
+  assert.equal(query, '[out:json][timeout:20];\nway["junction"="roundabout"](38.748651,-90.551731,38.821349,-90.418269)->.anchors;\nnode["natural"="cave_entrance"]({{bbox}})(around.anchors:150);\nout geom 1000;');
+  assert.deepEqual(ranking, []);
+  assert.deepEqual(planConstraints(legacy), [{ ...nearby, mode: 'near' }]);
+  assert.equal(compileQueryPlan({ ...legacy, constraints: [] }, stCharlesView).query, query);
+});
+
+test('validates clue count, radius, kind and anchor count', () => {
+  const clue = churchClueExample.constraints[0];
+  assert.throws(() => compileQueryPlan({ ...cave, constraints: Array(7).fill(clue) }, stCharlesView), /up to 6/);
+  assert.throws(() => compileQueryPlan({ ...cave, constraints: [{ ...clue, distance: 30, unit: 'km' }] }, stCharlesView), /25 kilometers/);
+  assert.throws(() => compileQueryPlan({ ...cave, constraints: [{ ...clue, mode: 'maybe' }] }, stCharlesView), /Near or Far/);
+  assert.throws(() => compileQueryPlan({ ...cave, constraints: [{ ...clue, anchors: Array(9).fill(clue.anchors[0]) }] }, stCharlesView), /eight/);
 });
 
 test('decodes JSON once and preserves QL string, comment, and form boundaries', () => {
