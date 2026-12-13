@@ -1,6 +1,9 @@
 import { examples, prepareOverpassRequest, templateQuery } from './query.js';
-import { aiInstructions, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
+import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
 import { readOverpassResponse } from './overpass.js';
+import { appendClueRanking, readClueRanking } from './clue-ranking.js';
+import { createClueEditor, describeClueFeature } from './clue-editor.js';
+import { createPhotoInput } from './photo-input.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -29,6 +32,7 @@ const historyKey = 'atlas-query-history-v1';
 let payload = null;
 let features = [];
 let elements = [];
+let clueScores = new Map();
 let selected = null;
 let page = 0;
 let controller = null;
@@ -41,8 +45,15 @@ let vectorLoadTimer;
 let useRasterStreets = false;
 let samplePending = true;
 let generatedPlan = null;
+let clueMode = false;
+let regularDraft;
+let clueDescription = '';
 const resolvedAreas = new Map();
 const layers = new Map();
+const clueEditor = createClueEditor(byId('clue-panel'), updateCluePreview);
+const photoInput = createPhotoInput(byId('photo-input'), photoChanged, (content, error) => showMessage('generate-message', content ?? '', error));
+const photoNeedsKey = 'Photo analysis needs an OpenAI API key. Add OPENAI_API_KEY to .env and restart the server, or describe the photo in text.';
+let regionGuess = null;
 
 const map = L.map(mapElement, { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView(home, 13);
 map.attributionControl.setPrefix(false);
@@ -211,6 +222,148 @@ function setExample(key) {
   showMessage('generate-message');
 }
 
+function setClueMode(enabled) {
+  if (clueMode === enabled) return;
+  if (enabled) {
+    regularDraft = { source: query.value, generated: generatedPlan, description: prompt.value };
+    prompt.value = clueDescription;
+  } else {
+    clueDescription = prompt.value;
+    prompt.value = regularDraft.description;
+  }
+  clueMode = enabled;
+  query.readOnly = enabled;
+  byId('clue-panel').hidden = !enabled;
+  byId('examples-heading').closest('section').hidden = enabled;
+  byId('mode-query').setAttribute('aria-pressed', String(!enabled));
+  byId('mode-clues').setAttribute('aria-pressed', String(enabled));
+  byId('photo-input').hidden = !enabled;
+  updateComposer();
+  showMessage('generate-message');
+  if (enabled) updateCluePreview(false);
+  else setQuery(regularDraft.source, regularDraft.generated);
+}
+
+function updateComposer() {
+  const photo = clueMode && photoInput.get();
+  prompt.placeholder = photo ? 'Optional notes, such as the year or a likely country' :
+    clueMode ? 'A church near a roundabout and a river…' : 'Describe what to find on the map';
+  byId('prompt-label').textContent = photo ? 'Notes about the photo' : 'Describe what to find on the map';
+  byId('generate-label').textContent = photo ? 'Analyze photo' : clueMode ? 'Interpret clues' : 'Generate query';
+}
+
+function photoChanged(photo) {
+  updateComposer();
+  if (!photo) showMessage('generate-message');
+  else if (aiMode !== 'OpenAI') showMessage('generate-message', photoNeedsKey, true);
+  else showMessage('generate-message', 'Add optional notes, then select Analyze photo.');
+}
+
+function showLocation({ latitude, longitude, radius_km: radius }) {
+  map.fitBounds(L.latLng(latitude, longitude).toBounds(radius * 2000), { maxZoom: 15 });
+}
+
+function showRegion(analysis) {
+  regionGuess = analysis?.region ?? null;
+  const panel = byId('region-guess');
+  panel.hidden = !analysis || (!regionGuess && !analysis.evidence.length);
+  if (panel.hidden) return;
+  byId('region-name').textContent = regionGuess?.place ?? (regionGuess ? 'Approximate area on the map' : 'No region estimate');
+  byId('region-confidence').textContent = regionGuess ? `${regionGuess.confidence[0].toUpperCase()}${regionGuess.confidence.slice(1)} confidence` : '';
+  byId('region-confidence').dataset.level = regionGuess?.confidence ?? '';
+  byId('region-detail').textContent = regionGuess
+    ? `Around ${regionGuess.latitude.toFixed(3)}, ${regionGuess.longitude.toFixed(3)} · within ${regionGuess.radius_km.toLocaleString()} km`
+    : '';
+  byId('region-evidence').replaceChildren(...analysis.evidence.map(item => element('li', null, item)));
+  const alternatives = byId('region-alternatives');
+  alternatives.replaceChildren();
+  if (analysis.alternatives.length) {
+    alternatives.append(element('span', null, 'Also possible'));
+    for (const location of analysis.alternatives) {
+      const button = element('button', 'chip', location.place);
+      button.type = 'button';
+      button.title = `Move the map to ${location.place}`;
+      button.addEventListener('click', () => {
+        showLocation(location);
+        showMessage('generate-message', `Map moved to ${location.place}. The search uses the map view.`);
+      });
+      alternatives.append(button);
+    }
+  }
+  byId('region-show').hidden = !regionGuess;
+}
+
+async function analyzePhoto() {
+  if (controller) return;
+  if (aiMode !== 'OpenAI') {
+    showMessage('generate-message', photoNeedsKey, true);
+    return;
+  }
+  const photo = photoInput.get();
+  const notes = prompt.value.trim();
+  const current = () => clueMode && photoInput.get() === photo && prompt.value.trim() === notes;
+  generate.disabled = true;
+  showMessage('generate-message', 'Analyzing the photo. This can take up to a minute…');
+  try {
+    const response = await fetch('/api/photo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: photo.dataUrl, notes }),
+      signal: AbortSignal.timeout(65000)
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error([400, 403, 422].includes(response.status) && result.error ? result.error : 'The AI provider is unavailable. Try again shortly.');
+    }
+    if (!current()) return;
+    const { analysis } = result;
+    if (analysis.status !== 'analyzed') {
+      showMessage('generate-message', analysis.message, true);
+      return;
+    }
+    clueEditor.load(analysis.plan);
+    showRegion(analysis);
+    if (analysis.region) showLocation(analysis.region);
+    updateCluePreview();
+    const found = analysis.plan.targets.length > 0;
+    const broad = analysis.region?.radius_km > 50 ? ' The estimate is broad, so zoom in to the likeliest part before running.' : '';
+    showMessage('generate-message', !analysis.region && !found
+      ? 'The photo did not show enough to estimate a region or a mapped landmark. Enter the clues by hand.'
+      : !found ? `Region estimated. Choose a candidate feature and add clues before running.${broad}`
+        : !analysis.region ? 'No region estimate. Move the map to the area to search, then review the clues.'
+          : `The map shows the estimated region. Review the candidate and clues before running.${broad}`, !analysis.region && !found);
+  } catch (error) {
+    if (!current()) return;
+    showMessage('generate-message', error.name === 'TimeoutError' ? 'Photo analysis timed out. Try again.' : error.message, true);
+  } finally {
+    if (!current() && clueMode) showMessage('generate-message', 'Analyze again to use the updated photo or notes.');
+    generate.disabled = false;
+  }
+}
+
+function cachedArea(plan) {
+  return plan.scope === 'viewport' ? null : resolvedAreas.get(plan.place?.trim().toLowerCase()) ?? null;
+}
+
+function updateCluePreview(report = true) {
+  if (!clueMode) return;
+  try {
+    const plan = clueEditor.read();
+    const area = cachedArea(plan);
+    if (plan.scope !== 'viewport' && !area) {
+      setQuery('');
+      showMessage('clue-message', `The boundary for ${plan.place} will be looked up when you run the search.`);
+      return;
+    }
+    const { query: source } = compileQueryPlan(plan, viewport(), area);
+    setQuery(source, { plan, area, clue: true });
+    showMessage('clue-message');
+  } catch (error) {
+    setQuery('');
+    showMessage('clue-message', report ? error.message : '', true);
+  }
+}
+
 function setMode(mode) {
   aiMode = mode;
   byId('ai-mode').textContent = mode;
@@ -273,13 +426,13 @@ async function interpretSearch(description, source, hasTemplate) {
   }
 }
 
-async function resolveArea(place) {
+async function resolveArea(place, signal = AbortSignal.timeout(25000)) {
   const key = place.trim().toLowerCase();
   if (resolvedAreas.has(key)) return resolvedAreas.get(key);
   const lookup = compileAreaLookup(place);
   const localEndpoint = regionalEndpoint(viewport());
   const endpoints = servers[serverChoice].url ? [servers[serverChoice].url] : [...new Set([globalServer, localEndpoint].filter(Boolean))];
-  const result = await requestOverpass(lookup, endpoints, AbortSignal.timeout(25000), 12000);
+  const result = await requestOverpass(lookup, endpoints, signal, 12000);
   if (result.remark) throw new Error('The boundary lookup did not complete. Try again or select a different Overpass server.');
   const matches = new Map(result.elements.flatMap(item => {
     const { minlat, minlon, maxlat, maxlon } = item.bounds || {};
@@ -301,6 +454,8 @@ function fitArea([south, west, north, east]) {
 }
 
 async function generateQuery() {
+  if (clueMode && photoInput.get()) return analyzePhoto();
+  if (clueMode && controller) return;
   const description = prompt.value.trim();
   if (!description) {
     showMessage('generate-message', 'Describe the features you want to find.', true);
@@ -308,7 +463,9 @@ async function generateQuery() {
     return;
   }
   generate.disabled = true;
-  const template = templateQuery(description);
+  const interpretingClues = clueMode;
+  const current = () => clueMode === interpretingClues && prompt.value.trim() === description;
+  const template = interpretingClues ? null : templateQuery(description);
   const source = aiMode;
   let intent;
   try {
@@ -316,16 +473,23 @@ async function generateQuery() {
       showMessage('generate-message', 'Interpreting your search…');
       intent = await interpretSearch(description, source, Boolean(template));
     }
-    if (prompt.value.trim() !== description) return;
+    if (!current()) return;
     if (intent && intent.status !== 'query') {
       showMessage('generate-message', intent.message, true);
       return;
     }
     if (intent) {
       const { plan } = intent;
+      if (interpretingClues) {
+        clueEditor.load(plan);
+        showRegion(null);
+        updateCluePreview();
+        showMessage('generate-message', 'Review the candidate and clues before running.');
+        return;
+      }
       if (plan.scope !== 'viewport') showMessage('generate-message', 'Looking up the administrative boundary…');
       const area = plan.scope === 'viewport' ? null : await resolveArea(plan.place);
-      if (prompt.value.trim() !== description) return;
+      if (!current()) return;
       const compiled = compileQueryPlan(plan, viewport(), area);
       setQuery(compiled.query, { plan, area });
       if (plan.scope === 'area') fitArea(area.bounds);
@@ -334,10 +498,13 @@ async function generateQuery() {
       setQuery(template);
       showMessage('generate-message', 'Template query ready to review and run.');
     } else {
-      showMessage('generate-message', 'Describe a common mapped feature, select an example, or enter Overpass QL directly.', true);
+      const message = interpretingClues
+        ? 'Enter clues below or load the Church example. Text interpretation requires an AI provider.'
+        : 'Describe a common mapped feature, select an example, or enter Overpass QL directly.';
+      showMessage('generate-message', message, true);
     }
   } catch (error) {
-    if (prompt.value.trim() !== description) return;
+    if (!current()) return;
     if (template && !intent) {
       setQuery(template);
       showMessage('generate-message', 'Template query ready to review and run.');
@@ -345,7 +512,7 @@ async function generateQuery() {
       showMessage('generate-message', error.name === 'TimeoutError' ? 'The query assistant timed out. Try again.' : error.message, true);
     }
   } finally {
-    if (prompt.value.trim() !== description) showMessage('generate-message', 'Generate again to use the updated description.');
+    if (!current() && clueMode === interpretingClues) showMessage('generate-message', 'Generate again to use the updated description.');
     generate.disabled = false;
   }
 }
@@ -365,6 +532,9 @@ function updateRun(working) {
   run.querySelector('use').setAttribute('href', working ? '#i-stop' : '#i-play');
   run.querySelector('span').textContent = working ? 'Cancel query' : 'Run query';
   run.querySelector('kbd').hidden = working;
+  byId('mode-query').disabled = working;
+  byId('mode-clues').disabled = working;
+  byId('clue-fields').disabled = working;
 }
 
 function regionalEndpoint(bounds) {
@@ -400,40 +570,49 @@ async function runQuery() {
     controller.abort();
     return;
   }
-  let prepared;
-  let compiled;
-  const savedPlan = generatedPlan;
+  let savedPlan = generatedPlan;
   const bounds = viewport();
   const description = prompt.value.trim();
-  try {
-    if (savedPlan) {
-      compiled = compileQueryPlan(savedPlan.plan, bounds, savedPlan.area);
-      if (query.value !== compiled.query) setQuery(compiled.query, savedPlan);
-    }
-    prepared = prepareOverpassRequest(query.value, bounds);
-  } catch (error) {
-    showMessage('run-message', error.message, true);
-    return;
-  }
-  const source = query.value;
-  const endpoints = endpointOrder(compiled?.bounds ?? (prepared.usesViewport ? bounds : null));
   controller = new AbortController();
   const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(55000)]);
-  samplePending = false;
   updateRun(true);
-  showMessage('run-message', 'Waiting for Overpass…');
-  mapPanel.classList.remove('map-moved');
   try {
-    const result = await requestOverpass(prepared.query, endpoints, signal);
+    if (clueMode) {
+      const plan = clueEditor.read();
+      let area = cachedArea(plan);
+      if (plan.scope !== 'viewport' && !area) {
+        showMessage('run-message', 'Looking up the administrative boundary…');
+        area = await resolveArea(plan.place, AbortSignal.any([signal, AbortSignal.timeout(25000)]));
+      }
+      savedPlan = { plan, area, clue: true };
+    }
+    const compiled = savedPlan ? compileQueryPlan(savedPlan.plan, bounds, savedPlan.area) : null;
+    if (compiled && query.value !== compiled.query) setQuery(compiled.query, savedPlan);
+    if (savedPlan?.clue && savedPlan.plan.scope === 'area') fitArea(savedPlan.area.bounds);
+    const source = query.value;
+    const prepared = prepareOverpassRequest(appendClueRanking(source, compiled?.ranking), bounds);
+    const endpoints = endpointOrder(compiled?.bounds ?? (prepared.usesViewport ? bounds : null));
+    samplePending = false;
+    showMessage('clue-message');
+    showMessage('run-message', 'Waiting for Overpass…');
+    mapPanel.classList.remove('map-moved');
+    const response = await requestOverpass(prepared.query, endpoints, signal);
+    const { result, scores, unavailable } = readClueRanking(response, compiled?.ranking);
     if (result.remark && !result.elements.length) throw new Error(`Overpass did not complete the query. ${String(result.remark).slice(0, 300)}`);
     const atLimit = compiled?.limit && result.elements.length >= compiled.limit;
-    updateResults(result, result.remark ? 'Partial results' : atLimit ? 'Output limit reached' : 'Live data');
-    if (!result.remark) rememberQuery({ source, description, time: Date.now(), generated: savedPlan });
+    updateResults(result, result.remark ? 'Partial results' : atLimit ? 'Output limit reached' : 'Live data', scores);
+    if (!result.remark) {
+      const time = Date.now();
+      rememberQuery(savedPlan?.clue ? { time, generated: { plan: savedPlan.plan, clue: true } } :
+        { source, description, time, generated: savedPlan });
+    }
     const matchCount = countedFeatures(result);
-    showMessage('run-message', result.remark
+    const status = result.remark
       ? `Overpass returned partial results. ${String(result.remark).slice(0, 220)}`
       : atLimit ? `Output reached ${compiled.limit.toLocaleString()} features. Narrow the search or ask for a count.`
-        : matchCount === 0 ? 'The query completed with zero mapped matches. Check the scope and filters.' : '', Boolean(result.remark));
+        : matchCount === 0 ? 'The query completed with zero mapped matches. Check the scope and filters.' : '';
+    const rankingMessage = unavailable ? 'Clue fit is unavailable for some or all matches. Try a smaller search area.' : '';
+    showMessage('run-message', [status, rankingMessage].filter(Boolean).join(' '), Boolean(result.remark));
   } catch (error) {
     const message = error.name === 'AbortError' ? 'Query canceled.' :
       error.name === 'TimeoutError' ? 'The request timed out. Try a smaller map area.' :
@@ -525,11 +704,14 @@ const pointStyle = {
   color: '#aff9e9', fillColor: '#53e0bf', fillOpacity: .92, weight: 1, radius: 4.4, className: 'atlas-marker'
 };
 
-function updateResults(next, label) {
+function updateResults(next, label, scores = new Map()) {
   payload = next;
+  clueScores = scores;
   elements = [...new Map(payload.elements.map((item, index) => [
     item.id == null ? `summary-${index}` : keyFor(item), item
   ])).values()];
+  if (scores.size) elements.sort((a, b) => (scores.get(keyFor(b)) ?? -1) - (scores.get(keyFor(a)) ?? -1));
+  byId('clue-score-heading').hidden = scores.size === 0;
   const index = new Map(elements.filter(item => item.id != null).map(item => [keyFor(item), item]));
   const converted = osmtogeojson(next, { flatProperties: false });
   features = converted.features.filter(feature => index.has(feature.id));
@@ -586,7 +768,13 @@ function renderRows() {
     name.addEventListener('click', () => selectResult(key, true));
     const coord = coordinates(item);
     const tag = element('span', 'osm-tag', mainTag(item));
-    [name, tag, element('span', 'element', item.type), coord ? coord.map(number => number.toFixed(5)).join(', ') : '—'].forEach(value => {
+    const values = [name, tag, element('span', 'element', item.type)];
+    if (clueScores.size) {
+      const score = clueScores.get(key);
+      values.push(element('span', 'clue-score', score == null ? '—' : `${Math.round(score)}%`));
+    }
+    values.push(coord ? coord.map(number => number.toFixed(5)).join(', ') : '—');
+    values.forEach(value => {
       const cell = element('td');
       cell.append(value);
       row.append(cell);
@@ -596,7 +784,7 @@ function renderRows() {
   if (!rows.length) {
     const row = element('tr');
     const cell = element('td', null, filter ? 'No results match the filter.' : 'No results to display.');
-    cell.colSpan = 4;
+    cell.colSpan = clueScores.size ? 5 : 4;
     row.append(cell);
     rows.push(row);
   }
@@ -639,14 +827,18 @@ function exportResults() {
 function readHistory() {
   try {
     const stored = JSON.parse(localStorage.getItem(historyKey) || '[]');
-    return Array.isArray(stored) ? stored.filter(item => typeof item?.source === 'string' && Number.isFinite(item.time)) : [];
+    return Array.isArray(stored) ? stored.filter(item => Number.isFinite(item?.time) &&
+      (typeof item.source === 'string' || (item.generated?.clue && Array.isArray(item.generated.plan?.targets)))) : [];
   } catch {
     return [];
   }
 }
 
 function rememberQuery(item) {
-  const history = readHistory().filter(entry => entry.source !== item.source);
+  const clue = item.generated?.clue;
+  const history = readHistory().filter(entry => clue
+    ? !entry.generated?.clue || JSON.stringify(entry.generated.plan) !== JSON.stringify(item.generated.plan)
+    : entry.source !== item.source);
   try {
     localStorage.setItem(historyKey, JSON.stringify([item, ...history].slice(0, 15)));
   } catch {
@@ -671,16 +863,28 @@ function showHistory() {
   const list = element('div', 'history-list');
   for (const entry of history) {
     const button = element('button', 'btn');
+    const { generated } = entry;
+    const label = generated?.clue ? `Clues · ${describeClueFeature(generated.plan.targets)}` :
+      entry.description || entry.source.split('\n')[0].slice(0, 80);
     button.append(
-      element('span', null, entry.description || entry.source.split('\n')[0].slice(0, 80)),
+      element('span', null, label),
       element('span', null, new Date(entry.time).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }))
     );
     button.addEventListener('click', () => {
-      setQuery(entry.source, entry.generated ?? null);
-      prompt.value = entry.description || '';
+      if (controller) return;
+      setClueMode(Boolean(generated?.clue));
+      if (generated?.clue) {
+        clueEditor.load(generated.plan);
+        showRegion(null);
+        prompt.value = '';
+        updateCluePreview();
+      } else {
+        setQuery(entry.source, generated ?? null);
+        prompt.value = entry.description || '';
+      }
       showMessage('generate-message');
       byId('dialog').close();
-      query.focus();
+      (generated?.clue ? byId('clue-target') : query).focus();
     });
     list.append(button);
   }
@@ -701,7 +905,22 @@ query.addEventListener('input', () => {
   showMessage('run-message');
 });
 query.addEventListener('scroll', scrollEditor);
+byId('mode-query').addEventListener('click', () => setClueMode(false));
+byId('mode-clues').addEventListener('click', () => setClueMode(true));
+byId('clue-example').addEventListener('click', () => {
+  clueEditor.load(churchClueExample);
+  showRegion(null);
+  prompt.value = 'A church with a roundabout within 150 m and a river within 300 m, but no mainline railway within 1 km.';
+  showMessage('generate-message');
+  updateCluePreview();
+});
 generate.addEventListener('click', generateQuery);
+byId('region-show').addEventListener('click', () => {
+  if (regionGuess) showLocation(regionGuess);
+});
+document.addEventListener('paste', event => {
+  if (clueMode && !controller) photoInput.pasted(event);
+});
 run.addEventListener('click', runQuery);
 byId('view-search').addEventListener('click', runQuery);
 for (const button of document.querySelectorAll('[data-example]')) {
@@ -783,7 +1002,9 @@ document.addEventListener('keydown', event => {
   }
 });
 map.on('moveend', () => {
-  if (generatedPlan?.plan.nearby && generatedPlan.plan.scope !== 'area' && !controller) {
+  if (clueMode && !controller && byId('clue-target').value.trim()) {
+    updateCluePreview();
+  } else if ((generatedPlan?.plan.nearby || generatedPlan?.plan.constraints?.length) && generatedPlan.plan.scope !== 'area' && !controller) {
     try {
       const refreshed = compileQueryPlan(generatedPlan.plan, viewport(), generatedPlan.area);
       if (refreshed.query !== query.value) setQuery(refreshed.query, generatedPlan);

@@ -12,14 +12,14 @@ function readLocalConfig() {
     throw error;
   }
 
-  const entries = source.matchAll(/^[ \t]*(OPENAI_API_KEY|OPENAI_MODEL|PORT)[ \t]*=[ \t]*(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^#\r\n]*))[ \t]*(?:#[^\r\n]*)?$/gm);
+  const entries = source.matchAll(/^[ \t]*(OPENAI_API_KEY|OPENAI_MODEL|OPENAI_PHOTO_MODEL|PORT)[ \t]*=[ \t]*(?:"([^"\r\n]*)"|'([^'\r\n]*)'|([^#\r\n]*))[ \t]*(?:#[^\r\n]*)?$/gm);
   return Object.fromEntries(Array.from(entries, ([, key, doubleQuoted, singleQuoted, unquoted]) => [
     key, doubleQuoted ?? singleQuoted ?? unquoted.trim()
   ]));
 }
 
-const { OPENAI_API_KEY, OPENAI_MODEL, PORT } = { ...readLocalConfig(), ...process.env };
-const workerEnv = { OPENAI_API_KEY, OPENAI_MODEL };
+const { OPENAI_API_KEY, OPENAI_MODEL, OPENAI_PHOTO_MODEL, PORT } = { ...readLocalConfig(), ...process.env };
+const workerEnv = { OPENAI_API_KEY, OPENAI_MODEL, OPENAI_PHOTO_MODEL };
 const buildEnv = { ...process.env };
 delete buildEnv.OPENAI_API_KEY;
 
