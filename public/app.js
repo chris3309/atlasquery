@@ -3,6 +3,7 @@ import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan,
 import { readOverpassResponse } from './overpass.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
+import { createPhotoInput } from './photo-input.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -50,6 +51,9 @@ let clueDescription = '';
 const resolvedAreas = new Map();
 const layers = new Map();
 const clueEditor = createClueEditor(byId('clue-panel'), updateCluePreview);
+const photoInput = createPhotoInput(byId('photo-input'), photoChanged, (content, error) => showMessage('generate-message', content ?? '', error));
+const photoNeedsKey = 'Photo analysis needs an OpenAI API key. Add OPENAI_API_KEY to .env and restart the server, or describe the photo in text.';
+let regionGuess = null;
 
 const map = L.map(mapElement, { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView(home, 13);
 map.attributionControl.setPrefix(false);
@@ -233,11 +237,108 @@ function setClueMode(enabled) {
   byId('examples-heading').closest('section').hidden = enabled;
   byId('mode-query').setAttribute('aria-pressed', String(!enabled));
   byId('mode-clues').setAttribute('aria-pressed', String(enabled));
-  prompt.placeholder = enabled ? 'A church near a roundabout and a river…' : 'Describe what to find on the map';
-  byId('generate-label').textContent = enabled ? 'Interpret clues' : 'Generate query';
+  byId('photo-input').hidden = !enabled;
+  updateComposer();
   showMessage('generate-message');
   if (enabled) updateCluePreview(false);
   else setQuery(regularDraft.source, regularDraft.generated);
+}
+
+function updateComposer() {
+  const photo = clueMode && photoInput.get();
+  prompt.placeholder = photo ? 'Optional notes, such as the year or a likely country' :
+    clueMode ? 'A church near a roundabout and a river…' : 'Describe what to find on the map';
+  byId('prompt-label').textContent = photo ? 'Notes about the photo' : 'Describe what to find on the map';
+  byId('generate-label').textContent = photo ? 'Analyze photo' : clueMode ? 'Interpret clues' : 'Generate query';
+}
+
+function photoChanged(photo) {
+  updateComposer();
+  if (!photo) showMessage('generate-message');
+  else if (aiMode !== 'OpenAI') showMessage('generate-message', photoNeedsKey, true);
+  else showMessage('generate-message', 'Add optional notes, then select Analyze photo.');
+}
+
+function showLocation({ latitude, longitude, radius_km: radius }) {
+  map.fitBounds(L.latLng(latitude, longitude).toBounds(radius * 2000), { maxZoom: 15 });
+}
+
+function showRegion(analysis) {
+  regionGuess = analysis?.region ?? null;
+  const panel = byId('region-guess');
+  panel.hidden = !analysis || (!regionGuess && !analysis.evidence.length);
+  if (panel.hidden) return;
+  byId('region-name').textContent = regionGuess?.place ?? (regionGuess ? 'Approximate area on the map' : 'No region estimate');
+  byId('region-confidence').textContent = regionGuess ? `${regionGuess.confidence[0].toUpperCase()}${regionGuess.confidence.slice(1)} confidence` : '';
+  byId('region-confidence').dataset.level = regionGuess?.confidence ?? '';
+  byId('region-detail').textContent = regionGuess
+    ? `Around ${regionGuess.latitude.toFixed(3)}, ${regionGuess.longitude.toFixed(3)} · within ${regionGuess.radius_km.toLocaleString()} km`
+    : '';
+  byId('region-evidence').replaceChildren(...analysis.evidence.map(item => element('li', null, item)));
+  const alternatives = byId('region-alternatives');
+  alternatives.replaceChildren();
+  if (analysis.alternatives.length) {
+    alternatives.append(element('span', null, 'Also possible'));
+    for (const location of analysis.alternatives) {
+      const button = element('button', 'chip', location.place);
+      button.type = 'button';
+      button.title = `Move the map to ${location.place}`;
+      button.addEventListener('click', () => {
+        showLocation(location);
+        showMessage('generate-message', `Map moved to ${location.place}. The search uses the map view.`);
+      });
+      alternatives.append(button);
+    }
+  }
+  byId('region-show').hidden = !regionGuess;
+}
+
+async function analyzePhoto() {
+  if (controller) return;
+  if (aiMode !== 'OpenAI') {
+    showMessage('generate-message', photoNeedsKey, true);
+    return;
+  }
+  const photo = photoInput.get();
+  const notes = prompt.value.trim();
+  const current = () => clueMode && photoInput.get() === photo && prompt.value.trim() === notes;
+  generate.disabled = true;
+  showMessage('generate-message', 'Analyzing the photo. This can take up to a minute…');
+  try {
+    const response = await fetch('/api/photo', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ image: photo.dataUrl, notes }),
+      signal: AbortSignal.timeout(65000)
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error([400, 403, 422].includes(response.status) && result.error ? result.error : 'The AI provider is unavailable. Try again shortly.');
+    }
+    if (!current()) return;
+    const { analysis } = result;
+    if (analysis.status !== 'analyzed') {
+      showMessage('generate-message', analysis.message, true);
+      return;
+    }
+    clueEditor.load(analysis.plan);
+    showRegion(analysis);
+    if (analysis.region) showLocation(analysis.region);
+    updateCluePreview();
+    const found = analysis.plan.targets.length > 0;
+    const broad = analysis.region?.radius_km > 50 ? ' The estimate is broad, so zoom in to the likeliest part before running.' : '';
+    showMessage('generate-message', !analysis.region && !found
+      ? 'The photo did not show enough to estimate a region or a mapped landmark. Enter the clues by hand.'
+      : !found ? `Region estimated. Choose a candidate feature and add clues before running.${broad}`
+        : !analysis.region ? 'No region estimate. Move the map to the area to search, then review the clues.'
+          : `The map shows the estimated region. Review the candidate and clues before running.${broad}`, !analysis.region && !found);
+  } catch (error) {
+    if (!current()) return;
+    showMessage('generate-message', error.name === 'TimeoutError' ? 'Photo analysis timed out. Try again.' : error.message, true);
+  } finally {
+    if (!current() && clueMode) showMessage('generate-message', 'Analyze again to use the updated photo or notes.');
+    generate.disabled = false;
+  }
 }
 
 function cachedArea(plan) {
@@ -353,6 +454,7 @@ function fitArea([south, west, north, east]) {
 }
 
 async function generateQuery() {
+  if (clueMode && photoInput.get()) return analyzePhoto();
   if (clueMode && controller) return;
   const description = prompt.value.trim();
   if (!description) {
@@ -380,6 +482,7 @@ async function generateQuery() {
       const { plan } = intent;
       if (interpretingClues) {
         clueEditor.load(plan);
+        showRegion(null);
         updateCluePreview();
         showMessage('generate-message', 'Review the candidate and clues before running.');
         return;
@@ -772,6 +875,7 @@ function showHistory() {
       setClueMode(Boolean(generated?.clue));
       if (generated?.clue) {
         clueEditor.load(generated.plan);
+        showRegion(null);
         prompt.value = '';
         updateCluePreview();
       } else {
@@ -805,11 +909,18 @@ byId('mode-query').addEventListener('click', () => setClueMode(false));
 byId('mode-clues').addEventListener('click', () => setClueMode(true));
 byId('clue-example').addEventListener('click', () => {
   clueEditor.load(churchClueExample);
+  showRegion(null);
   prompt.value = 'A church with a roundabout within 150 m and a river within 300 m, but no mainline railway within 1 km.';
   showMessage('generate-message');
   updateCluePreview();
 });
 generate.addEventListener('click', generateQuery);
+byId('region-show').addEventListener('click', () => {
+  if (regionGuess) showLocation(regionGuess);
+});
+document.addEventListener('paste', event => {
+  if (clueMode && !controller) photoInput.pasted(event);
+});
 run.addEventListener('click', runQuery);
 byId('view-search').addEventListener('click', runQuery);
 for (const button of document.querySelectorAll('[data-example]')) {

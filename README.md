@@ -10,7 +10,7 @@ Use Node.js 18 or later from this directory.
 npm run dev
 ```
 
-Open http://localhost:4173. The app uses the browser’s built-in language model on supported desktop Chrome devices. Other browsers can use the built-in query templates or run editable Overpass QL. To use OpenAI locally, set `OPENAI_API_KEY` in the project’s `.env` and restart `npm run dev`. `OPENAI_MODEL` and `PORT` default to `gpt-4.1-mini` and `4173`. Shell environment variables override `.env`. For a hosted Site, set the key as a private Sites runtime secret and keep the Site private when using its shared key.
+Open http://localhost:4173. The app uses the browser’s built-in language model on supported desktop Chrome devices. Other browsers can use the built-in query templates or run editable Overpass QL. To use OpenAI locally, set `OPENAI_API_KEY` in the project’s `.env` and restart `npm run dev`. `OPENAI_MODEL` and `PORT` default to `gpt-4.1-mini` and `4173`. Photo analysis uses `OPENAI_PHOTO_MODEL` when it is set, otherwise `OPENAI_MODEL`. It needs a model that accepts image input. Shell environment variables override `.env`. For a hosted Site, set the key as a private Sites runtime secret and keep the Site private when using its shared key.
 
 ## Query behavior
 
@@ -23,7 +23,9 @@ Open http://localhost:4173. The app uses the browser’s built-in language model
 
 ## Where was this taken?
 
-Choose **Where was this taken?** in the sidebar to search by landmarks from your own photos or published media. Describe the candidate and surrounding features, then select **Interpret clues**. You can also enter the candidate and clues by hand or load the **Church example**. Feature fields accept presets or OpenStreetMap tags such as `waterway=river`. Phase 1 uses text and editable clues.
+Choose **Where was this taken?** in the sidebar to search by landmarks from your own photos or published media. Add a photo by choosing, dropping, or pasting it, add optional notes such as the year or a likely country, then select **Analyze photo**. The OpenAI model estimates the region from the place shown, lists the evidence and up to three other possible locations, and suggests a candidate feature with nearby clues. The map moves to the estimated region and the clues compile into a query for that map view. Select another possible location to move the map there. The browser resizes the photo to 1,600 pixels on its longest side and re-encodes it as JPEG, which removes metadata such as GPS tags, before sending it. Photo analysis requires an OpenAI API key.
+
+Without a photo, describe the candidate and surrounding features, then select **Interpret clues**. You can also enter the candidate and clues by hand or load the **Church example**. Feature fields accept presets or OpenStreetMap tags such as `waterway=river`.
 
 Review up to six clues before running the search. **Near** requires a mapped feature within the radius and **Far** rules it out within that radius. Every clue applies to the same candidate. Distances run from 1 meter to 25 kilometers. Named area lookups and the Overpass search start when you select **Run query**. Clue history stores the search plan.
 
