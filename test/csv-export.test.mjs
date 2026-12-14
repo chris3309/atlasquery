@@ -1,0 +1,50 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { csvCell, osmUrl, resultsToCsv } from '../public/csv-export.js';
+
+const options = {
+  name: item => item.tags?.name || `Unnamed ${item.type}`,
+  tag: item => item.tags?.amenity ? `amenity=${item.tags.amenity}` : '—',
+  coordinates: item => Number.isFinite(item.lat) ? [item.lat, item.lon] : null
+};
+
+test('quotes commas, quotes and line breaks, and neutralizes formula text', () => {
+  assert.equal(csvCell('Blue Bottle'), 'Blue Bottle');
+  assert.equal(csvCell('Café, "Main"'), '"Café, ""Main"""');
+  assert.equal(csvCell('line\nbreak'), '"line\nbreak"');
+  assert.equal(csvCell('=HYPERLINK("x")'), `"'=HYPERLINK(""x"")"`);
+  assert.equal(csvCell('@sum'), "'@sum");
+  assert.equal(csvCell(-90.1234567), '-90.1234567');
+  assert.equal(csvCell(null), '');
+});
+
+test('exports records in order with coordinates, links and tags', () => {
+  const items = [
+    { type: 'node', id: 42, lat: 38.7881234, lon: -90.4970001, tags: { name: 'Bean, Inc.', amenity: 'cafe' } },
+    { type: 'way', id: 7, tags: { highway: 'path' } },
+    { type: 'count', tags: { total: '3' } }
+  ];
+  const { csv, count } = resultsToCsv(items, options);
+  assert.equal(count, 2);
+  const lines = csv.split('\r\n');
+  assert.equal(lines[0], 'name,osm_type,osm_id,main_tag,latitude,longitude,osm_url,tags');
+  assert.equal(lines[1], '"Bean, Inc.",node,42,amenity=cafe,38.7881234,-90.4970001,https://www.openstreetmap.org/node/42,"{""name"":""Bean, Inc."",""amenity"":""cafe""}"');
+  assert.equal(lines[2], 'Unnamed way,way,7,,,,https://www.openstreetmap.org/way/7,"{""highway"":""path""}"');
+  assert.equal(lines[3], '');
+  assert.equal(lines.length, 4);
+});
+
+test('adds a clue fit column only for clue searches', () => {
+  const items = [{ type: 'node', id: 1, lat: 1, lon: 2 }, { type: 'node', id: 2, lat: 3, lon: 4 }];
+  const { csv } = resultsToCsv(items, { ...options, scores: new Map([['node/1', 87.6]]) });
+  const lines = csv.split('\r\n');
+  assert.match(lines[0], /,longitude,clue_fit,osm_url,/);
+  assert.match(lines[1], /^Unnamed node,node,1,,1,2,88,/);
+  assert.match(lines[2], /^Unnamed node,node,2,,3,4,,/);
+});
+
+test('links only real OSM elements', () => {
+  assert.equal(osmUrl({ type: 'relation', id: 5 }), 'https://www.openstreetmap.org/relation/5');
+  assert.equal(osmUrl({ type: 'node', id: -1 }), '');
+  assert.equal(osmUrl({ type: 'area', id: 3600000005 }), '');
+});

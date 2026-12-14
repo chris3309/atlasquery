@@ -4,6 +4,7 @@ import { readOverpassResponse } from './overpass.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
 import { createPhotoInput } from './photo-input.js';
+import { resultsToCsv } from './csv-export.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -750,6 +751,7 @@ function updateResults(next, label, scores = new Map()) {
   byId('result-count').textContent = countedFeatures(payload).toLocaleString();
   byId('source-label').textContent = label;
   byId('export').disabled = !features.length;
+  byId('export-csv').disabled = !elements.some(item => item.id != null);
   if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
   renderRows();
 }
@@ -822,6 +824,19 @@ function exportResults() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   toast(`Exported ${features.length.toLocaleString()} features with geometry`);
+}
+
+function exportCsv() {
+  const { csv, count } = resultsToCsv(elements, { name: featureName, tag: mainTag, coordinates, scores: clueScores });
+  if (!count) return;
+  // The byte order mark lets spreadsheet apps read names with accents as UTF-8.
+  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+  const link = element('a');
+  link.href = url;
+  link.download = 'atlas-query-results.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`Exported ${count.toLocaleString()} results as CSV`);
 }
 
 function readHistory() {
@@ -965,6 +980,7 @@ layerPicker.addEventListener('keydown', event => {
   layerToggle.focus();
 });
 byId('export').addEventListener('click', exportResults);
+byId('export-csv').addEventListener('click', exportCsv);
 byId('tab-table').addEventListener('click', () => setTab('table'));
 byId('tab-json').addEventListener('click', () => setTab('json'));
 document.querySelector('[role="tablist"]').addEventListener('keydown', event => {
@@ -1021,6 +1037,7 @@ setTab('table');
 showCoordinates();
 renderRows();
 byId('export').disabled = true;
+byId('export-csv').disabled = true;
 if (/Mac|iPhone|iPad/.test(navigator.platform)) run.querySelector('kbd').textContent = '⌘ ↵';
 initializeAssistant();
 fetch('/sample.json')
