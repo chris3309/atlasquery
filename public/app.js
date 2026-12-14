@@ -4,6 +4,7 @@ import { readOverpassResponse } from './overpass.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
 import { createPhotoInput } from './photo-input.js';
+import { createSightTool } from './sight.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -72,6 +73,7 @@ const satellite = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_
 });
 const overlay = L.featureGroup().addTo(map);
 L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
+const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -673,6 +675,8 @@ function popupFor(item) {
     link.rel = 'noopener noreferrer';
     container.append(link);
   }
+  const inView = location ? sight.visibility({ lat: location[0], lon: location[1] }) : null;
+  if (inView != null) container.append(element('p', 'popup-sight', inView ? 'In view from the observer' : 'Hidden from the observer by terrain'));
   const tags = element('dl');
   for (const [key, value] of Object.entries(item.tags || {}).slice(0, 30)) {
     tags.append(element('dt', null, key), element('dd', null, value));
@@ -751,7 +755,17 @@ function updateResults(next, label, scores = new Map()) {
   byId('source-label').textContent = label;
   byId('export').disabled = !features.length;
   if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
+  sightChanged();
+}
+
+function resultPoint(item) {
+  const location = coordinates(item);
+  return location ? { lat: location[0], lon: location[1] } : null;
+}
+
+function sightChanged() {
   renderRows();
+  sight.summarize(elements.filter(item => item.id != null).map(resultPoint).filter(Boolean));
 }
 
 function renderRows() {
@@ -760,6 +774,8 @@ function renderRows() {
     `${featureName(item)} ${mainTag(item)} ${keyFor(item)}`.toLocaleLowerCase().includes(filter)
   ) : elements;
   const offset = page * pageSize;
+  const showSight = sight.hasViewshed();
+  byId('sight-heading-column').hidden = !showSight;
   const rows = filtered.slice(offset, offset + pageSize).map(item => {
     const key = keyFor(item);
     const row = element('tr', selected === key ? 'is-selected' : null);
@@ -773,6 +789,12 @@ function renderRows() {
       const score = clueScores.get(key);
       values.push(element('span', 'clue-score', score == null ? '—' : `${Math.round(score)}%`));
     }
+    if (showSight) {
+      const inView = coord ? sight.visibility({ lat: coord[0], lon: coord[1] }) : null;
+      const cell = element('span', inView == null ? null : inView ? 'sight-yes' : 'sight-no', inView == null ? '—' : inView ? 'Yes' : 'No');
+      cell.title = inView == null ? 'Outside the line-of-sight radius' : inView ? 'Visible from the observer' : 'Hidden by terrain';
+      values.push(cell);
+    }
     values.push(coord ? coord.map(number => number.toFixed(5)).join(', ') : '—');
     values.forEach(value => {
       const cell = element('td');
@@ -784,7 +806,7 @@ function renderRows() {
   if (!rows.length) {
     const row = element('tr');
     const cell = element('td', null, filter ? 'No results match the filter.' : 'No results to display.');
-    cell.colSpan = clueScores.size ? 5 : 4;
+    cell.colSpan = 4 + (clueScores.size ? 1 : 0) + (showSight ? 1 : 0);
     row.append(cell);
     rows.push(row);
   }
