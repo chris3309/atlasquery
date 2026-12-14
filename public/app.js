@@ -2,6 +2,7 @@ import { examples, prepareOverpassRequest, templateQuery } from './query.js';
 import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
 import { readOverpassResponse } from './overpass.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
+import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
 import { createPhotoInput } from './photo-input.js';
 
@@ -942,6 +943,24 @@ byId('fit-map').addEventListener('click', () => {
   const bounds = overlay.getBounds();
   if (bounds.isValid()) map.fitBounds(bounds.pad(.12), { maxZoom: 16 });
   else map.setView(home, 13);
+});
+const locateButton = byId('locate-me');
+const locationLayer = L.layerGroup().addTo(map);
+locateButton.addEventListener('click', () => {
+  locateButton.disabled = true;
+  map.locate({ setView: false, enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+});
+map.on('locationfound', ({ latlng, accuracy }) => {
+  locateButton.disabled = false;
+  locationLayer.clearLayers();
+  L.circle(latlng, { radius: accuracy, color: '#5ce4c8', weight: 1, fillOpacity: .08, interactive: false }).addTo(locationLayer);
+  L.circleMarker(latlng, { radius: 6, color: '#0f1419', weight: 2, fillColor: '#5ce4c8', fillOpacity: 1, interactive: false }).addTo(locationLayer);
+  map.setView(latlng, zoomForAccuracy(accuracy));
+  toast(`Map moved to your location, accurate to about ${Math.round(accuracy).toLocaleString()} m`);
+});
+map.on('locationerror', ({ code }) => {
+  locateButton.disabled = false;
+  toast(locateErrorMessage(code));
 });
 const layerPicker = byId('map-layer-picker');
 const layerToggle = byId('map-style');
