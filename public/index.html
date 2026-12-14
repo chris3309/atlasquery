@@ -113,7 +113,7 @@
         <button class="btn run" id="run"><svg><use href="#i-play"/></svg><span>Run query</span><kbd>Ctrl ↵</kbd></button>
         <p class="message" id="run-message" role="status" hidden></p>
       </section>
-      <div class="sidebar-bottom"><span class="status-dot"></span><button id="server-button" class="server-button" type="button">Overpass server</button> <a href="https://dev.overpass-api.de/overpass-doc/en/" target="_blank" rel="noreferrer">Overpass docs</a></div>
+      <div class="sidebar-bottom"><span class="status-dot"></span><button id="server-button" class="server-button" type="button">Overpass server</button> · <button id="open-turbo" class="server-button" type="button" title="Open this query and map view in Overpass Turbo" aria-label="Open in Overpass Turbo">Turbo</button> <a href="https://dev.overpass-api.de/overpass-doc/en/" target="_blank" rel="noreferrer">Overpass docs</a></div>
     </aside>
     <div class="content">
       <section class="map-panel" aria-label="Interactive map">
@@ -163,7 +163,7 @@
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags or open its location in Google Maps. Export features with map geometry as GeoJSON.</li>
     </ol>
     <p>The assistant uses a configured OpenAI model, Chrome’s on-device model when available, or built-in templates for common OpenStreetMap features.</p>
-    <p>Atlas Query loads a saved OpenStreetMap sample on startup. Run a query to retrieve fresh results. You can change the Overpass server in the workspace footer.</p>
+    <p>Atlas Query loads a saved OpenStreetMap sample on startup. Run a query to retrieve fresh results. You can change the Overpass server in the workspace footer, or open the query and map view in Overpass Turbo.</p>
     <a href="https://dev.overpass-api.de/overpass-doc/en/" target="_blank" rel="noreferrer">Overpass API documentation</a>
   </template>
 </body>

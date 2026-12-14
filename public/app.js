@@ -3,6 +3,7 @@ import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan,
 import { readOverpassResponse } from './overpass.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
+import { turboUrl } from './turbo-link.js';
 import { createPhotoInput } from './photo-input.js';
 
 const byId = id => document.getElementById(id);
@@ -994,6 +995,15 @@ byId('server-button').addEventListener('click', () => {
   });
   content.append(label, select, element('p', null, 'Automatic uses a regional server for viewport queries within North America and a global server elsewhere.'));
   showDialog('Overpass server', content);
+});
+byId('open-turbo').addEventListener('click', () => {
+  if (!query.value.trim()) {
+    toast('Enter a query to open in Overpass Turbo');
+    return;
+  }
+  const center = map.getCenter();
+  const view = { lat: center.lat, lng: L.Util.wrapNum(center.lng, [-180, 180], true), zoom: map.getZoom() };
+  window.open(turboUrl(query.value, view), '_blank', 'noopener');
 });
 document.addEventListener('keydown', event => {
   if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !byId('dialog').open) {

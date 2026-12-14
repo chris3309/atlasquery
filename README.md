@@ -19,6 +19,7 @@ Open http://localhost:4173. The app uses the browser’s built-in language model
 - Export downloads returned features that have map geometry as GeoJSON. Raw JSON includes returned result records, including records without geometry.
 - Query history is stored in the current browser.
 - Live queries use the selected Overpass server. Automatic mode uses the Dresel North America instance for supported searches with bounds in that region and the global Private.coffee instance elsewhere. OpenFreeMap supplies the default basemap.
+- **Turbo** in the workspace footer opens the current query and map view on overpass-turbo.eu in a new tab, for its wizard, styling and sharing tools. The query is not run until you run it there.
 - The map’s layers button switches between Dark, Light, and Satellite. Satellite uses the [EOxCloudless 2016 mosaic](https://cloudless.eox.at/license-non-commercial), which contains modified Copernicus Sentinel data from 2016 and 2017.
 
 ## Where was this taken?
