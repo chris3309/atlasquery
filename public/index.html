@@ -42,6 +42,7 @@
     <symbol id="i-chevron-left" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></symbol>
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
+    <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6m2 4.4a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
   </svg>
   <header class="topbar">
@@ -107,7 +108,7 @@
         <p class="message" id="clue-message" role="status" hidden></p>
       </section>
       <section class="query" aria-labelledby="query-heading">
-        <div class="section-line"><h2 id="query-heading"><svg><use href="#i-code"/></svg> Overpass QL</h2><button class="btn icon-btn" id="copy-query" title="Copy query" aria-label="Copy query"><svg><use href="#i-copy"/></svg></button></div>
+        <div class="section-line"><h2 id="query-heading"><svg><use href="#i-code"/></svg> Overpass QL</h2><div class="query-actions"><button class="btn icon-btn" id="copy-link" title="Copy a link to this query and map view" aria-label="Copy link to query"><svg><use href="#i-link"/></svg></button><button class="btn icon-btn" id="copy-query" title="Copy query" aria-label="Copy query"><svg><use href="#i-copy"/></svg></button></div></div>
         <div class="editor"><pre id="line-numbers" aria-hidden="true"></pre><div class="editor-content"><pre id="highlight" aria-hidden="true"></pre><textarea id="query-text" aria-label="Overpass query" spellcheck="false" wrap="off"></textarea></div></div>
         <p class="scope"><svg><use href="#i-target"/></svg><span><code>{{bbox}}</code> uses the current map area.</span></p>
         <button class="btn run" id="run"><svg><use href="#i-play"/></svg><span>Run query</span><kbd>Ctrl ↵</kbd></button>
@@ -159,6 +160,7 @@
     <ol class="help-steps">
       <li><strong>Choose an area.</strong> Pan and zoom the map to the place you want to search. Use the layers button to switch between Dark, Light, and Satellite views.</li>
       <li><strong>Build a query.</strong> Describe features in the assistant, select an example, or edit the Overpass QL directly. <code>{{bbox}}</code> expands to the current map bounds. For a named area, include its state or country, such as St. Charles County, Missouri.</li>
+      <li><strong>Share a search.</strong> The link button above the query editor copies a link with the query and map view. Opening it loads the query for review, and the search runs only when you select Run query.</li>
       <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks, describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags or open its location in Google Maps. Export features with map geometry as GeoJSON.</li>
     </ol>

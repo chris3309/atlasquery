@@ -18,6 +18,7 @@ Open http://localhost:4173. The app uses the browser’s built-in language model
 - `{{bbox}}` expands to the current map viewport. A named administrative search resolves an exact OpenStreetMap boundary using the supplied jurisdictions, for example `St. Charles County, Missouri`. For proximity searches, the anchor search includes a margin beyond the target bounds.
 - Export downloads returned features that have map geometry as GeoJSON. Raw JSON includes returned result records, including records without geometry.
 - Query history is stored in the current browser.
+- The link button above the query editor copies a link with the query and map view in its `#` fragment, which browsers do not send to the server. Opening the link loads the query for review and does not run it.
 - Live queries use the selected Overpass server. Automatic mode uses the Dresel North America instance for supported searches with bounds in that region and the global Private.coffee instance elsewhere. OpenFreeMap supplies the default basemap.
 - The map’s layers button switches between Dark, Light, and Satellite. Satellite uses the [EOxCloudless 2016 mosaic](https://cloudless.eox.at/license-non-commercial), which contains modified Copernicus Sentinel data from 2016 and 2017.
 

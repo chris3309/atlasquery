@@ -1,6 +1,7 @@
 import { examples, prepareOverpassRequest, templateQuery } from './query.js';
 import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
 import { readOverpassResponse } from './overpass.js';
+import { buildShareHash, parseShareHash } from './share-link.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
 import { createPhotoInput } from './photo-input.js';
@@ -517,6 +518,18 @@ async function generateQuery() {
   }
 }
 
+function openSharedQuery() {
+  const shared = parseShareHash(location.hash);
+  if (!shared) return false;
+  if (clueMode) setClueMode(false);
+  if (shared.view) map.setView([shared.view.lat, shared.view.lng], shared.view.zoom);
+  prompt.value = '';
+  setQuery(shared.query);
+  showMessage('generate-message');
+  showMessage('run-message', 'Shared query loaded. Review it, then select Run query.');
+  return true;
+}
+
 function viewport() {
   const bounds = map.getBounds();
   const west = bounds.getWest();
@@ -936,6 +949,21 @@ byId('copy-query').addEventListener('click', async () => {
     toast('Query selected for copying');
   }
 });
+byId('copy-link').addEventListener('click', async () => {
+  if (!query.value.trim()) {
+    toast('Enter a query to share');
+    return;
+  }
+  const center = map.getCenter();
+  const hash = buildShareHash(query.value, { lat: center.lat, lng: L.Util.wrapNum(center.lng, [-180, 180], true), zoom: map.getZoom() });
+  history.replaceState(null, '', hash);
+  try {
+    await navigator.clipboard.writeText(location.href);
+    toast('Link copied. It opens this query and map view.');
+  } catch {
+    toast('Link is in the address bar for copying');
+  }
+});
 byId('zoom-in').addEventListener('click', () => map.zoomIn());
 byId('zoom-out').addEventListener('click', () => map.zoomOut());
 byId('fit-map').addEventListener('click', () => {
@@ -1017,6 +1045,8 @@ map.on('moveend', () => {
 });
 
 setExample('cafes');
+openSharedQuery();
+window.addEventListener('hashchange', openSharedQuery);
 setTab('table');
 showCoordinates();
 renderRows();
