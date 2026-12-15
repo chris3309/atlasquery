@@ -9,6 +9,7 @@ import { turboUrl } from './turbo-link.js';
 import { createPhotoInput } from './photo-input.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
+import { matchesResultFilter, parseResultFilter } from './result-filter.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -786,9 +787,10 @@ function sightChanged() {
 }
 
 function renderRows() {
-  const filter = byId('filter-results').value.trim().toLocaleLowerCase();
-  const filtered = filter ? elements.filter(item =>
-    `${featureName(item)} ${mainTag(item)} ${keyFor(item)}`.toLocaleLowerCase().includes(filter)
+  const filter = byId('filter-results').value.trim();
+  const terms = parseResultFilter(filter);
+  const filtered = terms.length ? elements.filter(item =>
+    matchesResultFilter(item, terms, { name: featureName, tag: mainTag })
   ) : elements;
   const offset = page * pageSize;
   const showSight = sight.hasViewshed();

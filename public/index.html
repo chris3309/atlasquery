@@ -167,7 +167,7 @@
         <div class="results-tabs" role="tablist" aria-label="Results view">
           <button id="tab-table" role="tab" aria-controls="table-panel" aria-selected="true"><svg><use href="#i-list"/></svg> Table</button>
           <button id="tab-json" role="tab" aria-controls="json-panel" aria-selected="false" tabindex="-1"><svg><use href="#i-json"/></svg> Raw JSON</button>
-          <label class="results-search"><svg><use href="#i-search"/></svg><input id="filter-results" type="search" placeholder="Filter results" aria-label="Filter results"></label>
+          <label class="results-search"><svg><use href="#i-search"/></svg><input id="filter-results" type="search" placeholder="Filter names or tags" aria-label="Filter results by name or tag" title="Every word must match a name or tag. Use key=text for one tag, such as cuisine=coffee, key=* for any value, and quotes for a phrase."></label>
         </div>
         <div id="table-panel" role="tabpanel" aria-labelledby="tab-table">
           <div class="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">OSM tag</th><th scope="col">Element</th><th scope="col" id="clue-score-heading" title="Relative proximity to the near clues" hidden>Clue fit</th><th scope="col" id="sight-heading-column" title="Visible from the line-of-sight observer" hidden>In view</th><th scope="col">Coordinates</th></tr></thead><tbody id="result-rows"></tbody></table></div>
