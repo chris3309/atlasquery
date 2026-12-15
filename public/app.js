@@ -9,6 +9,7 @@ import { createClueEditor, describeClueFeature } from './clue-editor.js';
 import { turboUrl } from './turbo-link.js';
 import { coordinateText, placeLinks } from './place-links.js';
 import { createPhotoInput } from './photo-input.js';
+import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
@@ -76,6 +77,8 @@ const clueEditor = createClueEditor(byId('clue-panel'), updateCluePreview);
 const photoInput = createPhotoInput(byId('photo-input'), photoChanged, (content, error) => showMessage('generate-message', content ?? '', error));
 const photoNeedsKey = 'Photo analysis needs an OpenAI API key. Add OPENAI_API_KEY to .env and restart the server, or describe the photo in text.';
 let regionGuess = null;
+// The time machine setting before a photo's capture date filled it, kept so removing the photo restores it.
+let photoTimeMachine = null;
 
 const map = L.map(mapElement, { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView(home.center, home.zoom);
 map.attributionControl.setPrefix(false);
@@ -93,6 +96,7 @@ const satellite = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_
   attribution: '<a href="https://cloudless.eox.at/">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017) | ' + osmAttribution
 });
 const overlay = L.featureGroup().addTo(map);
+const photoPinLayer = L.layerGroup().addTo(map);
 L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
@@ -359,9 +363,106 @@ function updateComposer() {
 
 function photoChanged(photo) {
   updateComposer();
-  if (!photo) showMessage('generate-message');
-  else if (aiMode !== 'OpenAI') showMessage('generate-message', photoNeedsKey, true);
-  else showMessage('generate-message', 'Add optional notes, then select Analyze photo.');
+  const metadata = photo?.metadata ?? null;
+  const dated = applyPhotoDate(metadata?.taken);
+  showPhotoMetadata(metadata);
+  if (!photo) {
+    showMessage('generate-message');
+    return;
+  }
+  const { location, taken } = metadata ?? {};
+  const notes = [];
+  if (location) {
+    showPhotoLocation(location);
+    notes.push('The photo’s GPS position is pinned on the map, so you may not need Analyze photo, which sends the photo to OpenAI.');
+  }
+  if (dated) notes.push(`Time machine set to ${formatDay(taken.day)}, the day it was taken.`);
+  else if (taken && !taken.inHistory) notes.push('It was taken before OpenStreetMap history starts on Sep 13, 2012, so the time machine is unchanged.');
+  if (!location && !taken) notes.push('This photo has no GPS position or capture time. Photos saved from social media usually have them removed.');
+  let error = false;
+  if (!photo.dataUrl) {
+    notes.push('This browser can’t open the image itself, so it can’t be analyzed. Save it as JPEG to analyze it.');
+    error = !location;
+  } else if (aiMode !== 'OpenAI') {
+    if (!location) {
+      notes.push(photoNeedsKey);
+      error = true;
+    }
+  } else if (!location) {
+    notes.push('Add optional notes, then select Analyze photo.');
+  }
+  showMessage('generate-message', notes.join(' '), error);
+}
+
+function showPhotoMetadata(metadata) {
+  const { location, taken } = metadata ?? {};
+  byId('photo-meta').hidden = !location && !taken;
+  byId('photo-meta-place').hidden = !location;
+  byId('photo-meta-place-text').textContent = describeLocation(location);
+  byId('photo-meta-taken').hidden = !taken;
+  byId('photo-meta-taken-text').textContent = describeTaken(taken, formatDay);
+  byId('photo-meta-show').hidden = !location;
+  byId('photo-meta-imagery').hidden = !taken;
+  photoPinLayer.clearLayers();
+  if (!location) return;
+  const latlng = L.latLng(location.latitude, location.longitude);
+  if (location.accuracy) {
+    L.circle(latlng, { radius: location.accuracy, color: '#ffc857', weight: 1, fillOpacity: .08, interactive: false }).addTo(photoPinLayer);
+  }
+  L.circleMarker(latlng, { radius: 7, color: '#0f1419', weight: 2, fillColor: '#ffc857', fillOpacity: 1 })
+    .bindTooltip(`Photo GPS position · ${coordinateText(location.latitude, location.longitude)}`)
+    .addTo(photoPinLayer);
+}
+
+function showPhotoLocation(location) {
+  const radius = Math.max(150, (location.accuracy ?? 0) * 3);
+  map.fitBounds(L.latLng(location.latitude, location.longitude).toBounds(radius * 2), { maxZoom: 17 });
+}
+
+// Fills the time machine with a photo's capture day, turning it on as of that day if it was off. Removing
+// or replacing the photo restores the earlier setting, unless it was changed by hand since.
+function applyPhotoDate(taken) {
+  if (photoTimeMachine) {
+    const { mode, day, setMode, setDay } = photoTimeMachine;
+    photoTimeMachine = null;
+    if (!controller && historyMode.value === setMode && historyDate.value === setDay) {
+      historyMode.value = mode;
+      historyDate.value = day;
+      updateTimeMachine();
+    }
+  }
+  if (!taken?.inHistory || controller) return false;
+  const setMode = historyMode.value === 'now' ? 'asof' : historyMode.value;
+  photoTimeMachine = { mode: historyMode.value, day: historyDate.value, setMode, setDay: taken.day };
+  historyMode.value = setMode;
+  historyDate.value = taken.day;
+  updateTimeMachine();
+  return true;
+}
+
+async function showPhotoImagery() {
+  const taken = photoInput.get()?.metadata?.taken;
+  if (!taken) return;
+  try {
+    await loadWayback();
+  } catch {
+    toast('Wayback imagery list temporarily unavailable');
+    return;
+  }
+  if (timeMachineDay() === taken.day) {
+    waybackChoice = 'auto';
+    byId('wayback-release').value = 'auto';
+    if (basemap === 'wayback') showWaybackRelease();
+    else selectBasemap('wayback');
+  } else {
+    const target = releaseForDay(waybackReleases, taken.day);
+    if (!target) return;
+    showWaybackAt(target.release);
+  }
+  const release = currentWaybackRelease();
+  toast(release.day > taken.day
+    ? `The oldest Wayback imagery was released ${formatDay(release.day)}, after the photo was taken.`
+    : `Showing Esri imagery released ${formatDay(release.day)}, the newest release on or before the photo.`);
 }
 
 function showLocation({ latitude, longitude, radius_km: radius }) {
@@ -405,6 +506,10 @@ async function analyzePhoto() {
     return;
   }
   const photo = photoInput.get();
+  if (!photo.dataUrl) {
+    showMessage('generate-message', 'This browser can’t open the image itself, so it can’t be analyzed. Save it as JPEG and add it again.', true);
+    return;
+  }
   const notes = prompt.value.trim();
   const current = () => clueMode && photoInput.get() === photo && prompt.value.trim() === notes;
   generate.disabled = true;
@@ -1275,6 +1380,11 @@ byId('clue-example').addEventListener('click', () => {
   updateCluePreview();
 });
 generate.addEventListener('click', generateQuery);
+byId('photo-meta-show').addEventListener('click', () => {
+  const location = photoInput.get()?.metadata?.location;
+  if (location) showPhotoLocation(location);
+});
+byId('photo-meta-imagery').addEventListener('click', showPhotoImagery);
 byId('region-show').addEventListener('click', () => {
   if (regionGuess) showLocation(regionGuess);
 });

@@ -1,5 +1,9 @@
+import { hasMetadata, readPhotoMetadata } from './photo-metadata.js';
+
 const maxEdge = 1600;
 const maxFileBytes = 40 * 1024 * 1024;
+
+const photoName = file => file.name || 'Pasted image';
 
 function readDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -10,9 +14,15 @@ function readDataUrl(blob) {
   });
 }
 
-// Re-encoding through a canvas resizes the upload and drops EXIF metadata such as GPS tags.
+// Some systems give HEIC photos no MIME type, so the file name counts too.
+export function isPhotoFile(file) {
+  return Boolean(file) && (file.type.startsWith('image/') || /\.(heic|heif)$/i.test(file.name ?? ''));
+}
+
+// Re-encoding through a canvas resizes the upload and drops EXIF metadata such as GPS tags, so
+// createPhotoInput reads the metadata from the original file first, in the browser.
 export async function preparePhoto(file) {
-  if (!file.type.startsWith('image/')) throw new Error('Choose an image file.');
+  if (!isPhotoFile(file)) throw new Error('Choose an image file.');
   if (file.size > maxFileBytes) throw new Error('Choose an image under 40 MB.');
   let bitmap;
   try {
@@ -31,7 +41,7 @@ export async function preparePhoto(file) {
   bitmap.close();
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.86));
   if (!blob) throw new Error('The photo could not be prepared.');
-  return { name: file.name || 'Pasted image', dataUrl: await readDataUrl(blob), previewUrl: URL.createObjectURL(blob) };
+  return { name: photoName(file), dataUrl: await readDataUrl(blob), previewUrl: URL.createObjectURL(blob) };
 }
 
 export function createPhotoInput(container, onChange, onStatus) {
@@ -45,12 +55,14 @@ export function createPhotoInput(container, onChange, onStatus) {
   let version = 0;
 
   function show(next) {
-    if (photo) URL.revokeObjectURL(photo.previewUrl);
+    if (photo?.previewUrl) URL.revokeObjectURL(photo.previewUrl);
     photo = next;
     preview.hidden = !photo;
     drop.hidden = Boolean(photo);
+    thumb.hidden = !photo?.previewUrl;
     if (photo) {
-      thumb.src = photo.previewUrl;
+      if (photo.previewUrl) thumb.src = photo.previewUrl;
+      else thumb.removeAttribute('src');
       name.textContent = photo.name;
     } else {
       thumb.removeAttribute('src');
@@ -59,22 +71,26 @@ export function createPhotoInput(container, onChange, onStatus) {
     onChange(photo);
   }
 
+  // Metadata comes from the original file, read in the browser. A photo the browser can't decode, such
+  // as HEIC in most browsers, is still kept for its GPS position and capture time, without a preview or
+  // an image to analyze.
   async function attach(file) {
     const current = ++version;
     onStatus('Preparing the photo…');
-    try {
-      const prepared = await preparePhoto(file);
-      if (current !== version) {
-        URL.revokeObjectURL(prepared.previewUrl);
-        return;
-      }
-      show(prepared);
-    } catch (error) {
-      if (current === version) onStatus(error.message, true);
+    const [prepared, metadata] = await Promise.all([
+      preparePhoto(file).then(value => ({ value }), error => ({ error })),
+      readPhotoMetadata(file)
+    ]);
+    if (current !== version) {
+      if (prepared.value) URL.revokeObjectURL(prepared.value.previewUrl);
+      return;
     }
+    if (prepared.value) show({ ...prepared.value, metadata });
+    else if (hasMetadata(metadata)) show({ name: photoName(file), dataUrl: null, previewUrl: null, metadata, unreadable: prepared.error.message });
+    else onStatus(prepared.error.message, true);
   }
 
-  const imageFile = files => Array.from(files ?? []).find(file => file.type.startsWith('image/'));
+  const imageFile = files => Array.from(files ?? []).find(isPhotoFile);
   drop.addEventListener('click', () => input.click());
   input.addEventListener('change', () => {
     const file = input.files[0];
