@@ -80,3 +80,32 @@ test('keeps non-element records and compares count summaries by total', () => {
   assert.match(describeComparison(comparison, '2019-06-01'), /^12 on .+, 15 now \(\+3\)\.$/);
   assert.match(describeComparison(compareResults(count(4), count(4)), '2019-06-01'), /\(no change\)/);
 });
+
+test('a comparison that hits the output limit compares only what both searches returned in full', () => {
+  const ids = (from, to) => Array.from({ length: to - from + 1 }, (_, index) => node(from + index, { name: `N${from + index}` }));
+  // Today has more matches than the limit of 5, so Overpass stopped at node 5. Node 6 existed in the past too.
+  const past = { elements: [...ids(2, 4), node(6, { name: 'N6' })] };
+  const now = { elements: ids(1, 5) };
+  const { changes, counts, truncated, elements } = compareResults(past, now, { limit: 5 });
+  assert.equal(truncated, true);
+  assert.deepEqual(counts, { added: 2, removed: 0, changed: 0, unchanged: 3 }, 'node 6 is not counted as gone');
+  assert.equal(changes.has('node/6'), false);
+  assert.deepEqual(elements.map(item => item.id), [1, 2, 3, 4, 5]);
+  assert.match(describeComparison({ countOnly: false, counts, truncated }, '2020-01-01'), /output limit was reached/);
+});
+
+test('ways and relations sort after nodes when finding the limit cutoff', () => {
+  const way = id => ({ type: 'way', id, tags: {} });
+  const past = { elements: [node(900, {}), way(1), way(2)] };
+  const now = { elements: [node(900, {}), way(1)] };
+  const result = compareResults(past, now, { limit: 2 });
+  assert.equal(result.truncated, true);
+  assert.deepEqual([...result.changes], [['node/900', 'unchanged'], ['way/1', 'unchanged']], 'way 2 lies past today’s cutoff');
+});
+
+test('a comparison under the limit is complete', () => {
+  const result = compareResults({ elements: [node(1, {}), node(2, {})] }, { elements: [node(1, {})] }, { limit: 5 });
+  assert.equal(result.truncated, false);
+  assert.equal(result.counts.removed, 1);
+  assert.doesNotMatch(describeComparison(result, '2020-01-01'), /limit/);
+});

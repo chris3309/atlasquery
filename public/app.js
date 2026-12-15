@@ -682,7 +682,7 @@ async function runQuery() {
     const { scores, unavailable } = ranked;
     let { result } = ranked;
     if (result.remark && !result.elements.length) throw new Error(`Overpass did not complete the query. ${String(result.remark).slice(0, 300)}`);
-    const comparison = past ? compareResults(past, result) : null;
+    const comparison = past ? compareResults(past, result, { limit: compiled?.limit }) : null;
     if (comparison) result = { ...result, elements: comparison.elements, remark: result.remark || past.remark };
     const atLimit = compiled?.limit && Math.max(ranked.result.elements.length, past?.elements.length ?? 0) >= compiled.limit;
     const resultLabel = result.remark ? 'Partial results' : atLimit ? 'Output limit reached' :
@@ -1018,7 +1018,7 @@ function exportResults() {
 }
 
 function exportCsv() {
-  const { csv, count } = resultsToCsv(elements, { name: featureName, tag: mainTag, coordinates, scores: clueScores });
+  const { csv, count } = resultsToCsv(elements, { name: featureName, tag: mainTag, coordinates, scores: clueScores, changes: changeMarks, changeLabels });
   if (!count) return;
   // The byte order mark lets spreadsheet apps read names with accents as UTF-8.
   const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
