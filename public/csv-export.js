@@ -9,14 +9,20 @@ export function csvCell(value) {
   return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
 }
 
+// Overpass marks a count summary with type "count" and id 0, so a record is
+// an OSM element only when its type is node, way or relation.
+export function isOsmRecord(item) {
+  return /^(node|way|relation)$/.test(item?.type) && Number.isInteger(item.id);
+}
+
 export function osmUrl(item) {
   return /^(node|way|relation)$/.test(item.type) && Number.isInteger(item.id) && item.id > 0
     ? `https://www.openstreetmap.org/${item.type}/${item.id}`
     : '';
 }
 
-// Builds a CSV of result records in table order. Records without an OSM id,
-// such as count summaries, are left out. Coordinates are blank when a record
+// Builds a CSV of result records in table order. Records that are not OSM
+// elements, such as count summaries, are left out. Coordinates are blank when a record
 // has no location.
 export function resultsToCsv(items, { name, tag, coordinates, scores = new Map() }) {
   const withScores = scores.size > 0;
@@ -25,7 +31,7 @@ export function resultsToCsv(items, { name, tag, coordinates, scores = new Map()
   header.push('osm_url', 'tags');
   const lines = [header.join(',')];
   for (const item of items) {
-    if (item.id == null) continue;
+    if (!isOsmRecord(item)) continue;
     const point = coordinates(item);
     const row = [
       name(item),

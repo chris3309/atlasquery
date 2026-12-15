@@ -7,7 +7,7 @@ import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
 import { turboUrl } from './turbo-link.js';
 import { createPhotoInput } from './photo-input.js';
-import { resultsToCsv } from './csv-export.js';
+import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
 
 const byId = id => document.getElementById(id);
@@ -770,7 +770,7 @@ function updateResults(next, label, scores = new Map()) {
   byId('result-count').textContent = countedFeatures(payload).toLocaleString();
   byId('source-label').textContent = label;
   byId('export').disabled = !features.length;
-  byId('export-csv').disabled = !elements.some(item => item.id != null);
+  byId('export-csv').disabled = !elements.some(isOsmRecord);
   if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
   sightChanged();
 }
