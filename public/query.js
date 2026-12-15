@@ -1,7 +1,7 @@
 import { validBounds } from './query-plan.js';
 
 const templates = [
-  { words: /\b(caf[eé]s?|coffee(?: shops?)?)\b/i, tag: 'amenity=cafe', label: 'Cafés', prompt: 'Find cafés in the current map area.' },
+  { words: /\b(cafes?|coffee(?: shops?)?)\b/i, tag: 'amenity=cafe', label: 'Cafés', prompt: 'Find cafés in the current map area.' },
   { words: /\bparks?\b/i, tag: 'leisure=park', label: 'Parks', prompt: 'Show public parks in the current map area.' },
   { words: /\b(cycleways?|bike paths?|bicycle paths?|cycling paths?)\b/i, tag: 'highway=cycleway', type: 'way', label: 'Cycleways', prompt: 'Find mapped cycleways in the current map area.' },
   { words: /\b(railway stations?|train stations?)\b/i, tag: 'railway=station' },
@@ -35,7 +35,13 @@ export const examples = Object.fromEntries(['cafes', 'parks', 'cycleways'].map((
   return [key, { label: template.label, prompt: template.prompt, query: buildTemplate([template], `${template.label} in the current map area`) }];
 }));
 
-export function templateQuery(prompt) {
+// Templates are written without accents, so "café", "CAFÉ" and a decomposed é all read as "cafe".
+function foldAccents(text) {
+  return String(text ?? '').normalize('NFD').replace(/\p{M}+/gu, '').normalize('NFC');
+}
+
+export function templateQuery(input) {
+  const prompt = foldAccents(input);
   const matches = templates.filter(template => template.words.test(prompt));
   const features = prompt.replace(/[.!?]+$/, '').replace(/^(find|show(?: me)?|map|display|look for|where are)\s+/i, '').replace(/^all\s+/i, '')
     .replace(/\s+(?:nearby|near here|on (?:this|the) map|in (?:this|the) (?:current )?(?:map(?: area| view)?|viewport|area))$/i, '')

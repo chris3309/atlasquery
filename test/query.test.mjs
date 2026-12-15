@@ -162,3 +162,12 @@ test('the generation endpoint requests a typed response and keeps its key server
     globalThis.fetch = originalFetch;
   }
 });
+
+test('query templates understand accented and capitalized words', async () => {
+  const { templateQuery } = await import('../public/query.js');
+  const plain = templateQuery('Find cafes');
+  assert.ok(plain);
+  for (const prompt of ['Find café', 'café', 'CAFÉ', 'Find cafés', 'Find café', 'cafés.']) assert.equal(templateQuery(prompt), plain, prompt);
+  assert.match(templateQuery('Find café and parks'), /amenity"="cafe"[\s\S]*leisure"="park"/);
+  assert.equal(templateQuery('Find cafés in Paris'), null, 'an unsupported place still falls through');
+});

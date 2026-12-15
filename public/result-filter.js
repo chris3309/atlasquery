@@ -1,7 +1,12 @@
-// Filters the results table. Every term must match, case is ignored, and quotes keep a phrase together.
+// Filters the results table. Every term must match, case and accents are ignored, and quotes keep a phrase together.
 // A plain term matches the name, main tag, element type and id, or any tag key or value.
 // key=text matches a tag with that key whose value contains the text, key="two words" keeps a phrase,
 // and key=* matches any value.
+
+// Case and accents are ignored on both sides, so "cafe" finds "Café" and "café" finds "Cafe".
+export function foldText(text) {
+  return String(text ?? '').normalize('NFD').replace(/\p{M}+/gu, '').toLocaleLowerCase();
+}
 
 const termPattern = /([^\s="]+)="([^"]*)"?|"([^"]*)"?|(\S+)/g;
 
@@ -9,10 +14,10 @@ export function parseResultFilter(text) {
   const terms = [];
   for (const [, quotedKey, quotedValue, phrase, word] of String(text ?? '').matchAll(termPattern)) {
     if (quotedKey != null) {
-      terms.push({ key: quotedKey.toLocaleLowerCase(), value: quotedValue.trim().toLocaleLowerCase() });
+      terms.push({ key: foldText(quotedKey), value: foldText(quotedValue.trim()) });
       continue;
     }
-    const term = (phrase ?? word).trim().toLocaleLowerCase();
+    const term = foldText((phrase ?? word).trim());
     if (!term) continue;
     const split = phrase == null ? term.indexOf('=') : -1;
     if (split > 0) {
@@ -27,17 +32,17 @@ export function parseResultFilter(text) {
 
 function tagMatches(tags, key, value) {
   return Object.entries(tags).some(([name, text]) =>
-    name.toLocaleLowerCase() === key && String(text).toLocaleLowerCase().includes(value));
+    foldText(name) === key && foldText(text).includes(value));
 }
 
 export function matchesResultFilter(item, terms, { name, tag }) {
   if (!terms.length) return true;
   const tags = item.tags || {};
-  const summary = `${name(item)} ${tag(item)} ${item.type}/${item.id} ${item.type} ${item.id}`.toLocaleLowerCase();
+  const summary = foldText(`${name(item)} ${tag(item)} ${item.type}/${item.id} ${item.type} ${item.id}`);
   return terms.every(term => {
     if (term.key != null) return tagMatches(tags, term.key, term.value);
     if (summary.includes(term.text)) return true;
     return Object.entries(tags).some(([key, value]) =>
-      key.toLocaleLowerCase().includes(term.text) || String(value).toLocaleLowerCase().includes(term.text));
+      foldText(key).includes(term.text) || foldText(value).includes(term.text));
   });
 }

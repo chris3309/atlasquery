@@ -53,3 +53,15 @@ test('key=text matches part of that tag value, and key=* any value', () => {
   assert.deepEqual(filter('Name=BRANCH'), [7]);
   assert.deepEqual(filter('addr:street="steiner street"'), [42]);
 });
+
+test('the filter ignores accents on both sides', () => {
+  const cafe = { type: 'node', id: 5, tags: { name: 'Café Noir', amenity: 'cafe', 'addr:street': 'Rue de l’Église' } };
+  const find = text => [bean, cafe].filter(item => matchesResultFilter(item, parseResultFilter(text), options)).map(item => item.id);
+  assert.deepEqual(find('café'), [42, 5], 'café finds the plain cafe tag');
+  assert.deepEqual(find('CAFÉ'), [42, 5]);
+  assert.deepEqual(find('café'), [42, 5], 'a decomposed é matches too');
+  assert.deepEqual(find('noir cafe'), [5]);
+  assert.deepEqual(find('amenity=café'), [42, 5]);
+  assert.deepEqual(find('addr:street=eglise'), [5]);
+  assert.deepEqual(find('"café noir"'), [5]);
+});
