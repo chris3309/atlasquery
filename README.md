@@ -1,6 +1,6 @@
 # Atlas Query
 
-Atlas Query is an OpenStreetMap query workspace. Generate Overpass QL from a description, review it in the editor, run it against Overpass, and inspect the results on a map or in a table. The startup view contains a saved sample of 32 San Francisco cafés from OpenStreetMap.
+Atlas Query is an OpenStreetMap query workspace. Generate Overpass QL from a description, review it in the editor, run it against Overpass, and inspect the results on a map or in a table. The map opens on St. Louis, Missouri with the cafés example ready to run. A shared link opens on its own map view instead.
 
 ## Run locally
 

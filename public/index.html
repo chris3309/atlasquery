@@ -130,7 +130,7 @@
     <div class="content">
       <section class="map-panel" aria-label="Interactive map">
         <div id="map"></div>
-        <div class="map-label"><svg><use href="#i-map"/></svg><span id="map-label">San Francisco, CA</span></div>
+        <div class="map-label"><svg><use href="#i-map"/></svg><span id="map-label">St. Louis, MO</span></div>
         <div class="map-controls">
           <div class="map-group"><button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button><button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button></div>
           <div class="map-group"><button id="fit-map" title="Fit results on map" aria-label="Fit results on map"><svg><use href="#i-target"/></svg></button><button id="locate-me" title="Show my location" aria-label="Show my location"><svg><use href="#i-locate"/></svg></button></div>
@@ -167,7 +167,7 @@
       </section>
       <section class="results" aria-labelledby="results-heading">
         <div class="results-heading">
-          <div class="results-title"><h2 id="results-heading">Results</h2><span id="result-count" class="count">0</span><span class="sample" id="source-label">Sample data</span><span class="results-busy" id="results-busy" hidden><span class="spinner" aria-hidden="true"></span>Searching…</span></div>
+          <div class="results-title"><h2 id="results-heading">Results</h2><span id="result-count" class="count">0</span><span class="sample" id="source-label">Run a query to begin</span><span class="results-busy" id="results-busy" hidden><span class="spinner" aria-hidden="true"></span>Searching…</span></div>
           <div class="export-actions">
             <button class="btn export" id="export-csv" title="Download the results table as CSV"><svg><use href="#i-download"/></svg> CSV</button>
             <button class="btn export" id="export"><svg><use href="#i-download"/></svg> Export GeoJSON</button>
@@ -199,7 +199,7 @@
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, or the results table as CSV for a spreadsheet.</li>
     </ol>
     <p>The assistant uses a configured OpenAI model, Chrome’s on-device model when available, or built-in templates for common OpenStreetMap features.</p>
-    <p>Atlas Query loads a saved OpenStreetMap sample on startup. Run a query to retrieve fresh results. You can change the Overpass server in the workspace footer, or open the query and map view in Overpass Turbo.</p>
+    <p>Atlas Query opens on St. Louis, Missouri with the cafés example ready to run. Run a query to retrieve live results. You can change the Overpass server in the workspace footer, or open the query and map view in Overpass Turbo.</p>
     <a href="https://dev.overpass-api.de/overpass-doc/en/" target="_blank" rel="noreferrer">Overpass API documentation</a>
   </template>
 </body>

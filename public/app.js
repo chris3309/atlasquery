@@ -13,6 +13,7 @@ import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
 import { emptyState } from './empty-state.js';
+import { home, isNearHome } from './home.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -21,7 +22,6 @@ const run = byId('run');
 const generate = byId('generate');
 const mapElement = byId('map');
 const mapPanel = mapElement.parentElement;
-const home = [37.7705, -122.433];
 const pageSize = 5;
 const globalServer = 'https://overpass.private.coffee/api/interpreter';
 const regionOrigin = 'https://ovp.dresel.systems';
@@ -57,7 +57,6 @@ let basemap = 'dark';
 let vectorMap;
 let vectorLoadTimer;
 let useRasterStreets = false;
-let samplePending = true;
 let generatedPlan = null;
 let viewScoped = true;
 let clueMode = false;
@@ -70,7 +69,7 @@ const photoInput = createPhotoInput(byId('photo-input'), photoChanged, (content,
 const photoNeedsKey = 'Photo analysis needs an OpenAI API key. Add OPENAI_API_KEY to .env and restart the server, or describe the photo in text.';
 let regionGuess = null;
 
-const map = L.map(mapElement, { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView(home, 13);
+const map = L.map(mapElement, { zoomControl: false, minZoom: 2, maxZoom: 19 }).setView(home.center, home.zoom);
 map.attributionControl.setPrefix(false);
 const osmAttribution = '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
 const openFreeMapAttribution = '<a href="https://openfreemap.org/">OpenFreeMap</a> &copy; <a href="https://www.openmaptiles.org/">OpenMapTiles</a> ' + osmAttribution;
@@ -666,7 +665,6 @@ async function runQuery() {
     const prepared = prepareOverpassRequest(appendClueRanking(source, compiled?.ranking), bounds);
     const endpoints = endpointOrder(compiled?.bounds ?? (prepared.usesViewport ? bounds : null), Boolean(history));
     const pastQuery = history ? withHistoryDate(prepared.query, history.timestamp) : null;
-    samplePending = false;
     showMessage('clue-message');
     showMessage('run-message', history ? `Waiting for Overpass history from ${formatDay(history.day)}…` : 'Waiting for Overpass…');
     mapPanel.classList.remove('map-moved');
@@ -1102,8 +1100,7 @@ function showHistory() {
 function showCoordinates() {
   const { lat, lng } = map.getCenter().wrap();
   byId('map-coords').textContent = `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? 'S' : 'N'}  ·  ${Math.abs(lng).toFixed(4)}° ${lng < 0 ? 'W' : 'E'}`;
-  const nearHome = Math.abs(lat - home[0]) < .075 && Math.abs(lng - home[1]) < .09;
-  byId('map-label').textContent = nearHome ? 'San Francisco, CA' : 'Map viewport';
+  byId('map-label').textContent = isNearHome(lat, lng) ? home.label : 'Map viewport';
 }
 
 query.addEventListener('input', () => {
@@ -1169,7 +1166,7 @@ byId('zoom-out').addEventListener('click', () => map.zoomOut());
 byId('fit-map').addEventListener('click', () => {
   const bounds = overlay.getBounds();
   if (bounds.isValid()) map.fitBounds(bounds.pad(.12), { maxZoom: 16 });
-  else map.setView(home, 13);
+  else map.setView(home.center, home.zoom);
 });
 const locateButton = byId('locate-me');
 const locationLayer = L.layerGroup().addTo(map);
@@ -1288,10 +1285,3 @@ byId('export').disabled = true;
 byId('export-csv').disabled = true;
 if (/Mac|iPhone|iPad/.test(navigator.platform)) run.querySelector('kbd').textContent = '⌘ ↵';
 initializeAssistant();
-fetch('/sample.json')
-  .then(response => {
-    if (!response.ok) throw new Error('Sample unavailable');
-    return response.json();
-  })
-  .then(data => { if (samplePending) updateResults(data, 'Sample data'); })
-  .catch(() => { if (samplePending) byId('source-label').textContent = 'Run a query to begin'; });
