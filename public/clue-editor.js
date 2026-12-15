@@ -35,14 +35,48 @@ export function describeClueFeature(selections) {
   }).join(' + ')).join(' or ');
 }
 
+const typePattern = '(?:node|way|relation|nw|nr|wr|nwr)';
+const keyPattern = '[A-Za-z0-9_.:-]{1,80}';
+const filterStart = new RegExp(`^!?${keyPattern}(?:\\s*!?=|\\s+starts with\\s|$)`);
+
+function readFilter(text, typed) {
+  let match;
+  if ((match = new RegExp(`^!(${keyPattern})$`).exec(text))) return { key: match[1], op: 'missing', value: null, end: null };
+  if ((match = new RegExp(`^(${keyPattern})\\s+starts with\\s+(.+)$`).exec(text))) return { key: match[1], op: 'prefix', value: match[2], end: null };
+  if ((match = new RegExp(`^(${keyPattern})\\s*!=\\s*(.+)$`).exec(text))) return { key: match[1], op: 'not_equals', value: match[2], end: null };
+  if ((match = /^(addr:housenumber)\s*=\s*(\d+)\s*–\s*(\d+)$/.exec(text))) return { key: match[1], op: 'number_range', value: match[2], end: match[3] };
+  if ((match = new RegExp(`^(${keyPattern})\\s*=\\s*(.+)$`).exec(text))) return { key: match[1], op: 'equals', value: match[2], end: null };
+  // A bare key means "has this tag" only after an element type, so a typo such as "fountain" isn't read as a tag.
+  if (typed && (match = new RegExp(`^(${keyPattern})$`).exec(text))) return { key: match[1], op: 'exists', value: null, end: null };
+  return null;
+}
+
+// Reads the text describeClueFeature writes: alternatives joined by " or ", each starting with its element type,
+// and filters joined by " + ". A value can itself hold " or " or " + " when the next words don't start a new one.
+export function parseClueFeature(text) {
+  const value = String(text ?? '').trim();
+  const preset = Object.entries(presets).find(([name]) => name.toLowerCase() === value.toLowerCase());
+  if (preset) return preset[1];
+  const alternatives = value.split(new RegExp(`\\s+or\\s+(?=${typePattern}\\s)`));
+  const selections = alternatives.map(alternative => {
+    const typed = new RegExp(`^(${typePattern})\\s+(.+)$`).exec(alternative);
+    const parts = [];
+    for (const part of (typed ? typed[2] : alternative).split(' + ')) {
+      if (parts.length && !filterStart.test(part.trim())) parts[parts.length - 1] += ' + ' + part;
+      else parts.push(part);
+    }
+    const filters = parts.map(part => readFilter(part.trim(), Boolean(typed)));
+    if (!filters.length || filters.includes(null)) return null;
+    return { type: typed ? typed[1] : 'nwr', filters };
+  });
+  if (!value || selections.includes(null)) throw new Error('Choose a feature preset or enter an OpenStreetMap tag such as waterway=river.');
+  return selections;
+}
+
 function readFeature(text, original, selections) {
   const value = text.trim();
   if (value && value === original) return selections;
-  const preset = Object.entries(presets).find(([name]) => name.toLowerCase() === value.toLowerCase());
-  if (preset) return preset[1];
-  const match = /^(?:(node|way|relation|nw|nr|wr|nwr)\s+)?([A-Za-z0-9_.:-]{1,80})\s*=\s*(.+)$/.exec(value);
-  if (!match) throw new Error('Choose a feature preset or enter an OpenStreetMap tag such as waterway=river.');
-  return tag(match[1] || 'nwr', match[2], match[3]);
+  return parseClueFeature(value);
 }
 
 function select(label, values, current) {

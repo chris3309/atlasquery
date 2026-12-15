@@ -12,7 +12,9 @@ import { createPhotoInput } from './photo-input.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
-import { emptyState } from './empty-state.js';
+import { anySignal } from './signals.js';
+import { readGenerateResponse } from './api-response.js';
+import { emptyState, searchesMapView } from './empty-state.js';
 import { home, isNearHome } from './home.js';
 
 const byId = id => document.getElementById(id);
@@ -224,12 +226,13 @@ function scrollEditor() {
   byId('line-numbers').scrollTop = query.scrollTop;
 }
 
-function setQuery(value, plan = null) {
+// Recompiling for a moved map keeps the last run's message, which still describes the results on screen.
+function setQuery(value, plan = null, { keepRunMessage = false } = {}) {
   generatedPlan = plan;
   query.value = value;
   query.scrollTo(0, 0);
   updateEditor();
-  showMessage('run-message');
+  if (!keepRunMessage) showMessage('run-message');
 }
 
 function setExample(key) {
@@ -362,21 +365,22 @@ function cachedArea(plan) {
   return plan.scope === 'viewport' ? null : resolvedAreas.get(plan.place?.trim().toLowerCase()) ?? null;
 }
 
-function updateCluePreview(report = true) {
+function updateCluePreview(report = true, keepRunMessage = false) {
   if (!clueMode) return;
+  const options = { keepRunMessage };
   try {
     const plan = clueEditor.read();
     const area = cachedArea(plan);
     if (plan.scope !== 'viewport' && !area) {
-      setQuery('');
+      setQuery('', null, options);
       showMessage('clue-message', `The boundary for ${plan.place} will be looked up when you run the search.`);
       return;
     }
     const { query: source } = compileQueryPlan(plan, viewport(), area);
-    setQuery(source, { plan, area, clue: true });
+    setQuery(source, { plan, area, clue: true }, options);
     showMessage('clue-message');
   } catch (error) {
-    setQuery('');
+    setQuery('', null, options);
     showMessage('clue-message', report ? error.message : '', true);
   }
 }
@@ -416,11 +420,7 @@ async function interpretSearch(description, source, hasTemplate) {
       body: JSON.stringify({ prompt: description }),
       signal: AbortSignal.timeout(25000)
     });
-    const result = await response.json();
-    if (!response.ok) {
-      throw new Error(response.status === 422 && result.error ? result.error : 'The AI provider is unavailable. Try again shortly.');
-    }
-    return result.intent;
+    return readGenerateResponse(response);
   }
 
   const signal = AbortSignal.timeout(hasTemplate ? 8000 : 35000);
@@ -598,7 +598,7 @@ async function requestOverpass(expanded, endpoints, signal, serverTimeout = 3000
       const response = await fetch(url, {
         method: 'POST',
         body: new URLSearchParams({ data: expanded }),
-        signal: endpoints.length > 1 ? AbortSignal.any([signal, AbortSignal.timeout(serverTimeout)]) : signal
+        signal: endpoints.length > 1 ? anySignal([signal, AbortSignal.timeout(serverTimeout)]) : signal
       });
       return await readOverpassResponse(response);
     } catch (error) {
@@ -645,8 +645,9 @@ async function runQuery() {
   let savedPlan = generatedPlan;
   const bounds = viewport();
   const description = prompt.value.trim();
-  controller = new AbortController();
-  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(history?.mode === 'since' ? 110000 : 55000)]);
+  const cancel = new AbortController();
+  const signal = anySignal([cancel.signal, AbortSignal.timeout(history?.mode === 'since' ? 110000 : 55000)]);
+  controller = cancel;
   updateRun(true);
   try {
     if (clueMode) {
@@ -654,7 +655,7 @@ async function runQuery() {
       let area = cachedArea(plan);
       if (plan.scope !== 'viewport' && !area) {
         showMessage('run-message', 'Looking up the administrative boundary…');
-        area = await resolveArea(plan.place, AbortSignal.any([signal, AbortSignal.timeout(25000)]));
+        area = await resolveArea(plan.place, anySignal([signal, AbortSignal.timeout(25000)]));
       }
       savedPlan = { plan, area, clue: true };
     }
@@ -688,7 +689,7 @@ async function runQuery() {
     const resultLabel = result.remark ? 'Partial results' : atLimit ? 'Output limit reached' :
       history?.mode === 'asof' ? `As of ${formatDay(history.day)}` : comparison ? `Changes since ${formatDay(history.day)}` : 'Live data';
     comparisonDay = comparison ? history.day : '';
-    viewScoped = !compiled?.bounds && prepared.usesViewport;
+    viewScoped = searchesMapView({ planScope: savedPlan?.plan.scope, usesViewport: prepared.usesViewport });
     updateResults(result, resultLabel, scores, comparison?.changes);
     if (!result.remark) {
       const time = Date.now();
@@ -1256,11 +1257,11 @@ document.addEventListener('keydown', event => {
 });
 map.on('moveend', () => {
   if (clueMode && !controller && byId('clue-target').value.trim()) {
-    updateCluePreview();
+    updateCluePreview(true, true);
   } else if ((generatedPlan?.plan.nearby || generatedPlan?.plan.constraints?.length) && generatedPlan.plan.scope !== 'area' && !controller) {
     try {
       const refreshed = compileQueryPlan(generatedPlan.plan, viewport(), generatedPlan.area);
-      if (refreshed.query !== query.value) setQuery(refreshed.query, generatedPlan);
+      if (refreshed.query !== query.value) setQuery(refreshed.query, generatedPlan, { keepRunMessage: true });
     } catch (error) {
       showMessage('run-message', error.message, true);
     }
