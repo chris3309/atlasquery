@@ -70,7 +70,8 @@ export function createRateLimiter({ limit, windowMs, maxClients = 5000, now = Da
 
 const limiters = {
   generate: createRateLimiter({ limit: 20, windowMs: 60_000 }),
-  photo: createRateLimiter({ limit: 6, windowMs: 60_000 })
+  photo: createRateLimiter({ limit: 6, windowMs: 60_000 }),
+  dem: createRateLimiter({ limit: 600, windowMs: 60_000 })
 };
 
 function clientKey(request) {
@@ -166,8 +167,66 @@ async function analyzePhoto(request, env) {
   }, reply => ({ analysis: parsePhotoAnalysis(reply) }));
 }
 
+// The Copernicus DEM buckets allow no browser reads (no CORS), so line of sight reads their files through here.
+// Only byte ranges of the DEM's own tile files can be requested, so this is not an open proxy.
+const demPath = /^\/api\/dem\/(Copernicus_DSM_COG_(10|30)_[NS]\d{2}_00_[EW]\d{3}_00_DEM)\.tif$/;
+const maxDemRange = 8 * 1024 * 1024;
+
+export function demSourceUrl(pathname) {
+  const match = demPath.exec(pathname);
+  if (!match) return null;
+  const [, name, arcSeconds] = match;
+  return `https://copernicus-dem-${arcSeconds === '10' ? '30m' : '90m'}.s3.amazonaws.com/${name}/${name}.tif`;
+}
+
+function plain(message, status, headers = {}) {
+  return new Response(message, { status, headers: { 'Content-Type': 'text/plain; charset=utf-8', 'Cache-Control': 'no-store', ...headers } });
+}
+
+async function readDem(request) {
+  if (!['GET', 'HEAD'].includes(request.method)) return plain('Use GET to read surface data.', 405);
+  const source = demSourceUrl(new URL(request.url).pathname);
+  if (!source) return plain('Not found', 404);
+  const site = request.headers.get('Sec-Fetch-Site');
+  if (site != null && site !== 'same-origin') return plain('Requests must come from this workspace.', 403);
+  const range = /^bytes=(\d+)-(\d+)$/.exec(request.headers.get('Range') ?? '');
+  const start = range ? Number(range[1]) : NaN;
+  const end = range ? Number(range[2]) : NaN;
+  if (!range || end < start || end - start + 1 > maxDemRange) return plain('Send a byte range up to 8 MB.', 416);
+  const wait = limiters.dem(clientKey(request));
+  if (wait) return plain(`Too many requests. Try again in ${wait} seconds.`, 429, { 'Retry-After': String(wait) });
+  let upstream;
+  try {
+    upstream = await fetch(source, {
+      method: request.method,
+      headers: { Range: `bytes=${start}-${end}` },
+      signal: AbortSignal.timeout(30000),
+      cf: { cacheEverything: true, cacheTtl: 604800 }
+    });
+  } catch {
+    return plain('Surface data did not respond.', 502);
+  }
+  // Squares over open sea have no file; S3 answers 404 or, for some keys, 403.
+  if (upstream.status === 404 || upstream.status === 403) return plain('No surface data here.', 404, { 'Cache-Control': 'public, max-age=86400' });
+  // Pass on only the bytes that were asked for, so a cache that answers with another range can't feed in wrong heights.
+  const returned = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(upstream.headers.get('Content-Range') ?? '');
+  if (upstream.status !== 206 || !returned || Number(returned[1]) !== start ||
+    Number(returned[2]) !== Math.min(end, Number(returned[3]) - 1)) return plain('Surface data could not be read.', 502);
+  const headers = {
+    'Content-Type': 'application/octet-stream',
+    'Cache-Control': 'public, max-age=604800',
+    'X-Content-Type-Options': 'nosniff'
+  };
+  for (const name of ['Content-Range', 'Content-Length']) {
+    const value = upstream.headers.get(name);
+    if (value) headers[name] = value;
+  }
+  return new Response(request.method === 'HEAD' ? null : upstream.body, { status: 206, headers });
+}
+
 export function handleRequest(request, env, serveAsset) {
   const { pathname } = new URL(request.url);
+  if (pathname.startsWith('/api/dem/')) return readDem(request);
   if (pathname === '/api/status') {
     if (request.method !== 'GET') return json({ error: 'Use GET to read assistant status.' }, 405);
     return json({ cloud: Boolean(env.OPENAI_API_KEY) });

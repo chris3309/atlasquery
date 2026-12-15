@@ -164,6 +164,11 @@
             <label>Target height<span><input type="number" data-sight="target" min="0" max="1000" step="0.5" value="0" inputmode="decimal"> m</span></label>
             <label>Radius<select data-sight="radius"><option value="1">1 km</option><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option><option value="20">20 km</option></select></label>
           </div>
+          <fieldset class="sight-model" data-sight="model">
+            <legend>Heights</legend>
+            <label title="Bare earth: hills and valleys only"><input type="radio" name="sight-model" value="ground" checked> Ground</label>
+            <label title="Copernicus surface model: includes buildings and trees"><input type="radio" name="sight-model" value="surface"> Surface</label>
+          </fieldset>
           <div class="sight-actions">
             <button class="btn" type="button" data-sight="observer-center">Observer at center</button>
             <button class="btn" type="button" data-sight="target-center">Target at center</button>
@@ -171,7 +176,7 @@
           </div>
           <p class="sight-status" data-sight="status" role="status" hidden></p>
           <div class="sight-profile" data-sight="profile" aria-live="polite" hidden></div>
-          <p class="sight-note">Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction. Buildings and trees are not modeled.</p>
+          <p class="sight-note" data-sight="note">Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction. Buildings and trees are not modeled.</p>
         </section>
         <div class="wayback-bar" id="wayback-bar" hidden>
           <label for="wayback-release">Imagery release</label>
@@ -211,7 +216,7 @@
       <li><strong>Share a search.</strong> The link button above the query editor copies a link with the query and map view. Opening it loads the query for review, and the search runs only when you select Run query.</li>
       <li><strong>Go back in time.</strong> Set Time machine under the query editor to search OpenStreetMap as it was on a past date since September 2012, or to compare that date with today. Results are marked Added, Gone, Changed, or Same, and gone features are drawn as they were.</li>
       <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks (a photo's own GPS position and capture date, when it has them, are read in the browser, pinned on the map and filled into the time machine), describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
-      <li><strong>Check line of sight.</strong> Select the eye button on the map, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts.</li>
+      <li><strong>Check line of sight.</strong> Select the eye button on the map, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts. Switch Heights to Surface to count buildings and trees, using the Copernicus surface model (30 m cells, so single buildings are blurred).</li>
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, or the results table as CSV for a spreadsheet.</li>
     </ol>
     <p>The assistant uses a configured OpenAI model, Chrome’s on-device model when available, or built-in templates for common OpenStreetMap features.</p>

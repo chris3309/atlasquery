@@ -53,7 +53,15 @@ Select the eye button on the map to check what can be seen from a spot. Click th
 
 Set **Eye height** for the observer, such as 1.7 m for a person standing or more for a window or tower, and **Target height** for what you are looking for, such as a mast, a steeple, or a ship. The model includes Earth curvature with standard atmospheric refraction (k = 0.13) and treats the sea surface as level.
 
-Elevation comes from the free, keyless [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium encoding), which combine sources such as SRTM, USGS 3DEP, and ETOPO. Tile resolution ranges from about 5 to 60 meters depending on the radius, and the underlying data is coarser in many areas. The terrain is bare earth, so buildings, trees, and other structures are not modeled, and an observer placed a few pixels off a summit or ridge can see much less than one on top of it. Profiles reach up to 100 km. Line of sight works between 84° north and south.
+Elevation comes from the free, keyless [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium encoding), which combine sources such as SRTM, USGS 3DEP, and ETOPO. Tile resolution ranges from about 5 to 60 meters depending on the radius, and the underlying data is coarser in many areas. In **Ground** mode the terrain is bare earth, so buildings, trees, and other structures are not modeled, and an observer placed a few pixels off a summit or ridge can see much less than one on top of it. Profiles reach up to 100 km. Line of sight works between 84° north and south.
+
+Switch **Heights** to **Surface** to use the [Copernicus DEM](https://registry.opendata.aws/copernicus-dem/), a surface model whose heights include buildings, infrastructure, and vegetation. Atlas Query reads the 30 m version (GLO-30) and falls back to the 90 m version (GLO-90) where 30 m is not public; squares with no file are open sea and read as sea level. The files are Cloud Optimized GeoTIFFs, one per 1° square, and `public/cog.js` reads only the header and the internal tiles a view needs, choosing a coarser overview for wide views. The Copernicus bucket does not allow browser reads (it sends no CORS headers), so the app fetches byte ranges through its own server at `/api/dem/<file>.tif`, which accepts only Copernicus DEM file names and ranges up to 8 MB. A view downloads a few megabytes. Keep in mind:
+
+- 30 m cells blur single buildings into their surroundings, so Surface mode suits skylines, tree lines, and dense blocks more than one house.
+- Eye and target heights start from the surface, so an observer placed on a building or in a forest stands on its roof or canopy.
+- Copernicus heights come from TanDEM-X radar collected in the early 2010s, so newer buildings and cleared or grown woodland are not reflected.
+
+Surface data: Copernicus DEM © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 
 ## Time machine
 
