@@ -2,6 +2,7 @@ import http from 'node:http';
 import { Readable } from 'node:stream';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { isLocalHost } from './local-host.mjs';
 
 function readLocalConfig() {
   let source;
@@ -29,6 +30,10 @@ const { default: worker } = await import('../dist/server/index.js');
 
 const port = Number(PORT || 4173);
 const server = http.createServer(async (req, res) => {
+  if (!isLocalHost(req.headers.host)) {
+    res.writeHead(421, { 'Content-Type': 'text/plain' }).end('Open Atlas Query at http://localhost:' + port);
+    return;
+  }
   try {
     const body = ['GET', 'HEAD'].includes(req.method) ? null : Readable.toWeb(req);
     const request = new Request(new URL(req.url, `http://${req.headers.host}`), {

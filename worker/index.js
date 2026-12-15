@@ -42,13 +42,50 @@ async function readPhoto(request) {
   return { image, notes: notes.trim() };
 }
 
-function rejectRequest(request, env, action) {
+// Cloud generation spends the OpenAI key, so only this workspace's own pages may call it.
+// Browsers always send Origin on a POST fetch; a request without it comes from a script, not the app.
+export function sameOriginRequest(request) {
+  const origin = request.headers.get('Origin');
+  const site = request.headers.get('Sec-Fetch-Site');
+  return origin === new URL(request.url).origin && (site == null || site === 'same-origin');
+}
+
+// A fixed-window limit per client address. Each Worker isolate keeps its own counts, so this
+// slows down a runaway page or script rather than enforcing an exact quota.
+export function createRateLimiter({ limit, windowMs, maxClients = 5000, now = Date.now }) {
+  const windows = new Map();
+  return key => {
+    const time = now();
+    let entry = windows.get(key);
+    if (!entry || time - entry.start >= windowMs) {
+      windows.delete(key);
+      if (windows.size >= maxClients) windows.delete(windows.keys().next().value);
+      entry = { start: time, count: 0 };
+      windows.set(key, entry);
+    }
+    entry.count++;
+    return entry.count <= limit ? 0 : Math.ceil((entry.start + windowMs - time) / 1000);
+  };
+}
+
+const limiters = {
+  generate: createRateLimiter({ limit: 20, windowMs: 60_000 }),
+  photo: createRateLimiter({ limit: 6, windowMs: 60_000 })
+};
+
+function clientKey(request) {
+  return request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For')?.split(',')[0].trim() || 'local';
+}
+
+function rejectRequest(request, env, action, limiter) {
   if (request.method !== 'POST') return json({ error: `Use POST to ${action}.` }, 405);
   if (!env.OPENAI_API_KEY) return json({ error: 'Cloud generation is unavailable.' }, 503);
-  const origin = request.headers.get('Origin');
-  const requestOrigin = new URL(request.url).origin;
-  if (request.headers.get('Sec-Fetch-Site') === 'cross-site' || (origin && origin !== requestOrigin)) {
-    return json({ error: 'Requests must come from this workspace.' }, 403);
+  if (!sameOriginRequest(request)) return json({ error: 'Requests must come from this workspace.' }, 403);
+  const wait = limiter(clientKey(request));
+  if (wait) {
+    return Response.json({ error: `Too many requests. Try again in ${wait} seconds.` }, {
+      status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': String(wait) }
+    });
   }
   return null;
 }
@@ -90,7 +127,7 @@ async function respond(env, { model, instructions, input, name, schema, maxToken
 }
 
 async function generate(request, env) {
-  const rejected = rejectRequest(request, env, 'generate a query');
+  const rejected = rejectRequest(request, env, 'generate a query', limiters.generate);
   if (rejected) return rejected;
   const prompt = await readPrompt(request);
   if (!prompt) return json({ error: 'Provide a prompt between 1 and 600 characters.' }, 400);
@@ -107,7 +144,7 @@ async function generate(request, env) {
 }
 
 async function analyzePhoto(request, env) {
-  const rejected = rejectRequest(request, env, 'analyze a photo');
+  const rejected = rejectRequest(request, env, 'analyze a photo', limiters.photo);
   if (rejected) return rejected;
   const photo = await readPhoto(request);
   if (!photo) return json({ error: 'Provide a JPEG, PNG, or WebP photo under 2 MB and notes up to 600 characters.' }, 400);

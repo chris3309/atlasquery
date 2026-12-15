@@ -134,7 +134,7 @@ test('the generation endpoint requests a typed response and keeps its key server
   const upstream = data => Response.json({ output: [{ content: [{ type: 'output_text', text: data }] }] });
   const request = () => new Request('http://atlas.test/api/generate', {
     method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
+    headers: { 'Content-Type': 'application/json', Origin: 'http://atlas.test' },
     body: JSON.stringify({ prompt: 'Find caves' })
   });
   const call = () => handleRequest(request(), { OPENAI_API_KEY: apiKey });

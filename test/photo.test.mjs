@@ -43,7 +43,7 @@ test('photo analysis tolerates a missing estimate or landmark but validates clue
 test('photo endpoint validates uploads and sends the image to the configured vision model', async t => {
   const env = { OPENAI_API_KEY: 'sk-test', OPENAI_MODEL: 'text-model', OPENAI_PHOTO_MODEL: 'vision-model' };
   const post = (body, headers = {}) => handleRequest(new Request('http://localhost/api/photo', {
-    method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body)
+    method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'http://localhost', ...headers }, body: JSON.stringify(body)
   }), env, () => null);
   let sent;
   t.mock.method(globalThis, 'fetch', async (url, init) => {
