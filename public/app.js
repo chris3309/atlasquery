@@ -9,6 +9,7 @@ import { turboUrl } from './turbo-link.js';
 import { createPhotoInput } from './photo-input.js';
 import { resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
+import { changeLabels, changeOrder, compareResults, describeComparison, formatDay, historyTimestamp, withHistoryDate } from './time-machine.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -21,6 +22,8 @@ const home = [37.7705, -122.433];
 const pageSize = 5;
 const globalServer = 'https://overpass.private.coffee/api/interpreter';
 const regionOrigin = 'https://ovp.dresel.systems';
+// The main Overpass API instance keeps OpenStreetMap history, which time machine searches need.
+const historyServer = 'https://overpass-api.de/api/interpreter';
 const servers = {
   auto: { label: 'Automatic' },
   global: { label: 'Global · Private.coffee', url: globalServer },
@@ -30,7 +33,8 @@ const servers = {
   europe: { label: 'Europe · Dresel', url: regionOrigin + '/api/interpreter' },
   asia: { label: 'Asia · Dresel', url: regionOrigin + '/api-as/interpreter' },
   africa: { label: 'Africa · Dresel', url: regionOrigin + '/api-af/interpreter' },
-  oceania: { label: 'Oceania · Dresel', url: regionOrigin + '/api-oc/interpreter' }
+  oceania: { label: 'Oceania · Dresel', url: regionOrigin + '/api-oc/interpreter' },
+  history: { label: 'Full history · overpass-api.de', url: historyServer }
 };
 const historyKey = 'atlas-query-history-v1';
 
@@ -38,6 +42,8 @@ let payload = null;
 let features = [];
 let elements = [];
 let clueScores = new Map();
+let changeMarks = new Map();
+let comparisonDay = '';
 let selected = null;
 let page = 0;
 let controller = null;
@@ -77,6 +83,8 @@ const satellite = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_
 });
 const overlay = L.featureGroup().addTo(map);
 L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
+const historyMode = byId('history-mode');
+const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
 
 function showBasemapStatus(message = '') {
@@ -553,6 +561,8 @@ function updateRun(working) {
   byId('mode-query').disabled = working;
   byId('mode-clues').disabled = working;
   byId('clue-fields').disabled = working;
+  historyMode.disabled = working;
+  historyDate.disabled = working;
 }
 
 function regionalEndpoint(bounds) {
@@ -561,8 +571,9 @@ function regionalEndpoint(bounds) {
   return south >= 25 && north <= 73 && west >= -168 && east <= -52 && west < east ? servers.north.url : null;
 }
 
-function endpointOrder(bounds) {
+function endpointOrder(bounds, history = false) {
   if (servers[serverChoice].url) return [servers[serverChoice].url];
+  if (history) return [historyServer];
   const regional = regionalEndpoint(bounds);
   return regional ? [regional, globalServer] : [globalServer];
 }
@@ -583,16 +594,45 @@ async function requestOverpass(expanded, endpoints, signal, serverTimeout = 3000
   }
 }
 
+function localDay(date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
+function updateTimeMachine() {
+  const on = historyMode.value !== 'now';
+  historyDate.hidden = !on;
+  byId('time-machine').classList.toggle('active', on);
+  showMessage('run-message', on && historyDate.value
+    ? historyMode.value === 'asof'
+      ? `Run query searches OpenStreetMap as it was on ${formatDay(historyDate.value)}.`
+      : `Run query compares results on ${formatDay(historyDate.value)} with today.`
+    : '');
+}
+
+// The time machine setting for the next run, or null for today's data.
+function timeMachine() {
+  if (historyMode.value === 'now') return null;
+  return { mode: historyMode.value, day: historyDate.value, timestamp: historyTimestamp(historyDate.value) };
+}
+
 async function runQuery() {
   if (controller) {
     controller.abort();
+    return;
+  }
+  let history;
+  try {
+    history = timeMachine();
+  } catch (error) {
+    showMessage('run-message', error.message, true);
+    historyDate.focus();
     return;
   }
   let savedPlan = generatedPlan;
   const bounds = viewport();
   const description = prompt.value.trim();
   controller = new AbortController();
-  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(55000)]);
+  const signal = AbortSignal.any([controller.signal, AbortSignal.timeout(history?.mode === 'since' ? 110000 : 55000)]);
   updateRun(true);
   try {
     if (clueMode) {
@@ -609,28 +649,46 @@ async function runQuery() {
     if (savedPlan?.clue && savedPlan.plan.scope === 'area') fitArea(savedPlan.area.bounds);
     const source = query.value;
     const prepared = prepareOverpassRequest(appendClueRanking(source, compiled?.ranking), bounds);
-    const endpoints = endpointOrder(compiled?.bounds ?? (prepared.usesViewport ? bounds : null));
+    const endpoints = endpointOrder(compiled?.bounds ?? (prepared.usesViewport ? bounds : null), Boolean(history));
+    const pastQuery = history ? withHistoryDate(prepared.query, history.timestamp) : null;
     samplePending = false;
     showMessage('clue-message');
-    showMessage('run-message', 'Waiting for Overpass…');
+    showMessage('run-message', history ? `Waiting for Overpass history from ${formatDay(history.day)}…` : 'Waiting for Overpass…');
     mapPanel.classList.remove('map-moved');
-    const response = await requestOverpass(prepared.query, endpoints, signal);
-    const { result, scores, unavailable } = readClueRanking(response, compiled?.ranking);
+    let past = null;
+    let response;
+    if (history?.mode === 'since') {
+      past = readClueRanking(await requestOverpass(pastQuery, endpoints, signal), compiled?.ranking).result;
+      if (past.remark && !past.elements.length) throw new Error(`Overpass did not complete the search for ${formatDay(history.day)}. ${String(past.remark).slice(0, 300)}`);
+      showMessage('run-message', 'Fetching today’s results to compare…');
+      response = await requestOverpass(prepared.query, endpoints, signal);
+    } else {
+      response = await requestOverpass(pastQuery ?? prepared.query, endpoints, signal);
+    }
+    const ranked = readClueRanking(response, compiled?.ranking);
+    const { scores, unavailable } = ranked;
+    let { result } = ranked;
     if (result.remark && !result.elements.length) throw new Error(`Overpass did not complete the query. ${String(result.remark).slice(0, 300)}`);
-    const atLimit = compiled?.limit && result.elements.length >= compiled.limit;
-    updateResults(result, result.remark ? 'Partial results' : atLimit ? 'Output limit reached' : 'Live data', scores);
+    const comparison = past ? compareResults(past, result) : null;
+    if (comparison) result = { ...result, elements: comparison.elements, remark: result.remark || past.remark };
+    const atLimit = compiled?.limit && Math.max(ranked.result.elements.length, past?.elements.length ?? 0) >= compiled.limit;
+    const resultLabel = result.remark ? 'Partial results' : atLimit ? 'Output limit reached' :
+      history?.mode === 'asof' ? `As of ${formatDay(history.day)}` : comparison ? `Changes since ${formatDay(history.day)}` : 'Live data';
+    comparisonDay = comparison ? history.day : '';
+    updateResults(result, resultLabel, scores, comparison?.changes);
     if (!result.remark) {
       const time = Date.now();
       rememberQuery(savedPlan?.clue ? { time, generated: { plan: savedPlan.plan, clue: true } } :
         { source, description, time, generated: savedPlan });
     }
     const matchCount = countedFeatures(result);
+    const historyMessage = comparison ? describeComparison(comparison, history.day) : '';
     const status = result.remark
       ? `Overpass returned partial results. ${String(result.remark).slice(0, 220)}`
       : atLimit ? `Output reached ${compiled.limit.toLocaleString()} features. Narrow the search or ask for a count.`
         : matchCount === 0 ? 'The query completed with zero mapped matches. Check the scope and filters.' : '';
     const rankingMessage = unavailable ? 'Clue fit is unavailable for some or all matches. Try a smaller search area.' : '';
-    showMessage('run-message', [status, rankingMessage].filter(Boolean).join(' '), Boolean(result.remark));
+    showMessage('run-message', [historyMessage, status, rankingMessage].filter(Boolean).join(' '), Boolean(result.remark));
   } catch (error) {
     const message = error.name === 'AbortError' ? 'Query canceled.' :
       error.name === 'TimeoutError' ? 'The request timed out. Try a smaller map area.' :
@@ -693,6 +751,8 @@ function popupFor(item) {
   }
   const inView = location ? sight.visibility({ lat: location[0], lon: location[1] }) : null;
   if (inView != null) container.append(element('p', 'popup-sight', inView ? 'In view from the observer' : 'Hidden from the observer by terrain'));
+  const change = changeMarks.get(keyFor(item));
+  if (change) container.append(element('p', `popup-change change-${change}`, changeNote(change)));
   const tags = element('dl');
   for (const [key, value] of Object.entries(item.tags || {}).slice(0, 30)) {
     tags.append(element('dt', null, key), element('dd', null, value));
@@ -706,6 +766,14 @@ function popupFor(item) {
     container.append(link);
   }
   return container;
+}
+
+function changeNote(change) {
+  const day = formatDay(comparisonDay);
+  if (change === 'added') return `New since ${day}, or did not match the search then.`;
+  if (change === 'removed') return `Shown as it was on ${day}. It is gone now or no longer matches the search.`;
+  if (change === 'changed') return `Tags or shape changed since ${day}. Shown as it is now.`;
+  return `The same as on ${day}.`;
 }
 
 function selectResult(key, move) {
@@ -723,15 +791,29 @@ const lineStyle = { color: '#5debce', weight: 2.4, fillColor: '#50cdb0', fillOpa
 const pointStyle = {
   color: '#aff9e9', fillColor: '#53e0bf', fillOpacity: .92, weight: 1, radius: 4.4, className: 'atlas-marker'
 };
+const changeColors = { added: '#7be38f', removed: '#ff7a6b', changed: '#ffc857', unchanged: '#8aa0ad' };
 
-function updateResults(next, label, scores = new Map()) {
+function changeStyles(change) {
+  if (!change) return { line: lineStyle, point: pointStyle };
+  const color = changeColors[change];
+  const faint = change === 'unchanged';
+  return {
+    line: { ...lineStyle, color, fillColor: color, fillOpacity: faint ? .06 : .2, opacity: faint ? .55 : 1, dashArray: change === 'removed' ? '5 5' : null },
+    point: { ...pointStyle, color: '#0f1419', fillColor: color, fillOpacity: faint ? .55 : .95 }
+  };
+}
+
+function updateResults(next, label, scores = new Map(), changes = new Map()) {
   payload = next;
   clueScores = scores;
+  changeMarks = changes;
   elements = [...new Map(payload.elements.map((item, index) => [
     item.id == null ? `summary-${index}` : keyFor(item), item
   ])).values()];
   if (scores.size) elements.sort((a, b) => (scores.get(keyFor(b)) ?? -1) - (scores.get(keyFor(a)) ?? -1));
+  if (changes.size) elements.sort((a, b) => (changeOrder[changes.get(keyFor(a))] ?? 4) - (changeOrder[changes.get(keyFor(b))] ?? 4));
   byId('clue-score-heading').hidden = scores.size === 0;
+  byId('change-heading').hidden = changes.size === 0;
   const index = new Map(elements.filter(item => item.id != null).map(item => [keyFor(item), item]));
   const converted = osmtogeojson(next, { flatProperties: false });
   features = converted.features.filter(feature => index.has(feature.id));
@@ -754,9 +836,12 @@ function updateResults(next, label, scores = new Map()) {
   byId('filter-results').value = '';
   for (const feature of features) {
     const original = index.get(feature.id);
+    const change = changes.get(feature.id);
+    if (change) feature.properties.change = change;
+    const style = changeStyles(change);
     const layer = L.geoJSON(feature, {
-      style: lineStyle,
-      pointToLayer: (_, latlng) => L.circleMarker(latlng, pointStyle)
+      style: style.line,
+      pointToLayer: (_, latlng) => L.circleMarker(latlng, style.point)
     });
     const children = layer.getLayers();
     if (!children.length) continue;
@@ -802,6 +887,12 @@ function renderRows() {
     const coord = coordinates(item);
     const tag = element('span', 'osm-tag', mainTag(item));
     const values = [name, tag, element('span', 'element', item.type)];
+    if (changeMarks.size) {
+      const change = changeMarks.get(key);
+      const cell = element('span', change ? `change change-${change}` : null, change ? changeLabels[change] : '—');
+      if (change) cell.title = changeNote(change);
+      values.push(cell);
+    }
     if (clueScores.size) {
       const score = clueScores.get(key);
       values.push(element('span', 'clue-score', score == null ? '—' : `${Math.round(score)}%`));
@@ -823,7 +914,7 @@ function renderRows() {
   if (!rows.length) {
     const row = element('tr');
     const cell = element('td', null, filter ? 'No results match the filter.' : 'No results to display.');
-    cell.colSpan = 4 + (clueScores.size ? 1 : 0) + (showSight ? 1 : 0);
+    cell.colSpan = 4 + (changeMarks.size ? 1 : 0) + (clueScores.size ? 1 : 0) + (showSight ? 1 : 0);
     row.append(cell);
     rows.push(row);
   }
@@ -957,6 +1048,11 @@ query.addEventListener('input', () => {
   showMessage('run-message');
 });
 query.addEventListener('scroll', scrollEditor);
+historyMode.addEventListener('change', () => {
+  updateTimeMachine();
+  if (historyMode.value !== 'now' && !historyDate.value) historyDate.focus();
+});
+historyDate.addEventListener('change', updateTimeMachine);
 byId('mode-query').addEventListener('click', () => setClueMode(false));
 byId('mode-clues').addEventListener('click', () => setClueMode(true));
 byId('clue-example').addEventListener('click', () => {
@@ -1078,7 +1174,7 @@ byId('server-button').addEventListener('click', () => {
     byId('dialog').close();
     toast(`Server set to ${servers[serverChoice].label}`);
   });
-  content.append(label, select, element('p', null, 'Automatic uses a regional server for viewport queries within North America and a global server elsewhere.'));
+  content.append(label, select, element('p', null, 'Automatic uses a regional server for viewport queries within North America and a global server elsewhere. Time machine searches use overpass-api.de, which keeps OpenStreetMap history.'));
   showDialog('Overpass server', content);
 });
 byId('open-turbo').addEventListener('click', () => {
@@ -1111,6 +1207,12 @@ map.on('moveend', () => {
   mapPanel.classList.add('map-moved');
 });
 
+const yearAgo = new Date();
+yearAgo.setFullYear(yearAgo.getFullYear() - 1);
+historyDate.max = localDay(new Date());
+historyDate.value = localDay(yearAgo);
+historyMode.value = 'now';
+updateTimeMachine();
 setExample('cafes');
 openSharedQuery();
 window.addEventListener('hashchange', openSharedQuery);

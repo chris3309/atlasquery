@@ -59,6 +59,18 @@ h1,h2,p,pre{margin:0}
 .scope{display:flex;align-items:center;gap:7px;color:var(--muted);font-size:.78rem;line-height:1.5}
 .scope svg{width:14px;height:14px}
 .scope code{font-family:var(--mono);color:#aee8db}
+.time-machine{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin:2px 0 4px;color:var(--muted);font-size:.78rem}
+.time-machine label{display:flex;align-items:center;gap:6px}
+.time-machine svg{width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.time-machine select,.time-machine input{min-height:30px;padding:3px 6px;background:var(--input);border:1px solid var(--border);border-radius:5px;color:var(--text);font:inherit;font-size:.8rem;color-scheme:dark}
+.time-machine.active label{color:#ffd88a}
+.time-machine.active select{border-color:#7a6431}
+.change{font-weight:650}
+.change-added{color:#7be38f}
+.change-removed{color:#ff9a8e}
+.change-changed{color:#ffd27a}
+.change-unchanged{color:#8aa0ad}
+.popup-change{margin:0 0 8px}
 .run{min-height:43px;background:var(--accent);color:#102921;justify-content:flex-start;padding:0 12px;margin-top:3px;font-weight:720}
 .run:hover{background:#87eed8}
 .run svg{width:19px;height:19px}

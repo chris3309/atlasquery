@@ -43,4 +43,19 @@ Set **Eye height** for the observer, such as 1.7 m for a person standing or more
 
 Elevation comes from the free, keyless [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium encoding), which combine sources such as SRTM, USGS 3DEP, and ETOPO. Tile resolution ranges from about 5 to 60 meters depending on the radius, and the underlying data is coarser in many areas. The terrain is bare earth, so buildings, trees, and other structures are not modeled, and an observer placed a few pixels off a summit or ridge can see much less than one on top of it. Profiles reach up to 100 km. Line of sight works between 84° north and south.
 
+## Time machine
+
+Set **Time machine** under the query editor to search OpenStreetMap as it was on a past date. Choose **As of a past date** to run the query against the map on that day, or **Changes since a date** to run it for that day and for today and compare the two. Any query works, including generated queries and clue searches, and the date applies from midnight UTC.
+
+When comparing, each result is marked in a **Change** column and on the map:
+
+- **Added** (green): matches today but did not match on that date, because it was mapped since or its tags changed to match.
+- **Gone** (red, dashed): matched on that date but not today. It is drawn as it was then, since it may no longer exist.
+- **Changed** (amber): matches both times, with different tags or shape. It is drawn as it is now.
+- **Same** (gray): matches both times unchanged.
+
+Added and Gone results come first in the table, and the GeoJSON export adds a `change` property to each feature. For a count query, the comparison reports the two totals.
+
+History searches use OpenStreetMap's history on the [Overpass API](https://overpass-api.de/) main instance, which goes back to September 13, 2012, when OpenStreetMap moved to its current license. With the Automatic server setting, time machine searches go to overpass-api.de, and **Full history · overpass-api.de** is also in the server list. Other servers may not keep history. A comparison runs two searches, so it takes about twice as long. A named administrative area is found by its boundary today, and the dated search uses that same boundary as it was on the date, so a boundary that did not exist yet returns no results. Shared links and query history keep the query but not the time machine date.
+
 `npm test` runs the query compiler, Overpass response, and terrain model regression checks. `npm run build` creates the Cloudflare Worker bundle used by Sites.
