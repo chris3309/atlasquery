@@ -35,4 +35,12 @@ Review up to six clues before running the search. **Near** requires a mapped fea
 
 Results with Near clues are sorted by **Clue fit**, the average of each clue’s relative proximity to its closest mapped anchor. The score measures from the candidate’s point or bounding-box center to anchor points or line segments. Atlas Query reads clipped anchor geometry in marked blocks of the same Overpass response and leaves it out of the map, results table, and export. Ranking can be unavailable when anchor geometry is incomplete or exceeds 1,000 anchors per clue. Far clues affect which candidates qualify. Generated feature searches return up to 1,000 candidates. Coverage depends on OpenStreetMap tagging, and a fit score measures the clues supplied rather than the likelihood of a photo’s origin.
 
-`npm test` runs the query compiler and Overpass response regression checks. `npm run build` creates the Cloudflare Worker bundle used by Sites.
+## Line of sight
+
+Select the eye button on the map to check what can be seen from a spot. Click the map to place the observer. Atlas Query shades the ground in view within the chosen radius (1 to 20 km), reports the share of ground in view, and adds an **In view** column to the results table and a line to each result's popup. Click again, or click a result, to place a target. The panel then shows the terrain profile between the two points and whether the sight line clears it. When terrain blocks the view, it reports where, and how tall something at the target would need to be to show above it. Drag either marker to move it, or use **Observer at center** and **Target at center** to place them at the map center.
+
+Set **Eye height** for the observer, such as 1.7 m for a person standing or more for a window or tower, and **Target height** for what you are looking for, such as a mast, a steeple, or a ship. The model includes Earth curvature with standard atmospheric refraction (k = 0.13) and treats the sea surface as level.
+
+Elevation comes from the free, keyless [AWS Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) (Terrarium encoding), which combine sources such as SRTM, USGS 3DEP, and ETOPO. Tile resolution ranges from about 5 to 60 meters depending on the radius, and the underlying data is coarser in many areas. The terrain is bare earth, so buildings, trees, and other structures are not modeled, and an observer placed a few pixels off a summit or ridge can see much less than one on top of it. Profiles reach up to 100 km. Line of sight works between 84° north and south.
+
+`npm test` runs the query compiler, Overpass response, and terrain model regression checks. `npm run build` creates the Cloudflare Worker bundle used by Sites.

@@ -44,6 +44,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6m2 4.4a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4"/></symbol>
+    <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
   </svg>
   <header class="topbar">
@@ -132,7 +133,25 @@
               <button type="button" data-basemap="satellite" aria-pressed="false">Satellite</button>
             </div>
           </details>
+          <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
         </div>
+        <section class="sight-panel" id="sight-panel" aria-labelledby="sight-heading" hidden>
+          <div class="sight-head"><h2 id="sight-heading"><svg><use href="#i-eye"/></svg> Line of sight</h2><button class="btn icon-btn" type="button" data-sight="close" aria-label="Close line of sight" title="Close"><svg><use href="#i-close"/></svg></button></div>
+          <p class="sight-hint" data-sight="hint"></p>
+          <div class="sight-fields">
+            <label>Eye height<span><input type="number" data-sight="eye" min="0" max="1000" step="0.1" value="1.7" inputmode="decimal"> m</span></label>
+            <label>Target height<span><input type="number" data-sight="target" min="0" max="1000" step="0.5" value="0" inputmode="decimal"> m</span></label>
+            <label>Radius<select data-sight="radius"><option value="1">1 km</option><option value="2">2 km</option><option value="5" selected>5 km</option><option value="10">10 km</option><option value="20">20 km</option></select></label>
+          </div>
+          <div class="sight-actions">
+            <button class="btn" type="button" data-sight="observer-center">Observer at center</button>
+            <button class="btn" type="button" data-sight="target-center">Target at center</button>
+            <button class="btn" type="button" data-sight="clear" disabled>Clear</button>
+          </div>
+          <p class="sight-status" data-sight="status" role="status" hidden></p>
+          <div class="sight-profile" data-sight="profile" aria-live="polite" hidden></div>
+          <p class="sight-note">Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction. Buildings and trees are not modeled.</p>
+        </section>
         <button class="view-button" id="view-search"><svg><use href="#i-search"/></svg> Search this map area</button>
         <div class="map-coords" id="map-coords"></div>
         <div class="map-alert" id="map-alert" role="status">Loading basemap…</div>
@@ -151,7 +170,7 @@
           <label class="results-search"><svg><use href="#i-search"/></svg><input id="filter-results" type="search" placeholder="Filter results" aria-label="Filter results"></label>
         </div>
         <div id="table-panel" role="tabpanel" aria-labelledby="tab-table">
-          <div class="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">OSM tag</th><th scope="col">Element</th><th scope="col" id="clue-score-heading" title="Relative proximity to the near clues" hidden>Clue fit</th><th scope="col">Coordinates</th></tr></thead><tbody id="result-rows"></tbody></table></div>
+          <div class="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">OSM tag</th><th scope="col">Element</th><th scope="col" id="clue-score-heading" title="Relative proximity to the near clues" hidden>Clue fit</th><th scope="col" id="sight-heading-column" title="Visible from the line-of-sight observer" hidden>In view</th><th scope="col">Coordinates</th></tr></thead><tbody id="result-rows"></tbody></table></div>
           <div class="pagination"><span id="page-info"></span><div><button class="btn icon-btn" id="previous" aria-label="Previous results page"><svg><use href="#i-chevron-left"/></svg></button><button class="btn icon-btn" id="next" aria-label="Next results page"><svg><use href="#i-chevron-right"/></svg></button></div></div>
         </div>
         <div id="json-panel" role="tabpanel" aria-labelledby="tab-json" hidden><pre id="raw-json" tabindex="0"></pre></div>
@@ -166,6 +185,7 @@
       <li><strong>Build a query.</strong> Describe features in the assistant, select an example, or edit the Overpass QL directly. <code>{{bbox}}</code> expands to the current map bounds. For a named area, include its state or country, such as St. Charles County, Missouri.</li>
       <li><strong>Share a search.</strong> The link button above the query editor copies a link with the query and map view. Opening it loads the query for review, and the search runs only when you select Run query.</li>
       <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks, describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
+      <li><strong>Check line of sight.</strong> Select the eye button on the map, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts.</li>
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags or open its location in Google Maps. Export features with map geometry as GeoJSON, or the results table as CSV for a spreadsheet.</li>
     </ol>
     <p>The assistant uses a configured OpenAI model, Chrome’s on-device model when available, or built-in templates for common OpenStreetMap features.</p>
