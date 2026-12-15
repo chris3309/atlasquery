@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { csvCell, osmUrl, resultsToCsv } from '../public/csv-export.js';
+import { csvCell, isOsmRecord, osmUrl, resultsToCsv } from '../public/csv-export.js';
 
 const options = {
   name: item => item.tags?.name || `Unnamed ${item.type}`,
@@ -47,4 +47,17 @@ test('links only real OSM elements', () => {
   assert.equal(osmUrl({ type: 'relation', id: 5 }), 'https://www.openstreetmap.org/relation/5');
   assert.equal(osmUrl({ type: 'node', id: -1 }), '');
   assert.equal(osmUrl({ type: 'area', id: 3600000005 }), '');
+});
+
+test('leaves out Overpass count summaries, which carry id 0', () => {
+  // Overpass returns `out count` as one element of type "count" with id 0.
+  const summary = { type: 'count', id: 0, tags: { nodes: '2', ways: '0', relations: '0', total: '2' } };
+  assert.equal(isOsmRecord(summary), false);
+  assert.equal(isOsmRecord({ type: 'node', id: 1 }), true);
+  assert.equal(isOsmRecord({ type: 'area', id: 3600000005 }), false);
+  const { csv, count } = resultsToCsv([summary], options);
+  assert.equal(count, 0);
+  assert.equal(csv, 'name,osm_type,osm_id,main_tag,latitude,longitude,osm_url,tags\r\n');
+  const mixed = resultsToCsv([{ type: 'node', id: 9, lat: 1, lon: 2 }, summary], options);
+  assert.equal(mixed.count, 1);
 });
