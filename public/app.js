@@ -947,7 +947,7 @@ function popupFor(item, source) {
     container.append(links, imageryHistorySection(lat, lon, source));
   }
   const inView = location ? sight.visibility({ lat: location[0], lon: location[1] }) : null;
-  if (inView != null) container.append(element('p', 'popup-sight', inView ? 'In view from the observer' : 'Hidden from the observer by terrain'));
+  if (inView != null) container.append(element('p', 'popup-sight', inView ? 'In view from the observer' : `Hidden from the observer by ${sight.blockedBy}`));
   const change = changeMarks.get(keyFor(item));
   if (change) container.append(element('p', `popup-change change-${change}`, changeNote(change)));
   const tags = element('dl');
@@ -1098,7 +1098,7 @@ function renderRows() {
     if (showSight) {
       const inView = coord ? sight.visibility({ lat: coord[0], lon: coord[1] }) : null;
       const cell = element('span', inView == null ? null : inView ? 'sight-yes' : 'sight-no', inView == null ? '—' : inView ? 'Yes' : 'No');
-      cell.title = inView == null ? 'Outside the line-of-sight radius' : inView ? 'Visible from the observer' : 'Hidden by terrain';
+      cell.title = inView == null ? 'Outside the line-of-sight radius' : inView ? 'Visible from the observer' : `Hidden by ${sight.blockedBy}`;
       values.push(cell);
     }
     values.push(coord ? coord.map(number => number.toFixed(5)).join(', ') : '—');

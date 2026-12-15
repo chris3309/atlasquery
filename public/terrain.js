@@ -251,8 +251,19 @@ export function lineOfSight(profile, { observerHeight, targetHeight, curvature =
   };
 }
 
-// Loads and caches terrain tiles. loadTile(zoom, x, y) resolves to RGBA pixels of one 256 × 256 tile.
-export function createTerrainSource(loadTile, { cacheSize = 96, seaLevelFloor = true } = {}) {
+function terrariumTile(rgba, seaLevelFloor) {
+  if (!rgba || rgba.length !== tileSize * tileSize * 4) throw new Error('A terrain tile had an unexpected size.');
+  return decodeTerrarium(rgba, seaLevelFloor);
+}
+
+function elevationTile(values) {
+  if (!(values instanceof Float32Array) || values.length !== tileSize * tileSize) throw new Error('A surface tile had an unexpected size.');
+  return values;
+}
+
+// Loads and caches terrain tiles. loadTile(zoom, x, y) resolves to RGBA pixels of one 256 × 256 Terrarium tile,
+// or, with { elevations: true }, straight to a Float32Array of 256 × 256 heights in meters.
+export function createTerrainSource(loadTile, { cacheSize = 96, seaLevelFloor = true, elevations: direct = false } = {}) {
   const cache = new Map();
 
   function tile(zoom, x, y) {
@@ -264,10 +275,8 @@ export function createTerrainSource(loadTile, { cacheSize = 96, seaLevelFloor = 
     if (entry) {
       cache.delete(key);
     } else {
-      entry = Promise.resolve().then(() => loadTile(zoom, wrapped, y)).then(rgba => {
-        if (!rgba || rgba.length !== tileSize * tileSize * 4) throw new Error('A terrain tile had an unexpected size.');
-        return decodeTerrarium(rgba, seaLevelFloor);
-      });
+      entry = Promise.resolve().then(() => loadTile(zoom, wrapped, y))
+        .then(data => direct ? elevationTile(data) : terrariumTile(data, seaLevelFloor));
       entry.catch(() => cache.delete(key));
     }
     cache.set(key, entry);

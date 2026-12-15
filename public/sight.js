@@ -2,11 +2,34 @@ import {
   computeViewshed, createTerrainSource, distanceBetween, lineOfSight, maxProfileDistance, terrainTileUrl, tileSize,
   validSightPoint, viewshedBounds, viewshedPixels, viewshedVisibility
 } from './terrain.js';
+import { createProxyReader, createSurfaceTileLoader, surfaceAttribution } from './surface.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
-const attribution = 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>';
-const visibleLine = { color: '#5ce4c8', weight: 3, opacity: .95, interactive: false, attribution };
-const blockedLine = { color: '#ff7a6b', weight: 3, opacity: .95, dashArray: '6 6', interactive: false, attribution };
+const groundAttribution = 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>';
+const visibleLine = { color: '#5ce4c8', weight: 3, opacity: .95, interactive: false };
+const blockedLine = { color: '#ff7a6b', weight: 3, opacity: .95, dashArray: '6 6', interactive: false };
+
+// Words and sources for the two elevation models: bare ground, or the surface with buildings and trees.
+export const sightModels = {
+  ground: {
+    attribution: groundAttribution,
+    loading: 'Loading terrain…',
+    profileLoading: 'Loading terrain profile…',
+    failed: 'Terrain tiles could not be loaded. Check your connection and try again.',
+    base: 'Ground',
+    blockedBy: 'terrain',
+    note: 'Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction. Buildings and trees are not modeled.'
+  },
+  surface: {
+    attribution: surfaceAttribution,
+    loading: 'Loading surface heights…',
+    profileLoading: 'Loading surface profile…',
+    failed: 'Surface data could not be loaded. Check your connection and try again.',
+    base: 'Surface',
+    blockedBy: 'buildings, trees or terrain',
+    note: 'Surface heights from the Copernicus DEM include buildings and trees, with Earth curvature and refraction. Its 30 m cells (90 m where 30 m isn\'t public) blur single buildings, so it suits skylines and tree lines more than one house. Eye and target heights start from the top of whatever is there, such as a roof or treetop. Each view downloads a few MB.'
+  }
+};
 
 async function loadTile(zoom, x, y) {
   const response = await fetch(terrainTileUrl(zoom, x, y), { signal: AbortSignal.timeout(20000) });
@@ -77,11 +100,19 @@ function profileChart(result, label) {
 }
 
 export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
-  const terrain = createTerrainSource(loadTile);
+  const sources = { ground: createTerrainSource(loadTile) };
+  let model = 'ground';
+  const words = () => sightModels[model];
+  // The surface source is made on first use, so nothing is fetched until someone picks it.
+  const terrain = () => {
+    sources[model] ??= createTerrainSource(createSurfaceTileLoader(createProxyReader()), { elevations: true });
+    return sources[model];
+  };
   const byName = name => panel.querySelector(`[data-sight="${name}"]`);
   const status = byName('status');
   const hint = byName('hint');
   const profilePanel = byName('profile');
+  const note = byName('note');
   const markerIcon = kind => L.divIcon({ className: `sight-marker ${kind}`, iconSize: [18, 18], iconAnchor: [9, 9] });
   const layers = L.layerGroup();
   let active = false;
@@ -168,10 +199,10 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
       onChange();
       return;
     }
-    showStatus('Loading terrain…');
+    showStatus(words().loading);
     onChange();
     try {
-      const grid = await terrain.grid(observer, options.radius);
+      const grid = await terrain().grid(observer, options.radius);
       if (generation !== viewGeneration) return;
       const result = computeViewshed(grid, { observerX: grid.observerX, observerY: grid.observerY, ...options });
       const width = result.crop.x1 - result.crop.x0;
@@ -179,19 +210,18 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
       const canvas = Object.assign(document.createElement('canvas'), { width, height });
       canvas.getContext('2d').putImageData(new ImageData(viewshedPixels(result, grid.width), width, height), 0, 0);
       overlay = L.imageOverlay(canvas.toDataURL('image/png'), viewshedBounds(grid, result), {
-        className: 'sight-overlay', interactive: false, attribution
+        className: 'sight-overlay', interactive: false, attribution: words().attribution
       });
       layers.addLayer(overlay);
       overlay.bringToBack?.();
       view = { grid, result };
       const share = Math.round(result.visibleShare * 100);
-      viewSummary = `${share}% of the ground within ${formatDistance(options.radius)} is in view (${(result.visibleArea / 1e6).toLocaleString(undefined, { maximumFractionDigits: 1 })} km²). Ground ${formatHeight(result.ground)}, eye ${formatHeight(result.eye)}.`;
+      viewSummary = `${share}% of the ground within ${formatDistance(options.radius)} is in view (${(result.visibleArea / 1e6).toLocaleString(undefined, { maximumFractionDigits: 1 })} km²). ${words().base} ${formatHeight(result.ground)}, eye ${formatHeight(result.eye)}.`;
       renderSummary();
       onChange();
     } catch (error) {
       if (generation !== viewGeneration) return;
-      showStatus(error.name === 'TimeoutError' || error instanceof TypeError
-        ? 'Terrain tiles could not be loaded. Check your connection and try again.' : error.message, true);
+      showStatus(error.name === 'TimeoutError' || error instanceof TypeError ? words().failed : error.message, true);
       onChange();
     }
   }
@@ -208,17 +238,17 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
       return;
     }
     profilePanel.hidden = false;
-    profilePanel.append(Object.assign(document.createElement('p'), { className: 'sight-verdict', textContent: 'Loading terrain profile…' }));
+    profilePanel.append(Object.assign(document.createElement('p'), { className: 'sight-verdict', textContent: words().profileLoading }));
     try {
-      const { samples } = await terrain.profile(observer, target);
+      const { samples } = await terrain().profile(observer, target);
       if (generation !== profileGeneration) return;
       const result = lineOfSight(samples, options);
       const verdict = document.createElement('p');
       verdict.className = `sight-verdict ${result.visible ? 'visible' : 'blocked'}`;
       const blocker = result.blocker == null ? null : result.points[result.blocker];
-      const heading = result.visible ? 'Target in view' : 'Target hidden by terrain';
+      const heading = result.visible ? 'Target in view' : `Target hidden by ${words().blockedBy}`;
       const detail = result.visible
-        ? `${formatDistance(result.total)} away. The sight line clears the terrain by ${formatHeight(result.clearance ?? 0)} at its closest point.`
+        ? `${formatDistance(result.total)} away. The sight line clears the ${model === 'surface' ? 'surface' : 'terrain'} by ${formatHeight(result.clearance ?? 0)} at its closest point.`
         : `${formatDistance(result.total)} away. The view is blocked ${formatDistance(blocker.distance)} from the observer at ${formatHeight(samples[result.blocker].elevation)}. Only something taller than ${formatHeight(result.neededHeight)} at the target would show above it.`;
       verdict.append(Object.assign(document.createElement('strong'), { textContent: heading }), document.createTextNode(` ${detail}`));
       profilePanel.replaceChildren(verdict, profileChart(result, `${heading}. ${detail}`));
@@ -227,17 +257,27 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
       if (blocker) {
         const t = blocker.distance / result.total;
         const middle = [observer.lat + (target.lat - observer.lat) * t, observer.lon + (target.lon - observer.lon) * t];
-        lines = [L.polyline([from, middle], visibleLine), L.polyline([middle, to], blockedLine)];
+        lines = [L.polyline([from, middle], lineStyle(visibleLine)), L.polyline([middle, to], lineStyle(blockedLine))];
       } else {
-        lines = [L.polyline([from, to], visibleLine)];
+        lines = [L.polyline([from, to], lineStyle(visibleLine))];
       }
       for (const line of lines) layers.addLayer(line);
     } catch (error) {
       if (generation !== profileGeneration) return;
-      const message = error.name === 'TimeoutError' || error instanceof TypeError
-        ? 'Terrain tiles could not be loaded. Check your connection and try again.' : error.message;
+      const message = error.name === 'TimeoutError' || error instanceof TypeError ? words().failed : error.message;
       profilePanel.replaceChildren(Object.assign(document.createElement('p'), { className: 'sight-verdict error', textContent: message }));
     }
+  }
+
+  const lineStyle = style => ({ ...style, attribution: words().attribution });
+
+  function setModel(next) {
+    if (!sightModels[next] || next === model) return;
+    model = next;
+    note.textContent = words().note;
+    if (!observer) return;
+    runViewshed();
+    runProfile();
   }
 
   function setObserver(point) {
@@ -319,6 +359,12 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
   };
   byName('observer-center').addEventListener('click', () => setObserver(center()));
   byName('target-center').addEventListener('click', () => setTarget(center()));
+  for (const input of panel.querySelectorAll('[data-sight="model"] input')) {
+    input.addEventListener('change', () => {
+      if (input.checked) setModel(input.value);
+    });
+  }
+  note.textContent = words().note;
   for (const name of ['eye', 'target', 'radius']) {
     byName(name).addEventListener('change', () => {
       runViewshed();
@@ -332,6 +378,10 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
       return active;
     },
     hasViewshed: () => Boolean(view),
+    // What hides a point in the current model, for popups and table titles.
+    get blockedBy() {
+      return words().blockedBy;
+    },
     visibility: point => view ? viewshedVisibility(view.grid, view.result, point) : null,
     // Shows how many of the current results are in view.
     summarize(points) {

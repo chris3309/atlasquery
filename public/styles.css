@@ -316,3 +316,9 @@ td.empty-cell{width:auto;padding:22px 21px;white-space:normal;font-family:inheri
 .leaflet-popup-content .popup-imagery-list span{color:#a7bfcb;font-size:.78rem}
 .leaflet-popup-content .popup-imagery-date{padding:0;border:0;background:none;color:var(--accent);font:inherit;font-weight:620;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 @media(max-width:700px){.wayback-bar{bottom:auto;top:56px;left:12px}}
+.sight-model{display:flex;align-items:center;gap:4px;margin:0;padding:3px;border:1px solid #32434c;border-radius:7px;background:#10191f}
+.sight-model legend{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+.sight-model label{flex:1;display:flex;align-items:center;justify-content:center;min-height:26px;border-radius:5px;color:#a7bccb;font-size:.75rem;font-weight:600;cursor:pointer}
+.sight-model input{position:absolute;opacity:0;pointer-events:none}
+.sight-model label:has(input:checked){background:#23303a;color:var(--accent);box-shadow:inset 0 0 0 1px #5e9c8e}
+.sight-model label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
