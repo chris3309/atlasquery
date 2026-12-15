@@ -44,6 +44,7 @@ h1,h2,p,pre{margin:0}
 .chip svg{width:14px;height:14px;color:#9eb1bf}
 .query{display:grid;gap:10px;min-width:0}
 .query .section-line{height:29px}
+.query-actions{display:flex;gap:6px}
 .btn.icon-btn{padding:0;min-height:30px;width:30px;color:var(--muted);border-color:var(--border)}
 .editor{display:grid;grid-template-columns:auto minmax(0,1fr);height:174px;border:1px solid var(--border);border-radius:8px;overflow:hidden;background:#0c1218}
 .editor:focus-within{border-color:#579588}
@@ -118,6 +119,7 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 .sample{font-size:.75rem;color:#9badbc;margin-left:3px;white-space:nowrap}
 .export{background:#1a242e;border-color:#35434f;color:#dae4ec;min-height:34px}
 .export:hover{background:#2a3946}
+.export-actions{display:flex;gap:8px}
 .results-tabs{height:39px;gap:14px;border-bottom:1px solid var(--border)}
 .results-tabs button{align-self:stretch;display:flex;align-items:center;gap:6px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font-size:.84rem;padding:0 5px}
 .results-tabs button:first-child{margin-left:-5px}

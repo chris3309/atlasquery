@@ -1,9 +1,13 @@
 import { examples, prepareOverpassRequest, templateQuery } from './query.js';
 import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
 import { readOverpassResponse } from './overpass.js';
+import { buildShareHash, parseShareHash } from './share-link.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
+import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
+import { turboUrl } from './turbo-link.js';
 import { createPhotoInput } from './photo-input.js';
+import { resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
 
 const byId = id => document.getElementById(id);
@@ -519,6 +523,18 @@ async function generateQuery() {
   }
 }
 
+function openSharedQuery() {
+  const shared = parseShareHash(location.hash);
+  if (!shared) return false;
+  if (clueMode) setClueMode(false);
+  if (shared.view) map.setView([shared.view.lat, shared.view.lng], shared.view.zoom);
+  prompt.value = '';
+  setQuery(shared.query);
+  showMessage('generate-message');
+  showMessage('run-message', 'Shared query loaded. Review it, then select Run query.');
+  return true;
+}
+
 function viewport() {
   const bounds = map.getBounds();
   const west = bounds.getWest();
@@ -754,6 +770,7 @@ function updateResults(next, label, scores = new Map()) {
   byId('result-count').textContent = countedFeatures(payload).toLocaleString();
   byId('source-label').textContent = label;
   byId('export').disabled = !features.length;
+  byId('export-csv').disabled = !elements.some(item => item.id != null);
   if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
   sightChanged();
 }
@@ -844,6 +861,19 @@ function exportResults() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   toast(`Exported ${features.length.toLocaleString()} features with geometry`);
+}
+
+function exportCsv() {
+  const { csv, count } = resultsToCsv(elements, { name: featureName, tag: mainTag, coordinates, scores: clueScores });
+  if (!count) return;
+  // The byte order mark lets spreadsheet apps read names with accents as UTF-8.
+  const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
+  const link = element('a');
+  link.href = url;
+  link.download = 'atlas-query-results.csv';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`Exported ${count.toLocaleString()} results as CSV`);
 }
 
 function readHistory() {
@@ -958,12 +988,45 @@ byId('copy-query').addEventListener('click', async () => {
     toast('Query selected for copying');
   }
 });
+byId('copy-link').addEventListener('click', async () => {
+  if (!query.value.trim()) {
+    toast('Enter a query to share');
+    return;
+  }
+  const center = map.getCenter();
+  const hash = buildShareHash(query.value, { lat: center.lat, lng: L.Util.wrapNum(center.lng, [-180, 180], true), zoom: map.getZoom() });
+  history.replaceState(null, '', hash);
+  try {
+    await navigator.clipboard.writeText(location.href);
+    toast('Link copied. It opens this query and map view.');
+  } catch {
+    toast('Link is in the address bar for copying');
+  }
+});
 byId('zoom-in').addEventListener('click', () => map.zoomIn());
 byId('zoom-out').addEventListener('click', () => map.zoomOut());
 byId('fit-map').addEventListener('click', () => {
   const bounds = overlay.getBounds();
   if (bounds.isValid()) map.fitBounds(bounds.pad(.12), { maxZoom: 16 });
   else map.setView(home, 13);
+});
+const locateButton = byId('locate-me');
+const locationLayer = L.layerGroup().addTo(map);
+locateButton.addEventListener('click', () => {
+  locateButton.disabled = true;
+  map.locate({ setView: false, enableHighAccuracy: true, timeout: 12000, maximumAge: 60000 });
+});
+map.on('locationfound', ({ latlng, accuracy }) => {
+  locateButton.disabled = false;
+  locationLayer.clearLayers();
+  L.circle(latlng, { radius: accuracy, color: '#5ce4c8', weight: 1, fillOpacity: .08, interactive: false }).addTo(locationLayer);
+  L.circleMarker(latlng, { radius: 6, color: '#0f1419', weight: 2, fillColor: '#5ce4c8', fillOpacity: 1, interactive: false }).addTo(locationLayer);
+  map.setView(latlng, zoomForAccuracy(accuracy));
+  toast(`Map moved to your location, accurate to about ${Math.round(accuracy).toLocaleString()} m`);
+});
+map.on('locationerror', ({ code }) => {
+  locateButton.disabled = false;
+  toast(locateErrorMessage(code));
 });
 const layerPicker = byId('map-layer-picker');
 const layerToggle = byId('map-style');
@@ -987,6 +1050,7 @@ layerPicker.addEventListener('keydown', event => {
   layerToggle.focus();
 });
 byId('export').addEventListener('click', exportResults);
+byId('export-csv').addEventListener('click', exportCsv);
 byId('tab-table').addEventListener('click', () => setTab('table'));
 byId('tab-json').addEventListener('click', () => setTab('json'));
 document.querySelector('[role="tablist"]').addEventListener('keydown', event => {
@@ -1017,6 +1081,15 @@ byId('server-button').addEventListener('click', () => {
   content.append(label, select, element('p', null, 'Automatic uses a regional server for viewport queries within North America and a global server elsewhere.'));
   showDialog('Overpass server', content);
 });
+byId('open-turbo').addEventListener('click', () => {
+  if (!query.value.trim()) {
+    toast('Enter a query to open in Overpass Turbo');
+    return;
+  }
+  const center = map.getCenter();
+  const view = { lat: center.lat, lng: L.Util.wrapNum(center.lng, [-180, 180], true), zoom: map.getZoom() };
+  window.open(turboUrl(query.value, view), '_blank', 'noopener');
+});
 document.addEventListener('keydown', event => {
   if (event.key === 'Enter' && (event.ctrlKey || event.metaKey) && !byId('dialog').open) {
     event.preventDefault();
@@ -1039,10 +1112,13 @@ map.on('moveend', () => {
 });
 
 setExample('cafes');
+openSharedQuery();
+window.addEventListener('hashchange', openSharedQuery);
 setTab('table');
 showCoordinates();
 renderRows();
 byId('export').disabled = true;
+byId('export-csv').disabled = true;
 if (/Mac|iPhone|iPad/.test(navigator.platform)) run.querySelector('kbd').textContent = '⌘ ↵';
 initializeAssistant();
 fetch('/sample.json')
