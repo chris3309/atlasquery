@@ -61,3 +61,16 @@ test('leaves out Overpass count summaries, which carry id 0', () => {
   const mixed = resultsToCsv([{ type: 'node', id: 9, lat: 1, lon: 2 }, summary], options);
   assert.equal(mixed.count, 1);
 });
+
+test('a "Changes since" export labels each row so gone results are not mixed in unmarked', () => {
+  const items = [
+    { type: 'node', id: 1, lat: 1, lon: 2, tags: { name: 'New', amenity: 'cafe' } },
+    { type: 'node', id: 2, lat: 1, lon: 2, tags: { name: 'Closed', amenity: 'cafe' } }
+  ];
+  const changes = new Map([['node/1', 'added'], ['node/2', 'removed']]);
+  const lines = resultsToCsv(items, { ...options, changes, changeLabels: { added: 'Added', removed: 'Gone' } }).csv.split('\r\n');
+  assert.equal(lines[0], 'name,osm_type,osm_id,main_tag,latitude,longitude,change,osm_url,tags');
+  assert.match(lines[1], /^New,node,1,amenity=cafe,1,2,Added,/);
+  assert.match(lines[2], /^Closed,node,2,amenity=cafe,1,2,Gone,/);
+  assert.doesNotMatch(resultsToCsv(items, options).csv, /change/, 'ordinary exports have no change column');
+});

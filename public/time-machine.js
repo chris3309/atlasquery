@@ -59,41 +59,58 @@ function fingerprint(item) {
   return JSON.stringify(sorted({ tags: tags ?? {}, lat, lon, center, geometry, members, nodes, bounds }));
 }
 
+// Overpass sorts output by element type, then id, before applying an output limit such as "out geom 1000".
+const typeRank = { node: 0, way: 1, relation: 2 };
+const sortKey = item => [typeRank[item.type], item.id];
+const before = (left, right) => left[0] - right[0] || left[1] - right[1];
+
+// The last record a side returned, when that side stopped at the output limit. Past it, the side's data is unknown.
+function cutoffFor(records, limit) {
+  if (!limit || records.length < limit) return null;
+  return records.map(sortKey).reduce((last, key) => before(last, key) < 0 ? key : last);
+}
+
 // Compares a past result with today's. Returns today's elements, then elements that no longer match,
-// and a change label for each: added, removed, changed, or unchanged.
-export function compareResults(past, now) {
+// and a change label for each: added, removed, changed, or unchanged. When either side stopped at the
+// output limit, only records up to where both sides are complete are compared, and truncated is true.
+export function compareResults(past, now, { limit = null } = {}) {
   const pastTotal = countTotal(past);
   const nowTotal = countTotal(now);
   if (pastTotal != null || nowTotal != null) {
     return { countOnly: true, pastTotal, nowTotal, elements: now?.elements ?? [], changes: new Map(), counts: null };
   }
-  const before = new Map((past?.elements ?? []).filter(isRecord).map(item => [keyFor(item), item]));
+  const pastRecords = (past?.elements ?? []).filter(isRecord);
+  const nowRecords = (now?.elements ?? []).filter(isRecord);
+  const cutoffs = [cutoffFor(pastRecords, limit), cutoffFor(nowRecords, limit)].filter(Boolean);
+  const cutoff = cutoffs.length ? cutoffs.reduce((first, key) => before(key, first) < 0 ? key : first) : null;
+  const comparable = item => !cutoff || before(sortKey(item), cutoff) <= 0;
+  const earlier = new Map(pastRecords.map(item => [keyFor(item), item]));
   const changes = new Map();
   const counts = { added: 0, removed: 0, changed: 0, unchanged: 0 };
   const elements = [];
   for (const item of now?.elements ?? []) {
     elements.push(item);
-    if (!isRecord(item)) continue;
+    if (!isRecord(item) || !comparable(item)) continue;
     const key = keyFor(item);
     if (changes.has(key)) continue;
-    const old = before.get(key);
+    const old = earlier.get(key);
     const change = !old ? 'added' : fingerprint(old) === fingerprint(item) ? 'unchanged' : 'changed';
     changes.set(key, change);
     counts[change]++;
   }
-  for (const [key, item] of before) {
-    if (changes.has(key)) continue;
+  for (const [key, item] of earlier) {
+    if (changes.has(key) || !comparable(item)) continue;
     elements.push(item);
     changes.set(key, 'removed');
     counts.removed++;
   }
-  return { countOnly: false, elements, changes, counts };
+  return { countOnly: false, elements, changes, counts, truncated: Boolean(cutoff) };
 }
 
 export const changeOrder = { added: 0, removed: 1, changed: 2, unchanged: 3 };
 export const changeLabels = { added: 'Added', removed: 'Gone', changed: 'Changed', unchanged: 'Same' };
 
-export function describeComparison({ countOnly, pastTotal, nowTotal, counts }, day) {
+export function describeComparison({ countOnly, pastTotal, nowTotal, counts, truncated }, day) {
   const since = formatDay(day);
   if (countOnly) {
     if (pastTotal == null || nowTotal == null) return `Could not compare counts with ${since}.`;
@@ -107,7 +124,8 @@ export function describeComparison({ countOnly, pastTotal, nowTotal, counts }, d
     `${counts.changed.toLocaleString()} changed`,
     `${counts.unchanged.toLocaleString()} the same`
   ];
-  return `Since ${since}: ${parts.join(', ')}.`;
+  const partial = truncated ? ' The output limit was reached, so only the matches both searches returned in full were compared. Narrow the search for complete counts.' : '';
+  return `Since ${since}: ${parts.join(', ')}.${partial}`;
 }
 
 export function formatDay(day) {

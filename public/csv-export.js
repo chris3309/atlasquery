@@ -23,10 +23,13 @@ export function osmUrl(item) {
 
 // Builds a CSV of result records in table order. Records that are not OSM
 // elements, such as count summaries, are left out. Coordinates are blank when a record
-// has no location.
-export function resultsToCsv(items, { name, tag, coordinates, scores = new Map() }) {
+// has no location. A "Changes since" run adds a change column, so results that are gone
+// can't be mistaken for current ones.
+export function resultsToCsv(items, { name, tag, coordinates, scores = new Map(), changes = new Map(), changeLabels = {} }) {
   const withScores = scores.size > 0;
+  const withChanges = changes.size > 0;
   const header = ['name', 'osm_type', 'osm_id', 'main_tag', 'latitude', 'longitude'];
+  if (withChanges) header.push('change');
   if (withScores) header.push('clue_fit');
   header.push('osm_url', 'tags');
   const lines = [header.join(',')];
@@ -41,6 +44,10 @@ export function resultsToCsv(items, { name, tag, coordinates, scores = new Map()
       point ? Number(point[0].toFixed(7)) : '',
       point ? Number(point[1].toFixed(7)) : ''
     ];
+    if (withChanges) {
+      const change = changes.get(`${item.type}/${item.id}`);
+      row.push(change ? changeLabels[change] ?? change : '');
+    }
     if (withScores) {
       const score = scores.get(`${item.type}/${item.id}`);
       row.push(score == null ? '' : Math.round(score));
