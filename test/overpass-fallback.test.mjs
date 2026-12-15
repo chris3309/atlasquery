@@ -86,16 +86,64 @@ test('rate limits and network failures also move on, down to the last server', a
   assert.deepEqual(calls.map(call => call.url), [regional, global, main]);
 });
 
-test('when every server is down, the error names the database problem and the other server', async () => {
-  const { calls, fetchImpl } = fakeFetch({ [global]: down, [main]: down });
-  await assert.rejects(() => requestOverpass('out;', [global, main], { fetchImpl }), error => {
+test('when every server fails, the error lists each server and why', async () => {
+  const { calls, fetchImpl } = fakeFetch({
+    [regional]: new TypeError('Failed to fetch'),
+    [global]: down,
+    [main]: () => new Response('<html>at capacity</html>', { status: 502, headers: { 'Content-Type': 'text/html' } })
+  });
+  const retries = [];
+  await assert.rejects(() => requestOverpass('out;', [regional, global, main], {
+    fetchImpl,
+    sleep: async ms => { retries.push(ms); },
+    onRetry: (delay, urls) => retries.push(urls)
+  }), error => {
     assert.equal(error.serverFault, true);
-    assert.equal(error.server, 'overpass-api.de');
-    assert.match(error.message, /^The Overpass server could not reach its map database, so it ran no query\. runtime error: open64/);
-    assert.match(error.message, /overpass\.private\.coffee could not reach its map database either\.$/);
+    assert.equal(error.message, 'No Overpass server could run the query. Tried 3: ovp.dresel.systems could not be reached; ' +
+      'overpass.private.coffee its map database is unavailable; overpass-api.de busy or unavailable (HTTP 502).');
+    assert.deepEqual(error.failures.map(failure => failure.server), ['ovp.dresel.systems', 'overpass.private.coffee', 'overpass-api.de']);
     return true;
   });
-  assert.equal(calls.length, 2);
+  // The busy and unreachable servers are asked once more; the one with a broken database is not.
+  assert.deepEqual(retries, [[regional, main], 5000]);
+  assert.deepEqual(calls.map(call => call.url), [regional, global, main, regional, main]);
+});
+
+test('a busy overpass-api.de that answers on the second try returns results', async () => {
+  let tries = 0;
+  const { calls, fetchImpl } = fakeFetch({
+    [global]: down,
+    [main]: () => (++tries === 1 ? new Response('', { status: 503 }) : Response.json(cafes))
+  });
+  assert.deepEqual(await requestOverpass('out;', [global, main], { fetchImpl, sleep: async () => {} }), cafes);
+  assert.deepEqual(calls.map(call => call.url), [global, main, main]);
+});
+
+test('a server that blocks the client moves on to the next one', async () => {
+  const { calls, fetchImpl } = fakeFetch({ [main]: () => new Response('Not Acceptable', { status: 406 }), [global]: () => Response.json(cafes) });
+  assert.deepEqual(await requestOverpass('out;', [main, global], { fetchImpl }), cafes);
+  assert.deepEqual(calls.map(call => call.url), [main, global]);
+});
+
+test('a hand-picked server that is down keeps its own error and is not retried for a database fault', async () => {
+  const { calls, fetchImpl } = fakeFetch({ [regional]: down });
+  await assert.rejects(() => requestOverpass('out;', [regional], { fetchImpl, sleep: async () => assert.fail('no wait') }), error => {
+    assert.equal(error.serverFault, true);
+    assert.equal(error.server, 'ovp.dresel.systems');
+    assert.match(error.message, /^The Overpass server could not reach its map database/);
+    return true;
+  });
+  assert.equal(calls.length, 1);
+});
+
+test('a cancel during the retry wait stops the search', async () => {
+  const controller = new AbortController();
+  const { calls, fetchImpl } = fakeFetch({ [main]: () => new Response('', { status: 502 }) });
+  const run = requestOverpass('out;', [main], { signal: controller.signal, fetchImpl, retryDelay: 60000 });
+  await new Promise(resolve => setTimeout(resolve, 10));
+  controller.abort(new DOMException('Canceled', 'AbortError'));
+  await assert.rejects(run, { name: 'AbortError' });
+  assert.equal(calls.length, 1);
 });
 
 test('query errors and a cancel stop without trying other servers', async () => {

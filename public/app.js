@@ -761,7 +761,8 @@ function requestOverpass(expanded, endpoints, signal, serverTimeout = 30000) {
   return sendOverpass(expanded, endpoints, {
     signal,
     serverTimeout,
-    onFallback: next => showMessage('run-message', `Trying another Overpass server (${serverName(next)})…`)
+    onFallback: next => showMessage('run-message', `Trying another Overpass server (${serverName(next)})…`),
+    onRetry: (delay, urls) => showMessage('run-message', `Overpass ${urls.length > 1 ? 'servers are' : 'server is'} busy. Trying ${urls.map(serverName).join(' and ')} again in ${Math.round(delay / 1000)} seconds…`)
   });
 }
 
