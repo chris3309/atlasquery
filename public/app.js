@@ -1,6 +1,6 @@
 import { examples, prepareOverpassRequest, templateQuery } from './query.js';
 import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
-import { readOverpassResponse } from './overpass.js';
+import { endpointOrder as overpassEndpoints, overpassServers, requestOverpass as sendOverpass, serverName } from './overpass.js';
 import { changeLabels, changeOrder, compareResults, describeComparison, formatDay, historyTimestamp, withHistoryDate } from './time-machine.js';
 import { buildShareHash, parseShareHash } from './share-link.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
@@ -27,22 +27,7 @@ const generate = byId('generate');
 const mapElement = byId('map');
 const mapPanel = mapElement.parentElement;
 const pageSize = 5;
-const globalServer = 'https://overpass.private.coffee/api/interpreter';
-const regionOrigin = 'https://ovp.dresel.systems';
-// The main Overpass API instance keeps OpenStreetMap history, which time machine searches need.
-const historyServer = 'https://overpass-api.de/api/interpreter';
-const servers = {
-  auto: { label: 'Automatic' },
-  global: { label: 'Global · Private.coffee', url: globalServer },
-  north: { label: 'North America · Dresel', url: regionOrigin + '/api-na/interpreter' },
-  central: { label: 'Central America · Dresel', url: regionOrigin + '/api-ca/interpreter' },
-  south: { label: 'South America · Dresel', url: regionOrigin + '/api-sa/interpreter' },
-  europe: { label: 'Europe · Dresel', url: regionOrigin + '/api/interpreter' },
-  asia: { label: 'Asia · Dresel', url: regionOrigin + '/api-as/interpreter' },
-  africa: { label: 'Africa · Dresel', url: regionOrigin + '/api-af/interpreter' },
-  oceania: { label: 'Oceania · Dresel', url: regionOrigin + '/api-oc/interpreter' },
-  history: { label: 'Full history · overpass-api.de', url: historyServer }
-};
+const servers = overpassServers;
 const historyKey = 'atlas-query-history-v1';
 
 let payload = null;
@@ -637,8 +622,7 @@ async function resolveArea(place, signal = AbortSignal.timeout(25000)) {
   const key = place.trim().toLowerCase();
   if (resolvedAreas.has(key)) return resolvedAreas.get(key);
   const lookup = compileAreaLookup(place);
-  const localEndpoint = regionalEndpoint(viewport());
-  const endpoints = servers[serverChoice].url ? [servers[serverChoice].url] : [...new Set([globalServer, localEndpoint].filter(Boolean))];
+  const endpoints = overpassEndpoints({ choice: serverChoice, bounds: viewport() });
   const result = await requestOverpass(lookup, endpoints, signal, 12000);
   if (result.remark) throw new Error('The boundary lookup did not complete. Try again or select a different Overpass server.');
   const matches = new Map(result.elements.flatMap(item => {
@@ -769,33 +753,23 @@ function showBusy(working) {
   renderRows();
 }
 
-function regionalEndpoint(bounds) {
-  if (!bounds) return null;
-  const [south, west, north, east] = bounds;
-  return south >= 25 && north <= 73 && west >= -168 && east <= -52 && west < east ? servers.north.url : null;
-}
-
 function endpointOrder(bounds, history = false) {
-  if (servers[serverChoice].url) return [servers[serverChoice].url];
-  if (history) return [historyServer];
-  const regional = regionalEndpoint(bounds);
-  return regional ? [regional, globalServer] : [globalServer];
+  return overpassEndpoints({ choice: serverChoice, bounds, history });
 }
 
-async function requestOverpass(expanded, endpoints, signal, serverTimeout = 30000) {
-  for (const [index, url] of endpoints.entries()) {
-    try {
-      const response = await fetch(url, {
-        method: 'POST',
-        body: new URLSearchParams({ data: expanded }),
-        signal: endpoints.length > 1 ? anySignal([signal, AbortSignal.timeout(serverTimeout)]) : signal
-      });
-      return await readOverpassResponse(response);
-    } catch (error) {
-      const retryable = error.retryable || error.name === 'TimeoutError' || error instanceof TypeError;
-      if (signal.aborted || index === endpoints.length - 1 || !retryable) throw error;
-    }
-  }
+function requestOverpass(expanded, endpoints, signal, serverTimeout = 30000) {
+  return sendOverpass(expanded, endpoints, {
+    signal,
+    serverTimeout,
+    onFallback: next => showMessage('run-message', `Trying another Overpass server (${serverName(next)})…`)
+  });
+}
+
+// Adds what to do next when the last server tried was down rather than the query being wrong.
+function serverFaultHint(error) {
+  if (!error.serverFault) return error.message;
+  if (servers[serverChoice].url) return `${error.message} Try again later, or set Overpass server to Automatic so other servers can run it.`;
+  return `${error.message} Try again in a few minutes.`;
 }
 
 function localDay(date) {
@@ -898,7 +872,7 @@ async function runQuery() {
   } catch (error) {
     const message = error.name === 'AbortError' ? 'Query canceled.' :
       error.name === 'TimeoutError' ? 'The request timed out. Try a smaller map area.' :
-      error instanceof TypeError || error instanceof SyntaxError ? 'Could not read a response from Overpass. Check your connection or try again.' : error.message;
+      error instanceof TypeError || error instanceof SyntaxError ? 'Could not read a response from Overpass. Check your connection or try again.' : serverFaultHint(error);
     showMessage('run-message', message, error.name !== 'AbortError');
   } finally {
     controller = null;
@@ -1503,7 +1477,7 @@ byId('server-button').addEventListener('click', () => {
     byId('dialog').close();
     toast(`Server set to ${servers[serverChoice].label}`);
   });
-  content.append(label, select, element('p', null, 'Automatic uses a regional server for viewport queries within North America and a global server elsewhere. Time machine searches use overpass-api.de, which keeps OpenStreetMap history.'));
+  content.append(label, select, element('p', null, 'Automatic uses a regional server for viewport queries within North America and a global server elsewhere, and moves on to the next server, ending with overpass-api.de, when one is down or busy. Time machine searches use overpass-api.de, which keeps OpenStreetMap history.'));
   showDialog('Overpass server', content);
 });
 byId('open-turbo').addEventListener('click', () => {
