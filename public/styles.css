@@ -217,6 +217,16 @@ dialog::backdrop{background:#050a0ebb}
 .photo-preview img{display:block;width:100%;max-height:200px;object-fit:contain;border:1px solid #32434c;border-radius:7px;background:#0c1218}
 .photo-preview figcaption{display:flex;align-items:center;gap:8px;color:var(--muted);font-size:.78rem}
 .photo-preview figcaption span{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.photo-meta{display:grid;gap:6px;padding:9px 10px;border:1px solid #4a4430;border-radius:7px;background:#1b1d18}
+.photo-meta-head{margin:0;color:var(--muted);font-size:.75rem}
+.photo-meta dl{display:grid;gap:3px;margin:0}
+.photo-meta dl > div{display:flex;gap:8px;font-size:.8rem;line-height:1.4}
+.photo-meta dt{flex:none;width:46px;color:#ffc857;font-weight:640}
+.photo-meta dd{margin:0;min-width:0;overflow-wrap:anywhere;font-family:var(--mono);font-size:.76rem}
+.photo-meta-actions{display:flex;flex-wrap:wrap;gap:6px}
+.photo-meta-actions .btn{min-height:30px;padding-inline:8px;border-color:var(--border);font-size:.8rem}
+.photo-meta-actions .btn:hover{background:var(--subtle)}
+.photo-meta-actions .btn svg{width:15px;height:15px}
 .region-guess{display:grid;gap:6px;padding:10px;border:1px solid #2d4648;border-radius:7px;background:#16242a}
 .region-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:var(--muted);font-size:.75rem}
 .confidence{border:1px solid #4a5b65;border-radius:5px;padding:2px 6px;color:#d4dee5;font-size:.72rem}

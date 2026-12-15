@@ -65,12 +65,23 @@
       <section class="composer" aria-labelledby="assistant-heading">
         <div class="section-line"><h2 id="assistant-heading"><svg><use href="#i-spark"/></svg> Query assistant</h2><span class="mode-label" id="ai-mode">Templates</span></div>
         <div class="photo-input" id="photo-input" hidden>
-          <input type="file" id="photo-file" accept="image/*" hidden>
+          <input type="file" id="photo-file" accept="image/*,.heic,.heif" hidden>
           <button class="photo-drop" id="photo-drop" type="button"><svg><use href="#i-image"/></svg><span><strong>Add a photo</strong><small>Choose, drop, or paste a JPEG, PNG, or WebP image.</small></span></button>
           <figure class="photo-preview" id="photo-preview" hidden>
             <img id="photo-thumb" alt="Photo to analyze">
             <figcaption><span id="photo-name"></span><button class="btn icon-btn" id="photo-remove" type="button" aria-label="Remove photo" title="Remove photo"><svg><use href="#i-close"/></svg></button></figcaption>
           </figure>
+          <div class="photo-meta" id="photo-meta" hidden>
+            <p class="photo-meta-head">From the photo’s own metadata</p>
+            <dl>
+              <div id="photo-meta-place" hidden><dt>GPS</dt><dd id="photo-meta-place-text"></dd></div>
+              <div id="photo-meta-taken" hidden><dt>Taken</dt><dd id="photo-meta-taken-text"></dd></div>
+            </dl>
+            <div class="photo-meta-actions">
+              <button class="btn" id="photo-meta-show" type="button" hidden><svg><use href="#i-map"/></svg> Show on map</button>
+              <button class="btn" id="photo-meta-imagery" type="button" hidden><svg><use href="#i-history"/></svg> Imagery from then</button>
+            </div>
+          </div>
         </div>
         <label class="sr-only" for="prompt" id="prompt-label">Describe what to find on the map</label>
         <textarea id="prompt" maxlength="600" rows="3" placeholder="Describe what to find on the map">Find cafés in the current map area.</textarea>
@@ -199,7 +210,7 @@
       <li><strong>Build a query.</strong> Describe features in the assistant, select an example, or edit the Overpass QL directly. <code>{{bbox}}</code> expands to the current map bounds. For a named area, include its state or country, such as St. Charles County, Missouri.</li>
       <li><strong>Share a search.</strong> The link button above the query editor copies a link with the query and map view. Opening it loads the query for review, and the search runs only when you select Run query.</li>
       <li><strong>Go back in time.</strong> Set Time machine under the query editor to search OpenStreetMap as it was on a past date since September 2012, or to compare that date with today. Results are marked Added, Gone, Changed, or Same, and gone features are drawn as they were.</li>
-      <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks, describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
+      <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks (a photo's own GPS position and capture date, when it has them, are read in the browser, pinned on the map and filled into the time machine), describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
       <li><strong>Check line of sight.</strong> Select the eye button on the map, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts.</li>
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, or the results table as CSV for a spreadsheet.</li>
     </ol>
