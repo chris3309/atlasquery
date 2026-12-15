@@ -24,6 +24,7 @@ Open http://localhost:4173. The app uses the browser’s built-in language model
 - **Turbo** in the workspace footer opens the current query and map view on overpass-turbo.eu in a new tab, for its wizard, styling and sharing tools. The query is not run until you run it there.
 - The map’s layers button switches between Dark, Light, and Satellite. Satellite uses the [EOxCloudless 2016 mosaic](https://cloudless.eox.at/license-non-commercial), which contains modified Copernicus Sentinel data from 2016 and 2017.
 - The arrow button under the fit button moves the map to your current location, after the browser asks for permission. The location is shown on the map only and is not sent or saved.
+- A result’s popup links its location to Google Maps, the nearest Google Street View panorama, and Mapillary’s crowd-sourced street-level photos, each in a new tab, and **Copy coordinates** copies its latitude and longitude. Lines and areas use the middle of their bounding box.
 
 ## Where was this taken?
 

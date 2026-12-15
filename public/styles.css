@@ -108,7 +108,8 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 .leaflet-popup-content dt{color:#a7bfcb;overflow-wrap:anywhere}
 .leaflet-popup-content dd{margin:0;overflow-wrap:anywhere}
 .leaflet-popup-content a{color:var(--accent)}
-.leaflet-popup-content .popup-maps-link{display:inline-flex;align-items:center;min-height:32px;margin:0 0 10px;padding:0 8px;border:1px solid #40675e;border-radius:5px;background:#213c37;color:#c6f7eb;text-decoration:none;font-weight:600}
+.leaflet-popup-content .popup-links{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
+.leaflet-popup-content .popup-maps-link{display:inline-flex;align-items:center;min-height:32px;margin:0;padding:0 8px;font:inherit;cursor:pointer;border:1px solid #40675e;border-radius:5px;background:#213c37;color:#c6f7eb;text-decoration:none;font-weight:600}
 .leaflet-popup-content .popup-maps-link:hover{background:#2f4f48;text-decoration:underline}
 .results{min-width:0;border-top:1px solid #33424c}
 .results-heading,.results-tabs,.pagination{padding-inline:21px;display:flex;align-items:center}
