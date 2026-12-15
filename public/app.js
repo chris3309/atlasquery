@@ -16,6 +16,7 @@ import { anySignal } from './signals.js';
 import { readGenerateResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { home, isNearHome } from './home.js';
+import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -65,6 +66,11 @@ let clueMode = false;
 let regularDraft;
 let clueDescription = '';
 const resolvedAreas = new Map();
+let waybackReleases = null;
+let waybackLoading = null;
+let waybackLayer = null;
+let waybackChoice = 'auto';
+const imageryHistories = new Map();
 const layers = new Map();
 const clueEditor = createClueEditor(byId('clue-panel'), updateCluePreview);
 const photoInput = createPhotoInput(byId('photo-input'), photoChanged, (content, error) => showMessage('generate-message', content ?? '', error));
@@ -157,24 +163,103 @@ function showStreetBasemap() {
   }
 }
 
+const isImagery = name => name === 'satellite' || name === 'wayback';
+
+function hideImagery() {
+  map.removeLayer(satellite);
+  if (waybackLayer) map.removeLayer(waybackLayer);
+  waybackLayer = null;
+  byId('wayback-bar').hidden = true;
+}
+
 function setBasemap(next) {
   if (next === basemap) return;
-  const fromSatellite = basemap === 'satellite';
+  const fromImagery = isImagery(basemap);
   basemap = next;
   mapElement.classList.toggle('light', basemap === 'light');
-  if (basemap === 'satellite') {
+  if (isImagery(basemap)) {
     removeVectorBasemap();
     map.removeLayer(raster);
     mapElement.classList.remove('raster-base');
-    showBasemapStatus('Loading satellite imagery…');
-    satellite.addTo(map);
+    hideImagery();
+    if (basemap === 'satellite') {
+      showBasemapStatus('Loading satellite imagery…');
+      satellite.addTo(map);
+    } else {
+      showWayback();
+    }
   } else {
-    if (fromSatellite) {
-      map.removeLayer(satellite);
+    if (fromImagery) {
+      hideImagery();
       showBasemapStatus('Loading basemap…');
     }
     showStreetBasemap();
   }
+}
+
+// Esri World Imagery Wayback. The release list loads the first time it is needed.
+function loadWayback() {
+  waybackLoading ??= loadReleases().then(releases => {
+    waybackReleases = releases;
+    const picker = byId('wayback-release');
+    for (const item of releases) picker.append(new Option(formatDay(item.day), String(item.release)));
+    picker.disabled = false;
+    return releases;
+  }, error => {
+    waybackLoading = null;
+    throw error;
+  });
+  return waybackLoading;
+}
+
+function timeMachineDay() {
+  return historyMode.value !== 'now' && historyDate.value ? historyDate.value : null;
+}
+
+function currentWaybackRelease() {
+  if (!waybackReleases) return null;
+  if (waybackChoice === 'auto') return releaseForDay(waybackReleases, timeMachineDay());
+  return waybackReleases.find(item => String(item.release) === waybackChoice) ?? waybackReleases[0];
+}
+
+async function showWayback() {
+  byId('wayback-bar').hidden = false;
+  if (!waybackReleases) showBasemapStatus('Loading Wayback imagery…');
+  try {
+    await loadWayback();
+  } catch {
+    if (basemap === 'wayback') showBasemapStatus('Wayback imagery list temporarily unavailable');
+    return;
+  }
+  showWaybackRelease();
+}
+
+// Shows the chosen release, or with "Follow time machine" the newest release on or before the time machine
+// date (the newest release when the time machine is off).
+function showWaybackRelease() {
+  const release = currentWaybackRelease();
+  if (!release) return;
+  const follow = byId('wayback-release').options[0];
+  follow.textContent = `Follow time machine · ${formatDay(release.day)}`;
+  if (basemap !== 'wayback' || waybackLayer?.options.release === release.release) return;
+  if (waybackLayer) map.removeLayer(waybackLayer);
+  waybackLayer = L.tileLayer(release.tileUrl, {
+    className: 'atlas-satellite-tiles',
+    maxZoom: 19,
+    release: release.release,
+    attribution: `${waybackAttribution} (${release.day} release)`
+  });
+  waybackLayer.on('tileerror', () => showBasemapStatus('Wayback imagery temporarily unavailable'));
+  waybackLayer.on('tileload', () => showBasemapStatus());
+  showBasemapStatus(`Loading imagery released ${formatDay(release.day)}…`);
+  waybackLayer.addTo(map);
+}
+
+function showWaybackAt(release) {
+  waybackChoice = String(release);
+  byId('wayback-release').value = waybackChoice;
+  if (basemap === 'wayback') showWaybackRelease();
+  else selectBasemap('wayback');
 }
 
 showStreetBasemap();
@@ -616,6 +701,7 @@ function updateTimeMachine() {
   const on = historyMode.value !== 'now';
   historyDate.hidden = !on;
   byId('time-machine').classList.toggle('active', on);
+  showWaybackRelease();
   showMessage('run-message', on && historyDate.value
     ? historyMode.value === 'asof'
       ? `Run query searches OpenStreetMap as it was on ${formatDay(historyDate.value)}.`
@@ -750,7 +836,7 @@ function mainTag(item) {
   return key ? `${key}=${tags[key]}` : '—';
 }
 
-function popupFor(item) {
+function popupFor(item, source) {
   const container = element('div');
   container.append(element('h3', null, featureName(item)));
   const location = coordinates(item);
@@ -778,7 +864,7 @@ function popupFor(item) {
       }
     });
     links.append(copy);
-    container.append(links);
+    container.append(links, imageryHistorySection(lat, lon, source));
   }
   const inView = location ? sight.visibility({ lat: location[0], lon: location[1] }) : null;
   if (inView != null) container.append(element('p', 'popup-sight', inView ? 'In view from the observer' : 'Hidden from the observer by terrain'));
@@ -878,7 +964,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
     if (!children.length) continue;
     const target = children.length === 1 ? children[0] : layer;
     if (target.getBounds && !target.getBounds().isValid()) continue;
-    target.bindPopup(() => popupFor(original));
+    target.bindPopup(source => popupFor(original, source));
     target.on('click', () => selectResult(feature.id, false));
     overlay.addLayer(target);
     layers.set(feature.id, target);
@@ -1098,6 +1184,69 @@ function showHistory() {
   showDialog('Query history', list);
 }
 
+// Imagery history: the dates Esri's World Imagery changed at a result, each with its capture date.
+function imageryHistorySection(lat, lon, source) {
+  const section = element('div', 'popup-imagery');
+  const button = element('button', 'popup-maps-link', 'Imagery history');
+  button.type = 'button';
+  button.title = 'List the dates Esri satellite imagery of this spot changed, from 2014 to now';
+  section.append(button);
+  const zoom = Math.min(18, Math.max(14, Math.round(map.getZoom())));
+  const tile = tileFor(lat, lon, zoom);
+  const key = `${tile.z}/${tile.x}/${tile.y}`;
+  const refresh = () => source?.getPopup?.()?.update();
+  const show = history => {
+    button.remove();
+    section.append(imageryHistoryList(history));
+    refresh();
+  };
+  const fail = () => {
+    imageryHistories.delete(key);
+    button.disabled = false;
+    button.textContent = 'Imagery history';
+    section.querySelector('.popup-imagery-note')?.remove();
+    section.append(element('p', 'popup-imagery-note', 'Esri imagery history is temporarily unavailable. Try again.'));
+    refresh();
+  };
+  button.addEventListener('click', () => {
+    button.disabled = true;
+    button.textContent = 'Checking imagery…';
+    if (!imageryHistories.has(key)) {
+      imageryHistories.set(key, loadWayback().then(releases => imageryHistory(releases, lat, lon, zoom)));
+    }
+    imageryHistories.get(key).then(show, fail);
+  });
+  return section;
+}
+
+function imageryHistoryList(history) {
+  const wrapper = element('div');
+  if (!history.length) {
+    wrapper.append(element('p', 'popup-imagery-note', 'Esri has no high-resolution imagery for this spot.'));
+    return wrapper;
+  }
+  const count = history.length === 1 ? 'One image of this spot since 2014' : `${history.length} different images of this spot since 2014`;
+  wrapper.append(element('p', 'popup-imagery-note', `${count}, oldest first. Select a date to show that imagery.`));
+  const list = element('ol', 'popup-imagery-list');
+  for (const { release, day, metadata } of history) {
+    const row = element('li');
+    const label = metadata?.captured ? `Taken ${formatDay(metadata.captured)}` : `Released ${formatDay(day)}`;
+    const pick = element('button', 'popup-imagery-date', label);
+    pick.type = 'button';
+    pick.title = `Show the ${formatDay(day)} Wayback release`;
+    pick.addEventListener('click', () => showWaybackAt(release));
+    const details = [
+      metadata?.captured ? `released ${formatDay(day)}` : 'capture date unknown',
+      metadata?.provider || metadata?.source,
+      metadata?.resolution ? `${metadata.resolution < 1 ? metadata.resolution.toFixed(2) : metadata.resolution.toFixed(1)} m` : ''
+    ].filter(Boolean).join(' · ');
+    row.append(pick, element('span', null, details));
+    list.append(row);
+  }
+  wrapper.append(list);
+  return wrapper;
+}
+
 function showCoordinates() {
   const { lat, lng } = map.getCenter().wrap();
   byId('map-coords').textContent = `${Math.abs(lat).toFixed(4)}° ${lat < 0 ? 'S' : 'N'}  ·  ${Math.abs(lng).toFixed(4)}° ${lng < 0 ? 'W' : 'E'}`;
@@ -1190,16 +1339,23 @@ map.on('locationerror', ({ code }) => {
 const layerPicker = byId('map-layer-picker');
 const layerToggle = byId('map-style');
 const layerOptions = layerPicker.querySelectorAll('[data-basemap]');
+function selectBasemap(name) {
+  setBasemap(name);
+  for (const option of layerOptions) option.setAttribute('aria-pressed', String(option.dataset.basemap === name));
+  layerToggle.title = `Basemap: ${[...layerOptions].find(option => option.dataset.basemap === name).textContent}`;
+  layerToggle.setAttribute('aria-label', layerToggle.title);
+}
 for (const button of layerOptions) {
   button.addEventListener('click', () => {
-    setBasemap(button.dataset.basemap);
-    for (const option of layerOptions) option.setAttribute('aria-pressed', String(option === button));
-    layerToggle.title = `Basemap: ${button.textContent}`;
-    layerToggle.setAttribute('aria-label', layerToggle.title);
+    selectBasemap(button.dataset.basemap);
     layerPicker.open = false;
     layerToggle.focus();
   });
 }
+byId('wayback-release').addEventListener('change', event => {
+  waybackChoice = event.target.value;
+  showWaybackRelease();
+});
 document.addEventListener('pointerdown', event => {
   if (layerPicker.open && !layerPicker.contains(event.target)) layerPicker.open = false;
 });

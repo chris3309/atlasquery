@@ -140,6 +140,7 @@
               <button type="button" data-basemap="dark" aria-pressed="true">Dark</button>
               <button type="button" data-basemap="light" aria-pressed="false">Light</button>
               <button type="button" data-basemap="satellite" aria-pressed="false">Satellite</button>
+              <button type="button" data-basemap="wayback" aria-pressed="false" title="Esri World Imagery Wayback: dated satellite imagery from 2014 to now">Wayback</button>
             </div>
           </details>
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
@@ -161,6 +162,10 @@
           <div class="sight-profile" data-sight="profile" aria-live="polite" hidden></div>
           <p class="sight-note">Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction. Buildings and trees are not modeled.</p>
         </section>
+        <div class="wayback-bar" id="wayback-bar" hidden>
+          <label for="wayback-release">Imagery release</label>
+          <select id="wayback-release" disabled><option value="auto">Follow time machine</option></select>
+        </div>
         <button class="view-button" id="view-search"><svg><use href="#i-search"/></svg> Search this map area</button>
         <div class="map-coords" id="map-coords"></div>
         <div class="map-alert" id="map-alert" role="status">Loading basemap…</div>

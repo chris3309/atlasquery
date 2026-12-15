@@ -296,3 +296,13 @@ td.empty-cell{width:auto;padding:22px 21px;white-space:normal;font-family:inheri
   .results .table-wrap,.results #raw-json{transition:none}
 }
 @media(max-width:900px){td.empty-cell{padding:18px 14px}}
+.wayback-bar{position:absolute;z-index:2;bottom:96px;left:16px;display:flex;align-items:center;gap:8px;border:1px solid #44535b;background:#152028f1;color:#dae5ed;border-radius:7px;padding:6px 8px 6px 11px;font-size:.8rem;box-shadow:0 2px 10px #05090b40}
+.wayback-bar label{font-weight:610}
+.wayback-bar select{max-width:230px;height:30px;padding:0 6px;background:var(--input);border:1px solid var(--border);border-radius:5px;color:var(--text);font:inherit}
+.leaflet-popup-content .popup-imagery{margin:0 0 10px}
+.leaflet-popup-content .popup-imagery-note{margin:0 0 6px;color:#cfe0e8}
+.leaflet-popup-content .popup-imagery-list{margin:0;padding:0;list-style:none;display:grid;gap:4px}
+.leaflet-popup-content .popup-imagery-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
+.leaflet-popup-content .popup-imagery-list span{color:#a7bfcb;font-size:.78rem}
+.leaflet-popup-content .popup-imagery-date{padding:0;border:0;background:none;color:var(--accent);font:inherit;font-weight:620;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+@media(max-width:700px){.wayback-bar{bottom:auto;top:56px;left:12px}}
