@@ -12,6 +12,7 @@ import { createPhotoInput } from './photo-input.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
+import { emptyState } from './empty-state.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -58,6 +59,7 @@ let vectorLoadTimer;
 let useRasterStreets = false;
 let samplePending = true;
 let generatedPlan = null;
+let viewScoped = true;
 let clueMode = false;
 let regularDraft;
 let clueDescription = '';
@@ -557,6 +559,7 @@ function viewport() {
 }
 
 function updateRun(working) {
+  showBusy(working);
   run.querySelector('use').setAttribute('href', working ? '#i-stop' : '#i-play');
   run.querySelector('span').textContent = working ? 'Cancel query' : 'Run query';
   run.querySelector('kbd').hidden = working;
@@ -565,6 +568,16 @@ function updateRun(working) {
   byId('clue-fields').disabled = working;
   historyMode.disabled = working;
   historyDate.disabled = working;
+}
+
+// Marks the map and results as busy while a query runs, so a slow Overpass answer is visible away from the sidebar.
+function showBusy(working) {
+  const results = byId('results-heading').closest('.results');
+  mapPanel.classList.toggle('is-loading', working);
+  results.classList.toggle('is-loading', working);
+  results.setAttribute('aria-busy', String(working));
+  byId('results-busy').hidden = !working;
+  renderRows();
 }
 
 function regionalEndpoint(bounds) {
@@ -677,6 +690,7 @@ async function runQuery() {
     const resultLabel = result.remark ? 'Partial results' : atLimit ? 'Output limit reached' :
       history?.mode === 'asof' ? `As of ${formatDay(history.day)}` : comparison ? `Changes since ${formatDay(history.day)}` : 'Live data';
     comparisonDay = comparison ? history.day : '';
+    viewScoped = !compiled?.bounds && prepared.usesViewport;
     updateResults(result, resultLabel, scores, comparison?.changes);
     if (!result.remark) {
       const time = Date.now();
@@ -931,8 +945,8 @@ function renderRows() {
     return row;
   });
   if (!rows.length) {
-    const row = element('tr');
-    const cell = element('td', null, filter ? 'No results match the filter.' : 'No results to display.');
+    const row = element('tr', 'empty-row');
+    const cell = emptyCell(emptyState({ filter, loaded: payload != null, running: controller != null, viewScoped }));
     cell.colSpan = 4 + (changeMarks.size ? 1 : 0) + (clueScores.size ? 1 : 0) + (showSight ? 1 : 0);
     row.append(cell);
     rows.push(row);
@@ -943,6 +957,38 @@ function renderRows() {
     : '0 results';
   byId('previous').disabled = page === 0;
   byId('next').disabled = offset + pageSize >= filtered.length;
+}
+
+function emptyCell(state) {
+  const cell = element('td', 'empty-cell');
+  const box = element('div', 'empty-state');
+  const icon = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  icon.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', state.action === 'clear-filter' ? '#i-search' : '#i-map');
+  icon.append(use);
+  const text = element('div');
+  text.append(element('p', 'empty-title', state.title), element('p', 'empty-hint', state.hint));
+  const actions = {
+    'clear-filter': ['Clear filter', () => {
+      const filter = byId('filter-results');
+      filter.value = '';
+      page = 0;
+      renderRows();
+      filter.focus();
+    }],
+    'zoom-out': ['Zoom out', () => map.zoomOut()]
+  };
+  if (actions[state.action]) {
+    const [label, onClick] = actions[state.action];
+    const button = element('button', 'btn empty-action', label);
+    button.type = 'button';
+    button.addEventListener('click', onClick);
+    text.append(button);
+  }
+  box.append(icon, text);
+  cell.append(box);
+  return cell;
 }
 
 function renderRaw() {
