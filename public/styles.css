@@ -272,3 +272,27 @@ dialog::backdrop{background:#050a0ebb}
 .sight-no{color:#ff9a8d}
 .popup-sight{margin:0 0 8px;color:#cfe0e8}
 @media(max-width:700px){.sight-panel{top:auto;bottom:16px;left:12px;width:calc(100% - 24px);max-height:62%}}
+
+/* Loading and empty states for the map and results */
+.map-panel.is-loading::after{content:'';position:absolute;z-index:5;top:0;left:0;right:0;height:3px;pointer-events:none;background:linear-gradient(90deg,transparent,var(--accent),transparent) no-repeat;background-size:40% 100%;animation:atlas-progress 1.3s ease-in-out infinite}
+@keyframes atlas-progress{from{background-position:-70% 0}to{background-position:170% 0}}
+@keyframes atlas-spin{to{transform:rotate(360deg)}}
+.results-busy{display:inline-flex;align-items:center;gap:6px;margin-left:4px;color:var(--accent);font-size:.75rem;font-weight:600;white-space:nowrap}
+.spinner{width:11px;height:11px;flex:none;border:2px solid #2f5a52;border-top-color:var(--accent);border-radius:50%;animation:atlas-spin .8s linear infinite}
+.results-title{flex-wrap:wrap;min-width:0}
+.results .table-wrap,.results #raw-json{transition:opacity .2s}
+.results.is-loading .table-wrap,.results.is-loading #raw-json{opacity:.5}
+.results.is-loading .table-wrap:has(.empty-row){opacity:1}
+td.empty-cell{width:auto;padding:22px 21px;white-space:normal;font-family:inherit;font-size:.825rem;color:var(--muted)}
+.empty-state{display:flex;align-items:flex-start;gap:12px;max-width:520px}
+.empty-state svg{width:20px;height:20px;flex:none;margin-top:1px;color:#6f8a99;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.empty-title{color:#dbe8ed;font-weight:620}
+.empty-hint{margin-top:3px;line-height:1.45}
+.btn.empty-action{margin-top:9px;min-height:30px;padding:0 10px;font-size:.8rem;border-color:#3a4c57;background:#1a2730}
+.btn.empty-action:hover{background:#23303a;border-color:#5e9c8e}
+@media(prefers-reduced-motion:reduce){
+  .map-panel.is-loading::after{animation:none;background:var(--accent);opacity:.65}
+  .spinner{animation:none;border-color:var(--accent)}
+  .results .table-wrap,.results #raw-json{transition:none}
+}
+@media(max-width:900px){td.empty-cell{padding:18px 14px}}
