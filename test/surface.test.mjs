@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  MissingSurface, chooseLevel, copernicusTileName, createProxyReader, createSurfaceTileLoader, demBucketUrl, demProxyUrl, validDemName
+  MissingSurface, chooseLevel, wrapSquare, copernicusTileName, createProxyReader, createSurfaceTileLoader, demBucketUrl, demProxyUrl, validDemName
 } from '../public/surface.js';
 import { createTerrainSource, lineOfSight, tileSize, worldLatLon, worldPixel } from '../public/terrain.js';
 import { demSourceUrl } from '../worker/index.js';
@@ -13,6 +13,10 @@ test('names the Copernicus square that holds a point', () => {
   assert.equal(copernicusTileName(0.2, 0.2, 90), 'Copernicus_DSM_COG_30_N00_00_E000_00_DEM');
   assert.equal(copernicusTileName(51.5, 179.9), 'Copernicus_DSM_COG_10_N51_00_E179_00_DEM');
   assert.equal(copernicusTileName(-33.9, 151.2), 'Copernicus_DSM_COG_10_S34_00_E151_00_DEM');
+});
+
+test('square longitudes wrap at the antimeridian', () => {
+  assert.deepEqual([179.5, 180, 180.2, -180, -180.3, -181, 0.5, -0.5].map(wrapSquare), [179, -180, -180, -180, 179, 179, 0, -1]);
 });
 
 test('only real DEM file names map to addresses, and the app and its server agree on them', () => {
@@ -43,12 +47,13 @@ test('picks the coarsest overview that is still fine enough for the map pixels',
 // A fake Copernicus archive: every square is a 1° file whose heights follow one tilted plane,
 // so interpolated heights can be checked exactly, across square edges too.
 const plane = (lat, lon) => 1000 + 30 * lat + 20 * lon;
-function archive({ missing = () => false, pixels = 60 } = {}) {
+function archive({ missing = () => false, pixels = 60, surface = plane } = {}) {
   const requests = [];
   const files = new Map();
   const readRange = async (name, offset, length) => {
     requests.push(name);
-    if (missing(name)) throw new MissingSurface(name);
+    // Like the real archive, there is no square past ±180°.
+    if (missing(name) || /E180_00|W181_00/.test(name)) throw new MissingSurface(name);
     if (!files.has(name)) {
       const [, lat, lon] = /_([NS]\d{2})_00_([EW]\d{3})_00_/.exec(name);
       const south = (lat[0] === 'S' ? -1 : 1) * Number(lat.slice(1));
@@ -61,7 +66,7 @@ function archive({ missing = () => false, pixels = 60 } = {}) {
           // Overview pixels cover scale × scale full pixels; their centers sit accordingly.
           const lonCenter = west - resolution / 2 + (column + 0.5) * resolution * scale;
           const latCenter = south + 1 + resolution / 2 - (row + 0.5) * resolution * scale;
-          return plane(latCenter, lonCenter);
+          return surface(latCenter, lonCenter);
         }
       }));
     }
@@ -118,6 +123,25 @@ test('falls back to 90 m where 30 m is missing, and reads open sea as sea level'
   const sea = archive({ missing: () => true });
   const values = await createSurfaceTileLoader(sea.readRange)(zoom, tx, ty);
   assert.ok(values.every(value => value === 0));
+});
+
+test('interpolates across the antimeridian instead of toward sea level', async () => {
+  // Heights that run smoothly across ±180°, as the land does in Fiji or Chukotka.
+  const seam = (lat, lon) => 500 + 10 * lat + 40 * Math.cos(lon * Math.PI / 180);
+  const { readRange, requests } = archive({ surface: seam });
+  const loadTile = createSurfaceTileLoader(readRange);
+  const zoom = 9;
+  const ty = Math.floor(worldPixel(65, 179.9, zoom).y / tileSize);
+  for (const tx of [2 ** zoom - 1, 0]) {
+    const values = await loadTile(zoom, tx, ty);
+    for (const py of [10, 128, 245]) {
+      for (const px of tx === 0 ? [0, 1, 2] : [253, 254, 255]) {
+        const { lat, lon } = worldLatLon(tx * tileSize + px + 0.5, ty * tileSize + py + 0.5, zoom);
+        assert.ok(Math.abs(values[py * tileSize + px] - seam(lat, lon)) < 0.5, `height at ${lat.toFixed(3)}, ${lon.toFixed(4)}`);
+      }
+    }
+  }
+  assert.ok(requests.every(name => !/E180_00|W181_00/.test(name)), 'no squares past ±180° were asked for');
 });
 
 test('surface tiles feed the existing line of sight math', async () => {

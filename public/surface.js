@@ -42,6 +42,16 @@ export function chooseLevel(cog, targetMeters) {
 
 export class MissingSurface extends Error {}
 
+// Square longitudes run from -180 to 179; the square east of E179 is W180.
+export function wrapSquare(lon) {
+  return ((Math.floor(lon) + 180) % 360 + 360) % 360 - 180;
+}
+
+// Moves a longitude onto the same side of the antimeridian as a file's own coordinates.
+function inFrame(lon, cog) {
+  return lon + 360 * Math.round(((cog.west + cog.east) / 2 - lon) / 360);
+}
+
 // Reads byte ranges of a DEM tile through the app's server. Resolves null when the tile does not exist,
 // which for Copernicus means open sea.
 export function createProxyReader({ fetchImpl = (...args) => fetch(...args), timeout = 30000 } = {}) {
@@ -112,10 +122,13 @@ export function createSurfaceTileLoader(readRange, { blockCacheSize = 12 } = {})
 
     // Load every square and internal block this tile can touch, including a pixel of margin for interpolation.
     const squares = new Map();
-    const squareKey = (lat, lon) => (Math.floor(lat) + 90) * 400 + Math.floor(lon) + 180;
+    const squareKey = (lat, lon) => (Math.floor(lat) + 90) * 400 + wrapSquare(lon) + 180;
     const opened = [];
     for (let lat = south; lat <= north; lat++) {
-      for (let lon = west; lon <= east; lon++) opened.push(file(lat, lon).then(dem => ({ lat, lon, dem })));
+      for (let lon = west; lon <= east; lon++) {
+        const wrapped = wrapSquare(lon);
+        opened.push(file(lat, wrapped).then(dem => ({ lat, lon: wrapped, dem })));
+      }
     }
     for (const { lat, lon, dem } of await Promise.all(opened)) {
       if (dem) squares.set(squareKey(lat, lon), { dem, level: chooseLevel(dem.cog, target), cells: new Map() });
@@ -130,10 +143,13 @@ export function createSurfaceTileLoader(readRange, { blockCacheSize = 12 } = {})
     for (const square of squares.values()) {
       const { dem, level } = square;
       const { cog } = dem;
-      const column = lon => Math.floor((lon - cog.west) / level.resolutionX - 0.5);
+      const column = lon => Math.floor((inFrame(lon, cog) - cog.west) / level.resolutionX - 0.5);
       const row = lat => Math.floor((cog.north - lat) / level.resolutionY - 0.5);
-      const c0 = Math.max(0, column(corner.lon) - 1);
-      const c1 = Math.min(level.width - 1, column(far.lon) + 2);
+      // A tile that crosses ±180° reaches this square from both sides; take the whole span it covers.
+      const a = column(corner.lon);
+      const b = column(far.lon);
+      const c0 = Math.max(0, Math.min(a, b) - 1);
+      const c1 = Math.min(level.width - 1, Math.max(a, b) + 2);
       const r0 = Math.max(0, row(corner.lat) - 1);
       const r1 = Math.min(level.height - 1, row(far.lat) + 2);
       if (c0 > c1 || r0 > r1) continue;
@@ -152,7 +168,7 @@ export function createSurfaceTileLoader(readRange, { blockCacheSize = 12 } = {})
       const square = squares.get(squareKey(lat - resolutionY / 4, lon + resolutionX / 4));
       if (!square) return 0;
       const { dem: { cog }, level, cells } = square;
-      const column = Math.min(level.width - 1, Math.max(0, Math.floor((lon - cog.west) / level.resolutionX)));
+      const column = Math.min(level.width - 1, Math.max(0, Math.floor((inFrame(lon, cog) - cog.west) / level.resolutionX)));
       const row = Math.min(level.height - 1, Math.max(0, Math.floor((cog.north - lat) / level.resolutionY)));
       const values = cells.get(Math.floor(row / level.tileHeight) * 4096 + Math.floor(column / level.tileWidth));
       if (!values) return 0;
@@ -172,7 +188,7 @@ export function createSurfaceTileLoader(readRange, { blockCacheSize = 12 } = {})
         // Bilinear interpolation between the four nearest pixel centers, which may sit in a neighboring square.
         const { cog } = home.dem;
         const { resolutionX, resolutionY } = home.level;
-        const fx = (lon - cog.west) / resolutionX - 0.5;
+        const fx = (inFrame(lon, cog) - cog.west) / resolutionX - 0.5;
         const fy = (cog.north - lat) / resolutionY - 0.5;
         const x0 = Math.floor(fx);
         const y0 = Math.floor(fy);

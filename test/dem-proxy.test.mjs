@@ -21,7 +21,7 @@ test('surface data is read from the Copernicus bucket by byte range', async t =>
 });
 
 test('the surface route refuses anything but a small range of a DEM file', async t => {
-  const upstream = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 206 }));
+  const upstream = t.mock.method(globalThis, 'fetch', async () => new Response('', { status: 206, headers: { 'Content-Range': 'bytes 0-9/100' } }));
   const status = async (...args) => (await handleRequest(request(...args), {}, noAssets)).status;
   assert.equal(await status(`/api/dem/${name}.tif`), 416, 'no range');
   assert.equal(await status(`/api/dem/${name}.tif`, { Range: 'bytes=0-' }), 416, 'open-ended range');
@@ -42,4 +42,31 @@ test('a missing square reads as not found, and other upstream answers as a serve
   assert.equal(await status(), 404);
   assert.equal(await status(), 502, 'a server that ignores the range is not passed on');
   assert.equal(await status(), 502);
+});
+
+test('a reply for a different byte range is not passed on', async t => {
+  const ranges = ['bytes 0-9/100', 'bytes 5-14/100', 'bytes 0-99/100', 'bytes 90-99/100', ''];
+  t.mock.method(globalThis, 'fetch', async () => new Response('x', { status: 206, headers: ranges[0] ? { 'Content-Range': ranges.shift() } : {} }));
+  const status = async range => (await handleRequest(request(`/api/dem/${name}.tif`, { Range: range }), {}, noAssets)).status;
+  assert.equal(await status('bytes=0-9'), 206);
+  assert.equal(await status('bytes=0-9'), 502, 'shifted range');
+  assert.equal(await status('bytes=0-9'), 502, 'whole file');
+  assert.equal(await status('bytes=90-120'), 206, 'a range past the end is cut at the last byte');
+  assert.equal(await status('bytes=0-9'), 502, 'no Content-Range');
+});
+
+test('surface data is cached, refusals are not, and each address is limited to 600 reads a minute', async t => {
+  t.mock.method(globalThis, 'fetch', async (url, init) => {
+    const [, start, end] = /bytes=(\d+)-(\d+)/.exec(init.headers.Range);
+    return new Response('x', { status: 206, headers: { 'Content-Range': `bytes ${start}-${end}/1000` } });
+  });
+  const read = (headers = {}) => handleRequest(request(`/api/dem/${name}.tif`, { Range: 'bytes=0-0', ...headers }), {}, noAssets);
+  assert.equal((await read()).headers.get('Cache-Control'), 'public, max-age=604800');
+  assert.equal((await read({ Range: 'bytes=0-' })).headers.get('Cache-Control'), 'no-store');
+  const client = { 'X-Forwarded-For': '203.0.113.7' };
+  for (let index = 0; index < 600; index++) assert.equal((await read(client)).status, 206);
+  const limited = await read(client);
+  assert.equal(limited.status, 429);
+  assert.ok(Number(limited.headers.get('Retry-After')) > 0);
+  assert.equal((await read({ 'X-Forwarded-For': '203.0.113.8' })).status, 206, 'other addresses keep their own count');
 });
