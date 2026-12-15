@@ -38,3 +38,12 @@ test('zero matches in a named area does not offer to zoom out', () => {
   assert.equal(state.title, 'No matches for this search.');
   assert.equal(state.action, undefined);
 });
+
+test('compiled plans that search the map view offer Zoom out when empty', async () => {
+  const { searchesMapView } = await import('../public/empty-state.js');
+  assert.equal(searchesMapView({ planScope: 'viewport', usesViewport: false }), true);
+  assert.equal(searchesMapView({ planScope: 'intersection', usesViewport: false }), true);
+  assert.equal(searchesMapView({ planScope: 'area', usesViewport: true }), false);
+  assert.equal(searchesMapView({ planScope: null, usesViewport: true }), true);
+  assert.equal(searchesMapView({ planScope: null, usesViewport: false }), false);
+});

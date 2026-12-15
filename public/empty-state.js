@@ -27,3 +27,9 @@ export function emptyState({ filter = '', loaded = true, running = false, viewSc
   }
   return { title: 'No matches for this search.', hint: 'Check the place name and the query’s filters, then run it again.' };
 }
+
+// A compiled plan searches the map view unless its scope is a named area alone. Its bounds are always set,
+// so they can't tell the two apart. A hand-written query searches the view when it uses {{bbox}}.
+export function searchesMapView({ planScope = null, usesViewport = false } = {}) {
+  return planScope ? planScope !== 'area' : usesViewport;
+}
