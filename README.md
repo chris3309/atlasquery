@@ -21,6 +21,7 @@ Open http://localhost:4173. The app uses the browser’s built-in language model
 - Query history is stored in the current browser.
 - The link button above the query editor copies a link with the query and map view in its `#` fragment, which browsers do not send to the server. Opening the link loads the query for review and does not run it.
 - Live queries use the selected Overpass server. Automatic mode uses the Dresel North America instance for supported searches with bounds in that region and the global Private.coffee instance elsewhere. OpenFreeMap supplies the default basemap.
+- **Turbo** in the workspace footer opens the current query and map view on overpass-turbo.eu in a new tab, for its wizard, styling and sharing tools. The query is not run until you run it there.
 - The map’s layers button switches between Dark, Light, and Satellite. Satellite uses the [EOxCloudless 2016 mosaic](https://cloudless.eox.at/license-non-commercial), which contains modified Copernicus Sentinel data from 2016 and 2017.
 - The arrow button under the fit button moves the map to your current location, after the browser asks for permission. The location is shown on the map only and is not sent or saved.
 
