@@ -1,6 +1,7 @@
 import { examples, prepareOverpassRequest, templateQuery } from './query.js';
 import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
 import { readOverpassResponse } from './overpass.js';
+import { changeLabels, changeOrder, compareResults, describeComparison, formatDay, historyTimestamp, withHistoryDate } from './time-machine.js';
 import { buildShareHash, parseShareHash } from './share-link.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { locateErrorMessage, zoomForAccuracy } from './locate.js';
@@ -9,7 +10,6 @@ import { turboUrl } from './turbo-link.js';
 import { createPhotoInput } from './photo-input.js';
 import { resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
-import { changeLabels, changeOrder, compareResults, describeComparison, formatDay, historyTimestamp, withHistoryDate } from './time-machine.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
