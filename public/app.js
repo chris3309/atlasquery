@@ -6,6 +6,7 @@ import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
 import { turboUrl } from './turbo-link.js';
+import { coordinateText, placeLinks } from './place-links.js';
 import { createPhotoInput } from './photo-input.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
@@ -683,14 +684,30 @@ function popupFor(item) {
   container.append(element('h3', null, featureName(item)));
   const location = coordinates(item);
   if (location) {
-    const url = new URL('https://www.google.com/maps/search/');
-    url.searchParams.set('api', '1');
-    url.searchParams.set('query', location.join(','));
-    const link = element('a', 'popup-maps-link', 'Open in Google Maps');
-    link.href = url.href;
-    link.target = '_blank';
-    link.rel = 'noopener noreferrer';
-    container.append(link);
+    const [lat, lon] = location;
+    const links = element('div', 'popup-links');
+    for (const { label, title, href } of placeLinks(lat, lon)) {
+      const link = element('a', 'popup-maps-link', label);
+      link.href = href;
+      link.title = title;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      links.append(link);
+    }
+    const text = coordinateText(lat, lon);
+    const copy = element('button', 'popup-maps-link', 'Copy coordinates');
+    copy.type = 'button';
+    copy.title = `Copy ${text}`;
+    copy.addEventListener('click', async () => {
+      try {
+        await navigator.clipboard.writeText(text);
+        toast(`Copied ${text}`);
+      } catch {
+        toast(`Coordinates: ${text}`);
+      }
+    });
+    links.append(copy);
+    container.append(links);
   }
   const inView = location ? sight.visibility({ lat: location[0], lon: location[1] }) : null;
   if (inView != null) container.append(element('p', 'popup-sight', inView ? 'In view from the observer' : 'Hidden from the observer by terrain'));
