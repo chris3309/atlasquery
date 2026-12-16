@@ -27,6 +27,7 @@ import { describeWorldRun, readWorldReply } from './world-client.js';
 import { createFireOverlay } from './fire-overlay.js';
 import { gibsAttribution, gibsDay, gibsLayer, gibsLayers, gibsTileUrl, latestDay } from './gibs.js';
 import { createResultsHeat } from './heat-layer.js';
+import { createTimeline } from './timeline-scrubber.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -112,6 +113,8 @@ byId('sight-toggle').addEventListener('click', () => {
 });
 const fireOverlay = createFireOverlay({ map, toggle: byId('fire-toggle'), bar: byId('fire-bar'), timeMachineDay: () => timeMachineDay(), formatDay });
 const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => elements.filter(item => item.id != null).map(coordinates).filter(Boolean), notify: toast });
+// The timeline along the bottom of the map sets the same time machine fields as the sidebar; it never runs a query.
+const timeline = createTimeline({ root: byId('timeline'), toggle: byId('timeline-toggle'), mode: historyMode, date: historyDate, onChange: () => updateTimeMachine(), releases: () => waybackReleases, loadReleases: () => loadWayback(), formatDay });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -888,6 +891,7 @@ function updateTimeMachine() {
   showWaybackRelease();
   fireOverlay.refresh();
   showGibsDay();
+  timeline.refresh();
   showMessage('run-message', on && historyDate.value
     ? historyMode.value === 'asof'
       ? `Run query searches OpenStreetMap as it was on ${formatDay(historyDate.value)}.`
