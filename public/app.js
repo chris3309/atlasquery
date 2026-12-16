@@ -28,6 +28,7 @@ import { anySignal } from './signals.js';
 import { readGenerateResponse, readPhotoResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { createCommandPalette } from './command-palette.js';
+import { createThemeToggle } from './theme.js';
 import { home, isNearHome } from './home.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
 import { compileWorldQuery } from './world-search.js';
@@ -1846,6 +1847,7 @@ byId('result-head').addEventListener('click', event => {
 });
 byId('help-button').addEventListener('click', () => showDialog('Using Atlas Query', byId('help-content').content.cloneNode(true)));
 byId('history-button').addEventListener('click', showHistory);
+createThemeToggle({ button: byId('theme-toggle') });
 createCommandPalette({ dialog: byId('command-palette'), button: byId('palette-button'), isBlocked: () => byId('dialog').open });
 byId('server-button').addEventListener('click', () => {
   const content = element('div', 'server-options');
