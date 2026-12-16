@@ -34,6 +34,8 @@
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
     <symbol id="i-locate" viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L13.5 21 21 3Z"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-3 5-3 8a6 6 0 0 0 6 6Zm0 0a2.5 2.5 0 0 0 2.5-2.5c0-1.5-1-2.5-2.5-4-1.5 1.5-2.5 2.5-2.5 4A2.5 2.5 0 0 0 12 21Z"/></symbol>
+    <symbol id="i-heat" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-4-3-6.5-4.5-10-1.8 2.2-2.3 4-2 6-1.6-.8-2.7-2.3-3-4C7.2 9.4 5 12 5 15a7 7 0 0 0 7 7Z"/><path d="M12 22a3 3 0 0 0 3-3c0-1.8-1.4-2.8-2-4.3-.9 1-2.2 1.6-3.4 2.8A3 3 0 0 0 12 22Z"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16m-16 4h16M10 10v9"/></symbol>
@@ -44,13 +46,16 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6m2 4.4a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Zm3.5-3.5 2 2M10 10l3 3m.5-6.5 2 2"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5m0 15V22M2 12h2.5m15 0H22M4.9 4.9l1.8 1.8m10.6 10.6 1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
   </svg>
   <header class="topbar">
     <div class="brand"><div class="brand-icon"><svg><use href="#i-atlas"/></svg></div><span>Atlas<span class="brand-accent">Query</span></span></div>
     <span class="top-divider"></span><span class="subtitle">OpenStreetMap explorer</span>
     <nav aria-label="Workspace tools">
+      <button class="btn bare palette-button" id="palette-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Command palette" title="Command palette"><svg><use href="#i-search"/></svg><kbd>⌘K</kbd></button>
       <button class="btn bare" id="history-button"><svg><use href="#i-history"/></svg><span>History</span></button>
       <button class="btn bare" id="help-button"><svg><use href="#i-help"/></svg><span>Help</span></button>
     </nav>
@@ -150,7 +155,7 @@
         <div class="map-label"><svg><use href="#i-map"/></svg><span id="map-label">St. Louis, MO</span></div>
         <div class="map-controls">
           <div class="map-group"><button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button><button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button></div>
-          <div class="map-group"><button id="fit-map" title="Fit results on map" aria-label="Fit results on map"><svg><use href="#i-target"/></svg></button><button id="locate-me" title="Show my location" aria-label="Show my location"><svg><use href="#i-locate"/></svg></button></div>
+          <div class="map-group"><button id="fit-map" title="Fit results on map" aria-label="Fit results on map"><svg><use href="#i-target"/></svg></button><button id="locate-me" title="Show my location" aria-label="Show my location"><svg><use href="#i-locate"/></svg></button><button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg></button></div>
           <details class="map-group map-layer-picker" id="map-layer-picker">
             <summary id="map-style" title="Basemap: Dark" aria-label="Basemap: Dark"><svg><use href="#i-layers"/></svg></summary>
             <div class="map-layer-options" role="group" aria-label="Basemap">
@@ -158,9 +163,13 @@
               <button type="button" data-basemap="light" aria-pressed="false">Light</button>
               <button type="button" data-basemap="satellite" aria-pressed="false">Satellite</button>
               <button type="button" data-basemap="wayback" aria-pressed="false" title="Esri World Imagery Wayback: dated satellite imagery from 2014 to now">Wayback</button>
+              <button type="button" data-basemap="daily" aria-pressed="false" title="NASA GIBS: coarse daily satellite imagery of the whole Earth from 2000 to yesterday">Daily satellite</button>
             </div>
           </details>
+          <div class="map-group"><button id="fire-toggle" type="button" title="Fire hotspots (NASA FIRMS)" aria-label="Fire hotspots" aria-pressed="false" aria-controls="fire-bar"><svg><use href="#i-flame"/></svg></button></div>
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
+          <div class="map-group"><button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg></button></div>
+          <div class="map-group"><button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg></button></div>
         </div>
         <section class="sight-panel" id="sight-panel" aria-labelledby="sight-heading" hidden>
           <div class="sight-head"><h2 id="sight-heading"><svg><use href="#i-eye"/></svg> Line of sight</h2><button class="btn icon-btn" type="button" data-sight="close" aria-label="Close line of sight" title="Close"><svg><use href="#i-close"/></svg></button></div>
@@ -184,12 +193,74 @@
           <div class="sight-profile" data-sight="profile" aria-live="polite" hidden></div>
           <p class="sight-note" data-sight="note">Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction. Buildings and trees are not modeled.</p>
         </section>
+        <section class="sight-panel sun-panel" id="sun-panel" aria-labelledby="sun-heading" hidden>
+          <div class="sight-head"><h2 id="sun-heading"><svg><use href="#i-sun"/></svg> Sun and shadows</h2><button class="btn icon-btn" type="button" data-sun="close" aria-label="Close sun and shadows" title="Close"><svg><use href="#i-close"/></svg></button></div>
+          <p class="sight-hint" data-sun="hint">Click the map to place the point.</p>
+          <div class="sight-fields">
+            <label>Date<input type="date" data-sun="date" required></label>
+            <label>Time<input type="time" data-sun="time" step="60" required></label>
+            <label title="The clock's offset from UTC, such as -05:00 or +05:30">UTC offset<input type="text" data-sun="offset" value="+00:00" maxlength="6" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <input class="sun-slider" type="range" data-sun="slider" min="0" max="1439" step="1" value="720" aria-label="Time of day">
+          <p class="sight-note sun-source" data-sun="source" hidden></p>
+          <dl class="sun-readout" data-sun="readout" aria-live="polite"></dl>
+          <div class="sight-fields sun-height">
+            <label>Object height<span><input type="number" data-sun="height" min="0" max="10000" step="0.1" value="10" inputmode="decimal"> m</span></label>
+          </div>
+          <div class="sight-actions">
+            <button class="btn" type="button" data-sun="center">Point at center</button>
+            <button class="btn" type="button" data-sun="now">Now</button>
+            <button class="btn" type="button" data-sun="photo" hidden>Photo time</button>
+          </div>
+          <p class="sight-status" data-sun="status" role="status" hidden></p>
+          <details class="sun-inverse">
+            <summary>Find times from a shadow</summary>
+            <div class="sight-fields">
+              <label title="Direction the shadow points, in degrees clockwise from true north">Shadow bearing<span><input type="number" data-sun="bearing" min="0" max="360" step="0.5" inputmode="decimal"> °</span></label>
+              <label title="Object height divided by shadow length, if you can measure both">Height ÷ shadow<input type="number" data-sun="ratio" min="0" step="0.01" inputmode="decimal" placeholder="Optional"></label>
+              <div class="sun-find"><button class="btn" type="button" data-sun="find">Find times</button></div>
+            </div>
+            <div class="sun-matches" data-sun="matches" aria-live="polite"></div>
+          </details>
+          <p class="sight-note">Sun position from NOAA's solar calculator, good to about 0.01°. Hills, buildings and refraction near the horizon can move real sunrise, sunset and shadows, so treat a match as a lead, not proof.</p>
+        </section>
+        <section class="sight-panel measure-panel" id="measure-panel" aria-labelledby="measure-heading" hidden>
+          <div class="sight-head"><h2 id="measure-heading"><svg><use href="#i-ruler"/></svg> Measure</h2><button class="btn icon-btn" type="button" data-measure="close" aria-label="Close measure" title="Close"><svg><use href="#i-close"/></svg></button></div>
+          <p class="sight-hint" data-measure="hint"></p>
+          <fieldset class="sight-model" data-measure="units">
+            <legend>Units</legend>
+            <label title="Meters, kilometers, hectares and square kilometers"><input type="radio" name="measure-units" value="metric" checked> Metric</label>
+            <label title="Feet, miles, acres and square miles"><input type="radio" name="measure-units" value="imperial"> Imperial</label>
+          </fieldset>
+          <dl class="measure-stats" data-measure="stats" aria-live="polite"></dl>
+          <ol class="measure-legs" data-measure="legs" aria-label="Legs" hidden></ol>
+          <label class="measure-close"><input type="checkbox" data-measure="closed" disabled> Close the shape to show its area</label>
+          <div class="sight-actions">
+            <button class="btn" type="button" data-measure="finish" disabled>Finish</button>
+            <button class="btn" type="button" data-measure="undo" disabled>Undo point</button>
+            <button class="btn" type="button" data-measure="copy" disabled title="Copy the measurement, its legs and points as text">Copy</button>
+            <button class="btn" type="button" data-measure="clear" disabled>Clear</button>
+          </div>
+          <p class="sight-note">Geodesic distances and bearings on the WGS84 ellipsoid; bearings are from true north. Drag a point to move it. Enter finishes, Backspace removes the last point, and Escape clears.</p>
+        </section>
         <div class="wayback-bar" id="wayback-bar" hidden>
           <label for="wayback-release">Imagery release</label>
           <select id="wayback-release" disabled><option value="auto">Follow time machine</option></select>
         </div>
+        <div class="fire-bar" id="fire-bar" hidden>
+          <label>Fire hotspots<select data-fire="sensor" aria-label="Fire sensor"></select></label>
+          <select data-fire="day" aria-label="Fire day"><option value="follow">Follow time machine</option><option value="yesterday">Yesterday (UTC)</option><option value="today">Today (UTC, partial)</option></select>
+          <p data-fire="status" role="status"></p>
+        </div>
+        <div class="wayback-bar gibs-bar" id="gibs-bar" hidden>
+          <label for="gibs-layer">Daily imagery</label>
+          <select id="gibs-layer"></select>
+          <input type="date" id="gibs-date" aria-label="Imagery day">
+          <label class="gibs-follow"><input type="checkbox" id="gibs-follow" checked> Follow time machine</label>
+        </div>
         <button class="view-button" id="view-search"><svg><use href="#i-search"/></svg> Search this map area</button>
         <div class="map-coords" id="map-coords"></div>
+        <div class="coord-hud" id="coord-hud" role="group" aria-label="Map coordinates" hidden></div>
         <div class="map-alert" id="map-alert" role="status">Loading basemap…</div>
       </section>
       <section class="results" aria-labelledby="results-heading">
@@ -214,6 +285,15 @@
     </div>
   </main>
   <dialog id="dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><form method="dialog"><button class="btn icon-btn" aria-label="Close"><svg><use href="#i-close"/></svg></button></form></div><div id="dialog-content"></div></dialog>
+  <dialog class="palette" id="command-palette" aria-label="Command palette">
+    <div class="palette-panel">
+      <div class="palette-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="text" data-palette="input" role="combobox" aria-label="Search actions" aria-autocomplete="list" aria-expanded="true" aria-controls="palette-list" placeholder="Type a command…" autocomplete="off" spellcheck="false"><kbd class="palette-chip" data-palette="shortcut">⌘K</kbd></div>
+      <ul class="palette-list" id="palette-list" role="listbox" aria-label="Actions" data-palette="list"></ul>
+      <p class="palette-empty" data-palette="empty" hidden>No matching actions</p>
+      <div class="palette-foot" aria-hidden="true"><span><kbd class="palette-chip">↑</kbd><kbd class="palette-chip">↓</kbd> Move</span><span><kbd class="palette-chip">↵</kbd> Run</span><span><kbd class="palette-chip">Esc</kbd> Close</span></div>
+      <p class="sr-only" data-palette="status" role="status"></p>
+    </div>
+  </dialog>
   <div class="toast" id="toast" role="status" hidden></div>
   <template id="help-content">
     <ol class="help-steps">
@@ -222,6 +302,7 @@
       <li><strong>Share a search.</strong> The link button above the query editor copies a link with the query and map view. Opening it loads the query for review, and the search runs only when you select Run query.</li>
       <li><strong>Go back in time.</strong> Set Time machine under the query editor to search OpenStreetMap as it was on a past date since September 2012, or to compare that date with today. Results are marked Added, Gone, Changed, or Same, and gone features are drawn as they were.</li>
       <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks (a photo's own GPS position and capture date, when it has them, are read in the browser, pinned on the map and filled into the time machine), describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
+      <li><strong>Measure distance and area.</strong> Select the ruler button on the map and click to add points. Double-click or press Enter to finish, Backspace removes the last point, and Escape clears. Click the first point to close the shape and see its area.</li>
       <li><strong>Check line of sight.</strong> Select the eye button on the map, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts. Switch Heights to Surface to count buildings and trees, using the Copernicus surface model (30 m cells, so single buildings are blurred).</li>
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, or the results table as CSV for a spreadsheet.</li>
     </ol>

@@ -8,18 +8,25 @@ import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
 import { turboUrl } from './turbo-link.js';
 import { coordinateText, placeLinks } from './place-links.js';
+import { createCoordinateHud } from './coordinate-hud.js';
 import { createPhotoInput } from './photo-input.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
+import { createSunTool } from './sun-tool.js';
+import { createMeasureTool } from './measure-tool.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
 import { anySignal } from './signals.js';
-import { readGenerateResponse } from './api-response.js';
+import { readGenerateResponse, readPhotoResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
+import { createCommandPalette } from './command-palette.js';
 import { home, isNearHome } from './home.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
 import { compileWorldQuery } from './world-search.js';
 import { describeWorldRun, readWorldReply } from './world-client.js';
+import { createFireOverlay } from './fire-overlay.js';
+import { gibsAttribution, gibsDay, gibsLayer, gibsLayers, gibsTileUrl, latestDay } from './gibs.js';
+import { createResultsHeat } from './heat-layer.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -61,6 +68,7 @@ let waybackReleases = null;
 let waybackLoading = null;
 let waybackLayer = null;
 let waybackChoice = 'auto';
+let gibsTiles = null;
 const imageryHistories = new Map();
 const layers = new Map();
 const clueEditor = createClueEditor(byId('clue-panel'), updateCluePreview);
@@ -88,9 +96,22 @@ const satellite = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_
 const overlay = L.featureGroup().addTo(map);
 const photoPinLayer = L.layerGroup().addTo(map);
 L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
+createCoordinateHud({ map, element: byId('coord-hud') });
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
+// One map tool at a time (sun, measure, line of sight), since they all place points with map clicks.
+const sun = createSunTool({ map, toggle: byId('sun-toggle'), panel: byId('sun-panel'), photo: () => photoInput.get()?.metadata, onActivate: () => { sight.close(); measure.setActive(false); } });
+byId('sight-toggle').addEventListener('click', () => {
+  if (sight.active) sun.close();
+});
+// One map tool at a time: opening either the measure tool or line of sight closes the other.
+const measure = createMeasureTool({ map, toggle: byId('measure-toggle'), panel: byId('measure-panel'), onActivate: () => { sight.setActive(false); sun.close(); }, notify: content => toast(content) });
+byId('sight-toggle').addEventListener('click', () => {
+  if (sight.active) measure.setActive(false);
+});
+const fireOverlay = createFireOverlay({ map, toggle: byId('fire-toggle'), bar: byId('fire-bar'), timeMachineDay: () => timeMachineDay(), formatDay });
+const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => elements.filter(item => item.id != null).map(coordinates).filter(Boolean), notify: toast });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -157,13 +178,16 @@ function showStreetBasemap() {
   }
 }
 
-const isImagery = name => name === 'satellite' || name === 'wayback';
+const isImagery = name => name === 'satellite' || name === 'wayback' || name === 'daily';
 
 function hideImagery() {
   map.removeLayer(satellite);
   if (waybackLayer) map.removeLayer(waybackLayer);
   waybackLayer = null;
   byId('wayback-bar').hidden = true;
+  if (gibsTiles) map.removeLayer(gibsTiles);
+  gibsTiles = null;
+  byId('gibs-bar').hidden = true;
 }
 
 function setBasemap(next) {
@@ -179,8 +203,11 @@ function setBasemap(next) {
     if (basemap === 'satellite') {
       showBasemapStatus('Loading satellite imagery…');
       satellite.addTo(map);
-    } else {
+    } else if (basemap === 'wayback') {
       showWayback();
+    } else {
+      byId('gibs-bar').hidden = false;
+      showGibsDay();
     }
   } else {
     if (fromImagery) {
@@ -254,6 +281,38 @@ function showWaybackAt(release) {
   byId('wayback-release').value = waybackChoice;
   if (basemap === 'wayback') showWaybackRelease();
   else selectBasemap('wayback');
+}
+
+// NASA GIBS daily imagery. With "Follow time machine" it shows the time machine date, or yesterday when the
+// time machine is off; otherwise the picked day. Days are kept between the layer's first day and yesterday.
+const gibsLayerPicker = byId('gibs-layer');
+const gibsDateInput = byId('gibs-date');
+const gibsFollow = byId('gibs-follow');
+for (const layer of gibsLayers) gibsLayerPicker.append(new Option(layer.label, layer.id));
+
+function showGibsDay() {
+  const layer = gibsLayer(gibsLayerPicker.value);
+  const { day, clamped } = gibsDay(layer, { follow: gibsFollow.checked, timeMachineDay: timeMachineDay(), pickedDay: gibsDateInput.value });
+  gibsDateInput.min = layer.start;
+  gibsDateInput.max = latestDay();
+  gibsDateInput.value = day;
+  gibsDateInput.title = clamped === 'start' ? `${layer.label} imagery starts on ${formatDay(layer.start)}`
+    : clamped === 'end' ? 'The newest complete day is yesterday (UTC)' : '';
+  if (basemap !== 'daily') return;
+  const url = gibsTileUrl(layer, day);
+  if (gibsTiles?.options.gibsUrl === url) return;
+  if (gibsTiles) map.removeLayer(gibsTiles);
+  gibsTiles = L.tileLayer(url, {
+    className: 'atlas-satellite-tiles',
+    maxNativeZoom: layer.maxNativeZoom,
+    maxZoom: 19,
+    gibsUrl: url,
+    attribution: `${gibsAttribution} (${layer.label}, ${day})`
+  });
+  gibsTiles.on('tileerror', () => showBasemapStatus('NASA daily imagery temporarily unavailable'));
+  gibsTiles.on('tileload', () => showBasemapStatus());
+  showBasemapStatus(`Loading ${layer.label} imagery for ${formatDay(day)}…`);
+  gibsTiles.addTo(map);
 }
 
 showStreetBasemap();
@@ -383,6 +442,7 @@ function updateComposer() {
 
 function photoChanged(photo) {
   updateComposer();
+  sun.photoChanged();
   const metadata = photo?.metadata ?? null;
   const dated = applyPhotoDate(metadata?.taken);
   showPhotoMetadata(metadata);
@@ -452,6 +512,12 @@ function applyPhotoDate(taken) {
     }
   }
   if (!taken?.inHistory || controller) return false;
+  // A photo whose own day the viewer hasn't reached yet shows today's map, so the time machine stays as it is.
+  try {
+    historyTimestamp(taken.day);
+  } catch {
+    return false;
+  }
   const setMode = historyMode.value === 'now' ? 'asof' : historyMode.value;
   photoTimeMachine = { mode: historyMode.value, day: historyDate.value, setMode, setDay: taken.day };
   historyMode.value = setMode;
@@ -541,12 +607,8 @@ async function analyzePhoto() {
       body: JSON.stringify({ image: photo.dataUrl, notes }),
       signal: AbortSignal.timeout(65000)
     });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error([400, 403, 422].includes(response.status) && result.error ? result.error : 'The AI provider is unavailable. Try again shortly.');
-    }
+    const analysis = await readPhotoResponse(response);
     if (!current()) return;
-    const { analysis } = result;
     if (analysis.status !== 'analyzed') {
       showMessage('generate-message', analysis.message, true);
       return;
@@ -824,6 +886,8 @@ function updateTimeMachine() {
   historyDate.hidden = !on;
   byId('time-machine').classList.toggle('active', on);
   showWaybackRelease();
+  fireOverlay.refresh();
+  showGibsDay();
   showMessage('run-message', on && historyDate.value
     ? historyMode.value === 'asof'
       ? `Run query searches OpenStreetMap as it was on ${formatDay(historyDate.value)}.`
@@ -1144,6 +1208,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   byId('export').disabled = !features.length;
   byId('export-csv').disabled = !elements.some(isOsmRecord);
   if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
+  heat.refresh();
   sightChanged();
 }
 
@@ -1535,6 +1600,12 @@ byId('wayback-release').addEventListener('change', event => {
   waybackChoice = event.target.value;
   showWaybackRelease();
 });
+gibsLayerPicker.addEventListener('change', showGibsDay);
+gibsFollow.addEventListener('change', showGibsDay);
+gibsDateInput.addEventListener('change', () => {
+  gibsFollow.checked = false;
+  showGibsDay();
+});
 document.addEventListener('pointerdown', event => {
   if (layerPicker.open && !layerPicker.contains(event.target)) layerPicker.open = false;
 });
@@ -1559,6 +1630,7 @@ byId('next').addEventListener('click', () => { page++; renderRows(); });
 byId('filter-results').addEventListener('input', () => { page = 0; renderRows(); });
 byId('help-button').addEventListener('click', () => showDialog('Using Atlas Query', byId('help-content').content.cloneNode(true)));
 byId('history-button').addEventListener('click', showHistory);
+createCommandPalette({ dialog: byId('command-palette'), button: byId('palette-button'), isBlocked: () => byId('dialog').open });
 byId('server-button').addEventListener('click', () => {
   const content = element('div', 'server-options');
   const label = element('label', null, 'Server used for live queries');
