@@ -11,6 +11,7 @@ import { turboUrl } from './turbo-link.js';
 import { coordinateText, placeLinks } from './place-links.js';
 import { createCoordinateHud } from './coordinate-hud.js';
 import { createPhotoInput } from './photo-input.js';
+import { createPhotoConsole } from './photo-console-view.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
@@ -72,6 +73,7 @@ let gibsTiles = null;
 const imageryHistories = new Map();
 const layers = new Map();
 const clueEditor = createClueEditor(byId('clue-panel'), updateCluePreview);
+const photoConsole = createPhotoConsole();
 const photoInput = createPhotoInput(byId('photo-input'), photoChanged, (content, error) => showMessage('generate-message', content ?? '', error));
 const photoNeedsKey = 'Photo analysis needs an OpenAI API key. Add OPENAI_API_KEY to .env and restart the server, or describe the photo in text.';
 let regionGuess = null;
@@ -442,6 +444,7 @@ function updateComposer() {
 
 function photoChanged(photo) {
   updateComposer();
+  photoConsole.reset();
   sun.photoChanged();
   const metadata = photo?.metadata ?? null;
   const dated = applyPhotoDate(metadata?.taken);
@@ -557,32 +560,10 @@ function showLocation({ latitude, longitude, radius_km: radius }) {
 
 function showRegion(analysis) {
   regionGuess = analysis?.region ?? null;
-  const panel = byId('region-guess');
-  panel.hidden = !analysis || (!regionGuess && !analysis.evidence.length);
-  if (panel.hidden) return;
-  byId('region-name').textContent = regionGuess?.place ?? (regionGuess ? 'Approximate area on the map' : 'No region estimate');
-  byId('region-confidence').textContent = regionGuess ? `${regionGuess.confidence[0].toUpperCase()}${regionGuess.confidence.slice(1)} confidence` : '';
-  byId('region-confidence').dataset.level = regionGuess?.confidence ?? '';
-  byId('region-detail').textContent = regionGuess
-    ? `Around ${regionGuess.latitude.toFixed(3)}, ${regionGuess.longitude.toFixed(3)} · within ${regionGuess.radius_km.toLocaleString()} km`
-    : '';
-  byId('region-evidence').replaceChildren(...analysis.evidence.map(item => element('li', null, item)));
-  const alternatives = byId('region-alternatives');
-  alternatives.replaceChildren();
-  if (analysis.alternatives.length) {
-    alternatives.append(element('span', null, 'Also possible'));
-    for (const location of analysis.alternatives) {
-      const button = element('button', 'chip', location.place);
-      button.type = 'button';
-      button.title = `Move the map to ${location.place}`;
-      button.addEventListener('click', () => {
-        showLocation(location);
-        showMessage('generate-message', `Map moved to ${location.place}. The search uses the map view.`);
-      });
-      alternatives.append(button);
-    }
-  }
-  byId('region-show').hidden = !regionGuess;
+  photoConsole.showResult(analysis, location => {
+    showLocation(location);
+    showMessage('generate-message', `Map moved to ${location.place}. The search uses the map view.`);
+  });
 }
 
 async function analyzePhoto() {
@@ -599,7 +580,8 @@ async function analyzePhoto() {
   const notes = prompt.value.trim();
   const current = () => clueMode && photoInput.get() === photo && prompt.value.trim() === notes;
   generate.disabled = true;
-  showMessage('generate-message', 'Analyzing the photo. This can take up to a minute…');
+  showMessage('generate-message');
+  photoConsole.start(photo.metadata);
   try {
     const response = await fetch('/api/photo', {
       method: 'POST',
@@ -609,14 +591,16 @@ async function analyzePhoto() {
     });
     const analysis = await readPhotoResponse(response);
     if (!current()) return;
+    photoConsole.response();
     if (analysis.status !== 'analyzed') {
-      showMessage('generate-message', analysis.message, true);
+      photoConsole.fail('No estimate for this photo', analysis.message);
       return;
     }
     clueEditor.load(analysis.plan);
     showRegion(analysis);
     if (analysis.region) showLocation(analysis.region);
     updateCluePreview();
+    photoConsole.plotted();
     const found = analysis.plan.targets.length > 0;
     const broad = analysis.region?.radius_km > 50 ? ' The estimate is broad, so zoom in to the likeliest part before running.' : '';
     showMessage('generate-message', !analysis.region && !found
@@ -626,8 +610,10 @@ async function analyzePhoto() {
           : `The map shows the estimated region. Review the candidate and clues before running.${broad}`, !analysis.region && !found);
   } catch (error) {
     if (!current()) return;
-    showMessage('generate-message', error.name === 'TimeoutError' ? 'Photo analysis timed out. Try again.' : error.message, true);
+    photoConsole.fail(error.name === 'TimeoutError' ? 'Analysis timed out' : 'Analysis failed',
+      error.name === 'TimeoutError' ? 'Photo analysis timed out. Try again.' : error.message);
   } finally {
+    if (!current()) photoConsole.reset();
     if (!current() && clueMode) showMessage('generate-message', 'Analyze again to use the updated photo or notes.');
     generate.disabled = false;
   }
