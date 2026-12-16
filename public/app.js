@@ -417,6 +417,12 @@ function applyPhotoDate(taken) {
     }
   }
   if (!taken?.inHistory || controller) return false;
+  // A photo whose own day the viewer hasn't reached yet shows today's map, so the time machine stays as it is.
+  try {
+    historyTimestamp(taken.day);
+  } catch {
+    return false;
+  }
   const setMode = historyMode.value === 'now' ? 'asof' : historyMode.value;
   photoTimeMachine = { mode: historyMode.value, day: historyDate.value, setMode, setDay: taken.day };
   historyMode.value = setMode;
