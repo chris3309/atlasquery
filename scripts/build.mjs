@@ -35,9 +35,12 @@ async function collect(directory) {
 
 await collect('public');
 const queryModule = (await readFile('public/query-plan.js', 'utf8')).replace(/^export /gm, '');
-const apiModule = (await readFile('worker/index.js', 'utf8')).replace(/^import .*;\n/, '').replace(/^export /gm, '');
+// The modules share one scope in the bundle, so their imports of each other are dropped.
+const worldModule = (await readFile('public/world-search.js', 'utf8')).replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
+const apiModule = (await readFile('worker/index.js', 'utf8')).replace(/^import .*;\n/gm, '').replace(/^export /gm, '');
 const worker = `
 ${queryModule}
+${worldModule}
 ${apiModule}
 const assets = ${JSON.stringify(assets)};
 function serveAsset(pathname, method) {

@@ -7,7 +7,7 @@ const elementTypes = choices('node', 'way', 'relation', 'nw', 'nr', 'wr', 'nwr')
 const operators = choices('equals', 'not_equals', 'exists', 'missing', 'prefix', 'number_range');
 const scopes = choices('viewport', 'area', 'intersection');
 const outputs = choices('geom', 'center', 'count');
-const metersPerUnit = { m: 1, km: 1000, mi: 1609.344, ft: 0.3048 };
+export const metersPerUnit = { m: 1, km: 1000, mi: 1609.344, ft: 0.3048 };
 const filterSchema = object({ key: string, op: operators, value: nullable(string), end: nullable(string) });
 const selectionSchema = { type: 'array', items: object({ type: elementTypes, filters: { type: 'array', items: filterSchema } }) };
 const proximityFields = { anchors: selectionSchema, distance: { type: 'number' }, unit: choices(...Object.keys(metersPerUnit)) };
@@ -156,7 +156,7 @@ export function planConstraints(plan) {
   return plan?.nearby == null ? constraints : [{ ...plan.nearby, mode: 'near' }, ...constraints];
 }
 
-function validatePlan(plan) {
+export function validatePlan(plan) {
   requirePlan(scopes.enum.includes(plan?.scope) && outputs.enum.includes(plan.output), 'The assistant returned an unsupported query scope or output.');
   requirePlan(plan.scope === 'viewport' ? plan.place === null : validLiteral(plan.place), 'Provide an administrative place name, including its region if needed.');
   requirePlan(plan.limit === null || (Number.isInteger(plan.limit) && plan.limit >= 1 && plan.limit <= maxQueryResults),

@@ -1,4 +1,5 @@
 import { aiInstructions, parsePhotoAnalysis, parseQueryIntent, photoAnalysisSchema, photoInstructions, queryIntentSchema } from '../public/query-plan.js';
+import { runWorldSearch } from '../public/world-search.js';
 
 const maxPromptBytes = 4096;
 const maxPhotoBytes = 3_000_000;
@@ -71,7 +72,8 @@ export function createRateLimiter({ limit, windowMs, maxClients = 5000, now = Da
 const limiters = {
   generate: createRateLimiter({ limit: 20, windowMs: 60_000 }),
   photo: createRateLimiter({ limit: 6, windowMs: 60_000 }),
-  dem: createRateLimiter({ limit: 600, windowMs: 60_000 })
+  dem: createRateLimiter({ limit: 600, windowMs: 60_000 }),
+  world: createRateLimiter({ limit: 10, windowMs: 60_000 })
 };
 
 function clientKey(request) {
@@ -224,6 +226,29 @@ async function readDem(request) {
   return new Response(request.method === 'HEAD' ? null : upstream.body, { status: 206, headers });
 }
 
+// Whole world clue search. The browser sends a clue plan, not SPARQL: the plan is validated and compiled
+// here, so this endpoint runs only clue searches on QLever and can't be used as an open SPARQL proxy.
+const maxWorldBytes = 16384;
+
+export async function worldSearch(request, { fetchImpl = fetch, limiter = limiters.world } = {}) {
+  if (request.method !== 'POST') return json({ error: 'Use POST to search the whole world.' }, 405);
+  if (!sameOriginRequest(request)) return json({ error: 'Requests must come from this workspace.' }, 403);
+  const wait = limiter(clientKey(request));
+  if (wait) {
+    return Response.json({ error: `Too many whole world searches. Try again in ${wait} seconds.` }, {
+      status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': String(wait) }
+    });
+  }
+  const { plan } = await readJson(request, maxWorldBytes) ?? {};
+  if (!plan || typeof plan !== 'object') return json({ error: 'Send a clue plan to search.' }, 400);
+  try {
+    return json(await runWorldSearch(plan, { fetchImpl }));
+  } catch (error) {
+    // QleverError carries the status to report; anything else is a plan the compiler rejected.
+    return json({ error: error.message }, Number.isInteger(error.status) ? error.status : 400);
+  }
+}
+
 export function handleRequest(request, env, serveAsset) {
   const { pathname } = new URL(request.url);
   if (pathname.startsWith('/api/dem/')) return readDem(request);
@@ -233,6 +258,7 @@ export function handleRequest(request, env, serveAsset) {
   }
   if (pathname === '/api/generate') return generate(request, env);
   if (pathname === '/api/photo') return analyzePhoto(request, env);
+  if (pathname === '/api/world') return worldSearch(request);
   if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405 });
   return serveAsset(pathname === '/' ? '/index.html' : pathname, request.method);
 }

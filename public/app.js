@@ -18,6 +18,8 @@ import { readGenerateResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { home, isNearHome } from './home.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
+import { compileWorldQuery } from './world-search.js';
+import { describeWorldRun, readWorldReply } from './world-client.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -49,6 +51,9 @@ let useRasterStreets = false;
 let generatedPlan = null;
 let viewScoped = true;
 let clueMode = false;
+// Whole world clue search runs on QLever instead of Overpass and ignores the map view.
+let worldScope = false;
+const worldSearch = () => clueMode && worldScope;
 let regularDraft;
 let clueDescription = '';
 const resolvedAreas = new Map();
@@ -334,8 +339,38 @@ function setClueMode(enabled) {
   byId('photo-input').hidden = !enabled;
   updateComposer();
   showMessage('generate-message');
+  updateScopeUi();
   if (enabled) updateCluePreview(false);
   else setQuery(regularDraft.source, regularDraft.generated);
+}
+
+// Shows which engine a clue search uses. Whole world has no map view, no history, and no Overpass
+// Turbo or share link, since the editor then holds SPARQL rather than Overpass QL.
+function updateScopeUi() {
+  const world = worldSearch();
+  byId('scope-view').setAttribute('aria-pressed', String(!worldScope));
+  byId('scope-world').setAttribute('aria-pressed', String(worldScope));
+  byId('world-note').hidden = !worldScope;
+  byId('query-language').textContent = world ? 'SPARQL · QLever' : 'Overpass QL';
+  query.setAttribute('aria-label', world ? 'SPARQL query for QLever' : 'Overpass query');
+  byId('scope-view-text').hidden = world;
+  byId('scope-world-text').hidden = !world;
+  byId('time-machine').classList.toggle('is-locked', world);
+  byId('time-machine').title = world ? 'QLever has only current OpenStreetMap data, so the time machine is off for Whole world search.' : '';
+  historyMode.disabled = world || controller != null;
+  historyDate.disabled = world || controller != null;
+  for (const id of ['copy-link', 'open-turbo']) {
+    byId(id).disabled = world;
+  }
+  if (world) mapPanel.classList.remove('map-moved');
+}
+
+function setWorldScope(enabled) {
+  if (worldScope === enabled || controller) return;
+  worldScope = enabled;
+  updateScopeUi();
+  updateCluePreview();
+  showMessage('run-message', enabled ? 'Run query searches the whole world on QLever.' : '');
 }
 
 function updateComposer() {
@@ -545,6 +580,11 @@ function updateCluePreview(report = true, keepRunMessage = false) {
   const options = { keepRunMessage };
   try {
     const plan = clueEditor.read();
+    if (worldScope) {
+      setQuery(compileWorldQuery(plan).query, { plan, area: null, clue: true, world: true }, options);
+      showMessage('clue-message');
+      return;
+    }
     const area = cachedArea(plan);
     if (plan.scope !== 'viewport' && !area) {
       setQuery('', null, options);
@@ -739,8 +779,10 @@ function updateRun(working) {
   byId('mode-query').disabled = working;
   byId('mode-clues').disabled = working;
   byId('clue-fields').disabled = working;
-  historyMode.disabled = working;
-  historyDate.disabled = working;
+  byId('scope-view').disabled = working;
+  byId('scope-world').disabled = working;
+  historyMode.disabled = working || worldSearch();
+  historyDate.disabled = working || worldSearch();
 }
 
 // Marks the map and results as busy while a query runs, so a slow Overpass answer is visible away from the sidebar.
@@ -800,6 +842,7 @@ async function runQuery() {
     controller.abort();
     return;
   }
+  if (worldSearch()) return runWorldQuery();
   let history;
   try {
     history = timeMachine();
@@ -874,6 +917,53 @@ async function runQuery() {
     const message = error.name === 'AbortError' ? 'Query canceled.' :
       error.name === 'TimeoutError' ? 'The request timed out. Try a smaller map area.' :
       error instanceof TypeError || error instanceof SyntaxError ? 'Could not read a response from Overpass. Check your connection or try again.' : serverFaultHint(error);
+    showMessage('run-message', message, error.name !== 'AbortError');
+  } finally {
+    controller = null;
+    updateRun(false);
+  }
+}
+
+// Sends the clue plan to the app's server, which compiles it to SPARQL and runs it on QLever's planet index.
+async function runWorldQuery() {
+  let plan;
+  try {
+    plan = clueEditor.read();
+    const { query: source } = compileWorldQuery(plan);
+    if (query.value !== source) setQuery(source, { plan, area: null, clue: true, world: true });
+  } catch (error) {
+    showMessage('run-message', error.message, true);
+    return;
+  }
+  const cancel = new AbortController();
+  // The server allows QLever 50 seconds for the matches and 50 for their tags.
+  const signal = anySignal([cancel.signal, AbortSignal.timeout(120000)]);
+  controller = cancel;
+  updateRun(true);
+  try {
+    showMessage('clue-message');
+    showMessage('run-message', 'Searching the whole world on QLever… A broad search can take a minute.');
+    mapPanel.classList.remove('map-moved');
+    const response = await fetch('/api/world', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ plan }),
+      signal
+    });
+    const reply = await readWorldReply(response);
+    comparisonDay = '';
+    viewScoped = false;
+    updateResults({ generator: 'QLever osm-planet', elements: reply.elements }, reply.truncated ? 'Output limit reached' : 'Whole world · QLever', reply.scores);
+    const bounds = overlay.getBounds();
+    if (bounds.isValid()) map.fitBounds(bounds.pad(.12), { maxZoom: 16 });
+    mapPanel.classList.remove('map-moved');
+    rememberQuery({ time: Date.now(), generated: { plan, clue: true, world: true } });
+    const { message, error } = describeWorldRun(reply, countedFeatures({ elements: reply.elements }));
+    showMessage('run-message', message, error);
+  } catch (error) {
+    const message = error.name === 'AbortError' ? 'Query canceled.' :
+      error.name === 'TimeoutError' ? 'QLever didn’t answer in time. It may be busy or down. Map view search still works.' :
+      error instanceof TypeError ? 'Could not reach Atlas Query’s server. Check your connection or try again.' : error.message;
     showMessage('run-message', message, error.name !== 'AbortError');
   } finally {
     controller = null;
@@ -1237,7 +1327,7 @@ function showHistory() {
   for (const entry of history) {
     const button = element('button', 'btn');
     const { generated } = entry;
-    const label = generated?.clue ? `Clues · ${describeClueFeature(generated.plan.targets)}` :
+    const label = generated?.clue ? `Clues · ${describeClueFeature(generated.plan.targets)}${generated.world ? ' · whole world' : ''}` :
       entry.description || entry.source.split('\n')[0].slice(0, 80);
     button.append(
       element('span', null, label),
@@ -1247,6 +1337,8 @@ function showHistory() {
       if (controller) return;
       setClueMode(Boolean(generated?.clue));
       if (generated?.clue) {
+        worldScope = Boolean(generated.world);
+        updateScopeUi();
         clueEditor.load(generated.plan);
         showRegion(null);
         prompt.value = '';
@@ -1347,6 +1439,8 @@ historyMode.addEventListener('change', () => {
 historyDate.addEventListener('change', updateTimeMachine);
 byId('mode-query').addEventListener('click', () => setClueMode(false));
 byId('mode-clues').addEventListener('click', () => setClueMode(true));
+byId('scope-view').addEventListener('click', () => setWorldScope(false));
+byId('scope-world').addEventListener('click', () => setWorldScope(true));
 byId('clue-example').addEventListener('click', () => {
   clueEditor.load(churchClueExample);
   showRegion(null);
@@ -1497,7 +1591,9 @@ document.addEventListener('keydown', event => {
   }
 });
 map.on('moveend', () => {
-  if (clueMode && !controller && byId('clue-target').value.trim()) {
+  if (worldSearch()) {
+    // A whole world search does not depend on the map view.
+  } else if (clueMode && !controller && byId('clue-target').value.trim()) {
     updateCluePreview(true, true);
   } else if ((generatedPlan?.plan.nearby || generatedPlan?.plan.constraints?.length) && generatedPlan.plan.scope !== 'area' && !controller) {
     try {
@@ -1508,7 +1604,7 @@ map.on('moveend', () => {
     }
   }
   showCoordinates();
-  mapPanel.classList.add('map-moved');
+  if (!worldSearch()) mapPanel.classList.add('map-moved');
 });
 
 const yearAgo = new Date();

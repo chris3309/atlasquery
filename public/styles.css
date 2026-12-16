@@ -190,6 +190,13 @@ dialog::backdrop{background:#050a0ebb}
 .workspace-modes #mode-query{flex:0 0 72px}
 .workspace-modes .btn[aria-pressed=true]{background:var(--accent-dark);color:var(--accent)}
 .workspace-modes .btn:hover:not(:disabled){color:var(--text)}
+.clue-scope{display:flex;align-items:center;gap:5px;padding:4px;margin-bottom:10px;background:var(--input);border:1px solid var(--border);border-radius:8px}
+.clue-scope>span{padding:0 6px;color:var(--muted);font-size:.78rem}
+.clue-scope .btn{flex:1;min-width:0;padding-inline:6px;color:var(--muted)}
+.clue-scope .btn[aria-pressed=true]{background:var(--accent-dark);color:var(--accent)}
+.clue-scope .btn:hover:not(:disabled){color:var(--text)}
+.world-note{margin-bottom:10px}
+.time-machine.is-locked{opacity:.55}
 .clue-panel{display:grid;gap:9px;padding:12px;background:var(--surface);border:1px solid var(--border);border-radius:9px;min-width:0}
 .clue-panel fieldset{display:grid;gap:8px;min-inline-size:0;margin:0;padding:0;border:0}
 .clue-panel label{color:var(--muted);font-size:.875rem}
