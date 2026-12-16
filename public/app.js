@@ -42,6 +42,7 @@ import { createResultsHeat } from './heat-layer.js';
 import { createMarkerClusters } from './marker-clusters.js';
 import { createMinimap } from './minimap-view.js';
 import { createTerrain3d } from './terrain-3d.js';
+import { createTimeline } from './timeline-scrubber.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -149,6 +150,8 @@ const clusters = createMarkerClusters({ map, overlay, layers, toggle: byId('clus
 const minimap = createMinimap({ map, element: byId('minimap'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean) });
 const terrain3d = createTerrain3d({ map, toggle: byId('terrain-3d-toggle'), container: mapPanel, features: () => features,
   basemap: () => ({ name: basemap, tiles: [waybackLayer, gibsTiles, satellite, raster].find(layer => layer && map.hasLayer(layer)) ?? null }) });
+// The timeline along the bottom of the map sets the same time machine fields as the sidebar; it never runs a query.
+const timeline = createTimeline({ root: byId('timeline'), toggle: byId('timeline-toggle'), mode: historyMode, date: historyDate, onChange: () => updateTimeMachine(), releases: () => waybackReleases, loadReleases: () => loadWayback(), formatDay });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -948,6 +951,7 @@ function updateTimeMachine() {
   showWaybackRelease();
   fireOverlay.refresh();
   showGibsDay();
+  timeline.refresh();
   showMessage('run-message', on && historyDate.value
     ? historyMode.value === 'asof'
       ? `Run query searches OpenStreetMap as it was on ${formatDay(historyDate.value)}.`

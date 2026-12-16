@@ -199,6 +199,7 @@
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
           <div class="map-group"><button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg></button></div>
           <div class="map-group"><button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg></button></div>
+          <div class="map-group"><button id="timeline-toggle" type="button" title="Timeline" aria-label="Timeline" aria-pressed="false" aria-controls="timeline"><svg><use href="#i-history"/></svg></button></div>
         </div>
         <div class="goto-box" id="goto-box" hidden>
           <form class="goto-form" data-goto="form" role="search" aria-label="Go to a location">
@@ -311,6 +312,20 @@
           </div>
         </div>
         <button class="view-button" id="view-search"><svg><use href="#i-search"/></svg> Search this map area</button>
+        <div class="timeline" id="timeline" role="group" aria-label="Time machine timeline" hidden>
+          <button class="timeline-now" type="button" data-timeline="now" title="Back to today’s map" aria-pressed="true"><span class="timeline-live" aria-hidden="true"></span>Now</button>
+          <div class="timeline-readout" aria-hidden="true"><span class="timeline-tag" data-timeline="tag">Now</span><span class="timeline-date" data-timeline="date"></span></div>
+          <div class="timeline-track" data-timeline="track">
+            <div class="timeline-rail" aria-hidden="true"></div>
+            <div class="timeline-fill" aria-hidden="true"></div>
+            <div class="timeline-releases" data-timeline="releases" aria-hidden="true"></div>
+            <div class="timeline-years" data-timeline="years" aria-hidden="true"></div>
+            <div class="timeline-ghost" data-timeline="ghost" aria-hidden="true"><span data-timeline="ghost-label"></span></div>
+            <div class="timeline-playhead" data-timeline="playhead" role="slider" tabindex="0" aria-label="Time machine date" aria-valuemin="0" aria-keyshortcuts="ArrowLeft ArrowRight PageUp PageDown Home End"><span class="timeline-handle"></span></div>
+            <div class="timeline-bubble" aria-hidden="true"><strong data-timeline="bubble-date"></strong><span data-timeline="bubble-note"></span></div>
+          </div>
+          <button class="timeline-hide" type="button" data-timeline="hide" title="Hide timeline" aria-label="Hide timeline"><svg><use href="#i-chevron-right"/></svg></button>
+        </div>
         <div class="minimap" id="minimap"></div>
         <div class="map-coords" id="map-coords"></div>
         <div class="coord-hud" id="coord-hud" role="group" aria-label="Map coordinates" hidden></div>
