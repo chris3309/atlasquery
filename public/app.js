@@ -8,14 +8,16 @@ import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
 import { turboUrl } from './turbo-link.js';
 import { coordinateText, placeLinks } from './place-links.js';
+import { createCoordinateHud } from './coordinate-hud.js';
 import { createPhotoInput } from './photo-input.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
 import { anySignal } from './signals.js';
-import { readGenerateResponse } from './api-response.js';
+import { readGenerateResponse, readPhotoResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
+import { createCommandPalette } from './command-palette.js';
 import { home, isNearHome } from './home.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
 import { createResultsHeat } from './heat-layer.js';
@@ -84,6 +86,7 @@ const satellite = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_
 const overlay = L.featureGroup().addTo(map);
 const photoPinLayer = L.layerGroup().addTo(map);
 L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
+createCoordinateHud({ map, element: byId('coord-hud') });
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
@@ -419,6 +422,12 @@ function applyPhotoDate(taken) {
     }
   }
   if (!taken?.inHistory || controller) return false;
+  // A photo whose own day the viewer hasn't reached yet shows today's map, so the time machine stays as it is.
+  try {
+    historyTimestamp(taken.day);
+  } catch {
+    return false;
+  }
   const setMode = historyMode.value === 'now' ? 'asof' : historyMode.value;
   photoTimeMachine = { mode: historyMode.value, day: historyDate.value, setMode, setDay: taken.day };
   historyMode.value = setMode;
@@ -508,12 +517,8 @@ async function analyzePhoto() {
       body: JSON.stringify({ image: photo.dataUrl, notes }),
       signal: AbortSignal.timeout(65000)
     });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error([400, 403, 422].includes(response.status) && result.error ? result.error : 'The AI provider is unavailable. Try again shortly.');
-    }
+    const analysis = await readPhotoResponse(response);
     if (!current()) return;
-    const { analysis } = result;
     if (analysis.status !== 'analyzed') {
       showMessage('generate-message', analysis.message, true);
       return;
@@ -1468,6 +1473,7 @@ byId('next').addEventListener('click', () => { page++; renderRows(); });
 byId('filter-results').addEventListener('input', () => { page = 0; renderRows(); });
 byId('help-button').addEventListener('click', () => showDialog('Using Atlas Query', byId('help-content').content.cloneNode(true)));
 byId('history-button').addEventListener('click', showHistory);
+createCommandPalette({ dialog: byId('command-palette'), button: byId('palette-button'), isBlocked: () => byId('dialog').open });
 byId('server-button').addEventListener('click', () => {
   const content = element('div', 'server-options');
   const label = element('label', null, 'Server used for live queries');

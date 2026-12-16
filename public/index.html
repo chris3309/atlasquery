@@ -52,6 +52,7 @@
     <div class="brand"><div class="brand-icon"><svg><use href="#i-atlas"/></svg></div><span>Atlas<span class="brand-accent">Query</span></span></div>
     <span class="top-divider"></span><span class="subtitle">OpenStreetMap explorer</span>
     <nav aria-label="Workspace tools">
+      <button class="btn bare palette-button" id="palette-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Command palette" title="Command palette"><svg><use href="#i-search"/></svg><kbd>⌘K</kbd></button>
       <button class="btn bare" id="history-button"><svg><use href="#i-history"/></svg><span>History</span></button>
       <button class="btn bare" id="help-button"><svg><use href="#i-help"/></svg><span>Help</span></button>
     </nav>
@@ -185,6 +186,7 @@
         </div>
         <button class="view-button" id="view-search"><svg><use href="#i-search"/></svg> Search this map area</button>
         <div class="map-coords" id="map-coords"></div>
+        <div class="coord-hud" id="coord-hud" role="group" aria-label="Map coordinates" hidden></div>
         <div class="map-alert" id="map-alert" role="status">Loading basemap…</div>
       </section>
       <section class="results" aria-labelledby="results-heading">
@@ -209,6 +211,15 @@
     </div>
   </main>
   <dialog id="dialog"><div class="dialog-head"><h2 id="dialog-title"></h2><form method="dialog"><button class="btn icon-btn" aria-label="Close"><svg><use href="#i-close"/></svg></button></form></div><div id="dialog-content"></div></dialog>
+  <dialog class="palette" id="command-palette" aria-label="Command palette">
+    <div class="palette-panel">
+      <div class="palette-search"><svg aria-hidden="true"><use href="#i-search"/></svg><input type="text" data-palette="input" role="combobox" aria-label="Search actions" aria-autocomplete="list" aria-expanded="true" aria-controls="palette-list" placeholder="Type a command…" autocomplete="off" spellcheck="false"><kbd class="palette-chip" data-palette="shortcut">⌘K</kbd></div>
+      <ul class="palette-list" id="palette-list" role="listbox" aria-label="Actions" data-palette="list"></ul>
+      <p class="palette-empty" data-palette="empty" hidden>No matching actions</p>
+      <div class="palette-foot" aria-hidden="true"><span><kbd class="palette-chip">↑</kbd><kbd class="palette-chip">↓</kbd> Move</span><span><kbd class="palette-chip">↵</kbd> Run</span><span><kbd class="palette-chip">Esc</kbd> Close</span></div>
+      <p class="sr-only" data-palette="status" role="status"></p>
+    </div>
+  </dialog>
   <div class="toast" id="toast" role="status" hidden></div>
   <template id="help-content">
     <ol class="help-steps">
