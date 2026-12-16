@@ -16,6 +16,7 @@ import { matchesResultFilter, parseResultFilter } from './result-filter.js';
 import { anySignal } from './signals.js';
 import { readGenerateResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
+import { createCommandPalette } from './command-palette.js';
 import { home, isNearHome } from './home.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
 
@@ -1465,6 +1466,7 @@ byId('next').addEventListener('click', () => { page++; renderRows(); });
 byId('filter-results').addEventListener('input', () => { page = 0; renderRows(); });
 byId('help-button').addEventListener('click', () => showDialog('Using Atlas Query', byId('help-content').content.cloneNode(true)));
 byId('history-button').addEventListener('click', showHistory);
+createCommandPalette({ dialog: byId('command-palette'), button: byId('palette-button'), isBlocked: () => byId('dialog').open });
 byId('server-button').addEventListener('click', () => {
   const content = element('div', 'server-options');
   const label = element('label', null, 'Server used for live queries');
