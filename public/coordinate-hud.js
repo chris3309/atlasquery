@@ -49,7 +49,7 @@ function storedFormat() {
 }
 
 // A heads-up coordinate display in the map's lower-left corner. Devices without hover get a compact center readout.
-export function createCoordinateHud({ map, element: root }) {
+export function createCoordinateHud({ map, element: root, onPinChange = () => {} }) {
   if (!root || typeof L === 'undefined') return null;
   const hoverQuery = window.matchMedia?.('(any-hover: hover)');
   let format = storedFormat();
@@ -130,6 +130,7 @@ export function createCoordinateHud({ map, element: root }) {
     if (pinMarker) pinMarker.remove();
     pinMarker = pin ? L.circleMarker(latlng, pinStyle).addTo(map) : null;
     schedule();
+    onPinChange(pin);
   }
 
   function announce(message) {
@@ -179,5 +180,5 @@ export function createCoordinateHud({ map, element: root }) {
 
   root.hidden = false;
   render();
-  return { setPin, render };
+  return { setPin, render, getPin: () => pin };
 }

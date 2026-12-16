@@ -10,6 +10,7 @@ import { addHistoryEntry, canPin, clearUnpinned, filterHistory, historyEntryKey,
 import { turboUrl } from './turbo-link.js';
 import { coordinateText, placeLinks } from './place-links.js';
 import { createCoordinateHud } from './coordinate-hud.js';
+import { createCaseBoard } from './case-panel.js';
 import { createPhotoInput } from './photo-input.js';
 import { createPhotoConsole } from './photo-console-view.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
@@ -98,7 +99,9 @@ const satellite = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_
 const overlay = L.featureGroup().addTo(map);
 const photoPinLayer = L.layerGroup().addTo(map);
 L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
-createCoordinateHud({ map, element: byId('coord-hud') });
+const coordinateHud = createCoordinateHud({ map, element: byId('coord-hud'), onPinChange: () => caseBoard?.refreshMarked() });
+// Saved pins with notes, kept in this browser across searches.
+const caseBoard = createCaseBoard({ map, root: byId('case-board'), markedPoint: () => coordinateHud?.getPin() ?? null, notify: content => toast(content) });
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
@@ -1084,6 +1087,7 @@ function popupFor(item, source) {
       }
     });
     links.append(copy);
+    if (caseBoard) links.append(caseBoard.popupButton({ name: featureName(item), lat, lon, osm: { type: item.type, id: item.id }, tag: mainTag(item) }));
     container.append(links, imageryHistorySection(lat, lon, source));
   }
   const inView = location ? sight.visibility({ lat: location[0], lon: location[1] }) : null;
