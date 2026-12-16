@@ -63,10 +63,11 @@ test('surface data is cached, refusals are not, and each address is limited to 6
   const read = (headers = {}) => handleRequest(request(`/api/dem/${name}.tif`, { Range: 'bytes=0-0', ...headers }), {}, noAssets);
   assert.equal((await read()).headers.get('Cache-Control'), 'public, max-age=604800');
   assert.equal((await read({ Range: 'bytes=0-' })).headers.get('Cache-Control'), 'no-store');
-  const client = { 'X-Forwarded-For': '203.0.113.7' };
+  const client = { 'CF-Connecting-IP': '203.0.113.7' };
   for (let index = 0; index < 600; index++) assert.equal((await read(client)).status, 206);
   const limited = await read(client);
   assert.equal(limited.status, 429);
   assert.ok(Number(limited.headers.get('Retry-After')) > 0);
-  assert.equal((await read({ 'X-Forwarded-For': '203.0.113.8' })).status, 206, 'other addresses keep their own count');
+  assert.equal((await read({ 'CF-Connecting-IP': '203.0.113.8' })).status, 206, 'other addresses keep their own count');
+  assert.equal((await read({ ...client, 'X-Forwarded-For': '198.51.100.1' })).status, 429, 'a made-up forwarding header does not reset the count');
 });
