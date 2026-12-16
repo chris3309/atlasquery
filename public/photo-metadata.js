@@ -17,6 +17,14 @@ function localToday(date = new Date()) {
   return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
 }
 
+// The day after a YYYY-MM-DD day. A camera's clock shows its own local day, which can be a day ahead of the
+// viewer's where the photo was taken east of them, so that day is still a real capture day.
+function nextDay(day) {
+  const date = new Date(`${day}T00:00:00Z`);
+  date.setUTCDate(date.getUTCDate() + 1);
+  return date.toISOString().slice(0, 10);
+}
+
 export const noMetadata = Object.freeze({ location: null, taken: null });
 
 function readLocation(tags) {
@@ -35,6 +43,7 @@ function readLocation(tags) {
 
 // The capture time as the camera's clock showed it, which is local time where the photo was taken.
 function readTaken(tags, today) {
+  const latest = nextDay(today);
   for (const key of ['DateTimeOriginal', 'CreateDate']) {
     const match = exifDate.exec(String(tags[key] ?? '').trim());
     if (!match) continue;
@@ -42,7 +51,7 @@ function readTaken(tags, today) {
     const date = new Date(Date.UTC(Number(year), Number(month) - 1, Number(day)));
     if (date.getUTCMonth() !== Number(month) - 1 || date.getUTCDate() !== Number(day)) continue;
     const text = `${year}-${month}-${day}`;
-    if (year < '1990' || text > today) continue;
+    if (year < '1990' || text > latest) continue;
     const offset = typeof tags.OffsetTimeOriginal === 'string' && offsetPattern.test(tags.OffsetTimeOriginal.trim())
       ? tags.OffsetTimeOriginal.trim() : null;
     return { day: text, time: hour ? `${hour}:${minute}` : null, offset, inHistory: text >= firstHistoryDate };
