@@ -210,6 +210,11 @@ async function readDem(request) {
   }
   // Squares over open sea have no file; S3 answers 404 or, for some keys, 403.
   if (upstream.status === 404 || upstream.status === 403) return plain('No surface data here.', 404, { 'Cache-Control': 'public, max-age=86400' });
+  // A range that starts past the end of the file can't be served; say so rather than blame the bucket.
+  if (upstream.status === 416) {
+    const size = /^bytes \*\/\d+$/.exec(upstream.headers.get('Content-Range') ?? '');
+    return plain('The byte range is past the end of the file.', 416, size ? { 'Content-Range': size[0] } : {});
+  }
   // Pass on only the bytes that were asked for, so a cache that answers with another range can't feed in wrong heights.
   const returned = /^bytes (\d+)-(\d+)\/(\d+)$/.exec(upstream.headers.get('Content-Range') ?? '');
   if (upstream.status !== 206 || !returned || Number(returned[1]) !== start ||
