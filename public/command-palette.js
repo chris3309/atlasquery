@@ -22,6 +22,7 @@ export const paletteActions = [
   { id: 'turbo', title: 'Open in Overpass Turbo', group: 'Share', icon: 'i-map', target: '#open-turbo', keywords: 'turbo overpass-turbo external new tab' },
   { id: 'export-geojson', title: 'Export GeoJSON', group: 'Export', icon: 'i-download', target: '#export', keywords: 'download features file json' },
   { id: 'export-csv', title: 'Export CSV', group: 'Export', icon: 'i-download', target: '#export-csv', keywords: 'download spreadsheet table excel file' },
+  { id: 'theme', title: 'Toggle command center theme', group: 'App', icon: 'i-hud', target: '#theme-toggle', keywords: 'hud look style appearance glass dark mode' },
   { id: 'history', title: 'Open history', group: 'App', icon: 'i-history', target: '#history-button', keywords: 'recent past previous queries' },
   { id: 'help', title: 'Open help', group: 'App', icon: 'i-help', target: '#help-button', keywords: 'docs guide how to instructions' }
 ];

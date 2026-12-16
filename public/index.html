@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/vendor/leaflet.css">
   <link rel="stylesheet" href="/vendor/maplibre.css">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/theme-command.css">
   <script src="/vendor/leaflet.js" defer></script>
   <script src="/vendor/maplibre.js" defer></script>
   <script src="/vendor/maplibre-leaflet.js" defer></script>
@@ -32,6 +33,7 @@
     <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="m5.5 17.5 4-7h5l4 7m-9-7 3 7h-7m7 0 4-9h-3m-6 2h-3"/></symbol>
     <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
+    <symbol id="i-hud" viewBox="0 0 24 24"><path d="M4 9V5h4m8 0h4v4m0 6v4h-4m-8 0H4v-4"/><circle cx="12" cy="12" r="2.5"/><path d="M12 7v2m0 6v2m-5-5h2m6 0h2"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
     <symbol id="i-locate" viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L13.5 21 21 3Z"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-3 5-3 8a6 6 0 0 0 6 6Zm0 0a2.5 2.5 0 0 0 2.5-2.5c0-1.5-1-2.5-2.5-4-1.5 1.5-2.5 2.5-2.5 4A2.5 2.5 0 0 0 12 21Z"/></symbol>
@@ -54,9 +56,11 @@
   <header class="topbar">
     <div class="brand"><div class="brand-icon"><svg><use href="#i-atlas"/></svg></div><span>Atlas<span class="brand-accent">Query</span></span></div>
     <span class="top-divider"></span><span class="subtitle">OpenStreetMap explorer</span>
+    <span class="live-status" aria-hidden="true"><span class="live-dot"></span><span class="live-text"></span></span>
     <nav aria-label="Workspace tools">
       <button class="btn bare palette-button" id="palette-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Command palette" title="Command palette"><svg><use href="#i-search"/></svg><kbd>⌘K</kbd></button>
       <button class="btn bare" id="history-button"><svg><use href="#i-history"/></svg><span>History</span></button>
+      <button class="btn bare theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Command center theme" title="Command center theme: off"><svg><use href="#i-hud"/></svg><span>Command</span></button>
       <button class="btn bare" id="help-button"><svg><use href="#i-help"/></svg><span>Help</span></button>
     </nav>
   </header>
