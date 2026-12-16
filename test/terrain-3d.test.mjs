@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  cameraFromLeaflet, clampExaggeration, defaultExaggeration, describeResults3d, formatExaggeration, metersPerPixel, orbitBearing,
+  cameraFromLeaflet, clampExaggeration, defaultExaggeration, describeResults3d, formatExaggeration, inertExcept, metersPerPixel, orbitBearing,
   orbitPreference, representativePoint, results3d, skyFor, tileTemplate, vectorStyleUrl, wrapLongitude
 } from '../public/terrain-3d-model.js';
 import { terrainTileTemplate, terrainTileUrl } from '../public/terrain.js';
@@ -112,4 +112,29 @@ test('pillars stay visible when zoomed far in or out, and large result sets are 
   assert.equal(describeResults3d(results3d([point])), '1 result in 3D');
   assert.match(describeResults3d(results3d([])), /No results yet/);
   assert.equal(results3d(undefined).shown, 0);
+});
+
+test('results that are gone today in a Changes since comparison are left out of 3D', () => {
+  const at = (id, change) => ({ type: 'Feature', id, properties: change ? { change } : {}, geometry: { type: 'Point', coordinates: [-90.2, 38.6] } });
+  const { collection, shown, total } = results3d([at('node/1', 'added'), at('node/2', 'removed'), at('node/3', 'unchanged'), at('node/4')]);
+  assert.equal(shown, 3);
+  assert.equal(total, 3);
+  assert.deepEqual([...new Set(collection.features.map(feature => feature.properties.id))], ['node/1', 'node/3', 'node/4']);
+  assert.equal(describeResults3d(results3d([at('node/2', 'removed')])), describeResults3d({ shown: 0, total: 0 }));
+  const capped = results3d([at('node/1', 'removed'), at('node/2'), at('node/3')], { limit: 1 });
+  assert.equal(capped.shown, 1);
+  assert.equal(capped.total, 2);
+  assert.equal(capped.collection.features[0].properties.id, 'node/2');
+});
+
+test('the 2D map and its controls are inert while 3D is open, and come back on close', () => {
+  const overlay = { inert: false };
+  const controls = { inert: false };
+  const map = { inert: false };
+  const alreadyInert = { inert: true };
+  const restore = inertExcept({ children: [map, controls, alreadyInert, overlay] }, overlay);
+  assert.deepEqual([map.inert, controls.inert, alreadyInert.inert, overlay.inert], [true, true, true, false]);
+  restore();
+  assert.deepEqual([map.inert, controls.inert, alreadyInert.inert, overlay.inert], [false, false, true, false]);
+  assert.doesNotThrow(() => inertExcept(null, overlay)());
 });

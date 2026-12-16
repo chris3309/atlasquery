@@ -1,7 +1,7 @@
 import { terrainTileTemplate, maxTerrainZoom } from './terrain.js';
 import {
   cameraFromLeaflet, clampExaggeration, defaultBearing, defaultPitch, describeResults3d, exaggerationKey, formatExaggeration,
-  hillshadeFor, maxExaggeration, minExaggeration, orbitBearing, orbitKey, orbitPreference, results3d, skyFor, tileTemplate, vectorStyleUrl
+  hillshadeFor, inertExcept, maxExaggeration, minExaggeration, orbitBearing, orbitKey, orbitPreference, results3d, skyFor, tileTemplate, vectorStyleUrl
 } from './terrain-3d-model.js';
 
 const accent = '#5ce4c8';
@@ -132,6 +132,7 @@ export function createTerrain3d({ map, toggle, container, features, basemap }) {
   let orbitOn = orbitPreference(readStorage(orbitKey));
   let exaggeration = clampExaggeration(readStorage(exaggerationKey));
   let openZoom = map.getZoom();
+  let restoreInert = () => {};
 
   ui.slider.value = String(exaggeration);
   ui.sliderValue.textContent = formatExaggeration(exaggeration);
@@ -229,6 +230,7 @@ export function createTerrain3d({ map, toggle, container, features, basemap }) {
   function open() {
     if (!ui.root.hidden) return;
     ui.root.hidden = false;
+    restoreInert = inertExcept(container, ui.root);
     toggle.setAttribute('aria-pressed', 'true');
     container.classList.add('terrain-3d-open');
     showStatus();
@@ -315,6 +317,8 @@ export function createTerrain3d({ map, toggle, container, features, basemap }) {
     ui.root.classList.remove('is-ready', 'is-orbiting');
     toggle.setAttribute('aria-pressed', 'false');
     container.classList.remove('terrain-3d-open');
+    restoreInert();
+    restoreInert = () => {};
     // The 2D map was never moved, so it is still at the center and zoom it had when 3D opened.
     toggle.focus();
   }

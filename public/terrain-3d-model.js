@@ -138,11 +138,15 @@ function square([lng, lat], halfMeters) {
 // Query results as one FeatureCollection for the 3D view, each feature tagged with `kind`:
 // `point` (a glowing dot at the result), `pillar` (a thin column above it, sized to look the same at the
 // opening zoom), `area` (a low translucent extrusion of a polygon result) and `line` (a glowing line).
+// In a "Changes since" comparison, results marked `removed` are gone today, so they are left out.
+const present = feature => feature?.properties?.change !== 'removed';
+
 export function results3d(features, { zoom = 14, limit = max3dResults } = {}) {
   const output = [];
   let count = 0;
   for (const feature of Array.isArray(features) ? features : []) {
     if (count >= limit) break;
+    if (!present(feature)) continue;
     const geometry = feature?.geometry;
     const point = representativePoint(geometry);
     if (!point) continue;
@@ -159,8 +163,23 @@ export function results3d(features, { zoom = 14, limit = max3dResults } = {}) {
       output.push({ type: 'Feature', properties: { kind: 'line', id, name }, geometry });
     }
   }
-  const total = Array.isArray(features) ? features.filter(feature => representativePoint(feature?.geometry)).length : 0;
+  const total = Array.isArray(features) ? features.filter(feature => present(feature) && representativePoint(feature?.geometry)).length : 0;
   return { collection: { type: 'FeatureCollection', features: output }, shown: count, total };
+}
+
+// Makes every child of `container` except `keep` inert, so Tab, clicks and screen readers skip the 2D map,
+// its controls and overlays under the 3D view. Returns a function that undoes it; children that were
+// already inert stay inert.
+export function inertExcept(container, keep) {
+  const changed = [];
+  for (const child of Array.from(container?.children ?? [])) {
+    if (child === keep || child.inert) continue;
+    child.inert = true;
+    changed.push(child);
+  }
+  return () => {
+    for (const child of changed) child.inert = false;
+  };
 }
 
 export function describeResults3d({ shown, total }) {
