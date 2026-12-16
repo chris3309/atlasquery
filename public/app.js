@@ -18,6 +18,7 @@ import { readGenerateResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { home, isNearHome } from './home.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
+import { createFireOverlay } from './fire-overlay.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -86,6 +87,7 @@ L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
+const fireOverlay = createFireOverlay({ map, toggle: byId('fire-toggle'), bar: byId('fire-bar'), timeMachineDay: () => timeMachineDay(), formatDay });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -782,6 +784,7 @@ function updateTimeMachine() {
   historyDate.hidden = !on;
   byId('time-machine').classList.toggle('active', on);
   showWaybackRelease();
+  fireOverlay.refresh();
   showMessage('run-message', on && historyDate.value
     ? historyMode.value === 'asof'
       ? `Run query searches OpenStreetMap as it was on ${formatDay(historyDate.value)}.`
