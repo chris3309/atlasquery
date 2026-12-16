@@ -1,5 +1,5 @@
 // Map wiring for the fire hotspots overlay. The catalog, days and tile URLs live in fire-layer.js.
-import { defaultFireSensor, describeFireView, fireAttribution, fireDay, fireSensors, fireTileUrl, nextFireLevel, sensorFor } from './fire-layer.js';
+import { defaultFireSensor, describeFireView, fireAttribution, fireDay, fireDayChoices, fireSensors, fireTileUrl, nextFireLevel, sensorFor } from './fire-layer.js';
 
 // The overlay draws in its own pane between the basemap tiles (200) and result shapes (400), so it sits on top
 // of every basemap, vector or raster, and under the results. It ignores the pointer so the map stays usable.
@@ -75,6 +75,22 @@ export function createFireOverlay({ map, toggle, bar, timeMachineDay = () => nul
     show();
   });
 
-  // Called when the time machine date changes.
-  return { refresh: () => show(), get active() { return active; } };
+  // Sets the overlay from a shared link: null turns it off, otherwise { sensor, day } with day a fireDayChoices value.
+  function restore(state) {
+    if (state) {
+      sensorId = sensorFor(state.sensor).id;
+      choice = fireDayChoices.includes(state.day) ? state.day : 'follow';
+      sensorPicker.value = sensorId;
+      dayPicker.value = choice;
+    }
+    setActive(Boolean(state));
+  }
+
+  // refresh is called when the time machine date changes.
+  return {
+    refresh: () => show(),
+    restore,
+    get active() { return active; },
+    get state() { return active ? { sensor: sensorId, day: choice } : null; }
+  };
 }

@@ -33,7 +33,9 @@ test('filter ranks the most direct action first', () => {
   assert.deepEqual(titles('hist'), ['Open history']);
   assert.deepEqual(titles('cpy lnk'), ['Copy query link']);
   assert.deepEqual(titles('where'), ['Switch to Where was this taken?']);
-  assert.deepEqual(titles('export', 2).sort(), ['Export CSV', 'Export GeoJSON']);
+  assert.deepEqual(titles('export', 4).sort(), ['Export CSV', 'Export GPX', 'Export GeoJSON', 'Export KML']);
+  assert.deepEqual(titles('kml'), ['Export KML']);
+  assert.deepEqual(titles('gpx'), ['Export GPX']);
 });
 
 test('every word must match and keywords find actions their titles do not name', () => {
@@ -56,7 +58,7 @@ test('an empty query lists every action in order', () => {
 test('covers each workspace action with a distinct id and a target selector', () => {
   const ids = paletteActions.map(action => action.id);
   assert.equal(new Set(ids).size, ids.length);
-  for (const id of ['run', 'generate', 'example-cafes', 'example-parks', 'example-cycleways', 'mode-query', 'mode-clues', 'basemap-dark', 'basemap-light', 'basemap-satellite', 'basemap-wayback', 'sight', 'fit', 'locate', 'copy-link', 'copy-query', 'turbo', 'export-geojson', 'export-csv', 'history', 'help']) {
+  for (const id of ['run', 'generate', 'example-cafes', 'example-parks', 'example-cycleways', 'mode-query', 'mode-clues', 'basemap-dark', 'basemap-light', 'basemap-satellite', 'basemap-wayback', 'sight', 'fit', 'locate', 'copy-link', 'copy-query', 'turbo', 'export-geojson', 'export-csv', 'export-kml', 'export-gpx', 'history', 'help']) {
     assert.ok(ids.includes(id), id);
   }
   for (const action of paletteActions) assert.match(action.target, /^(#[\w-]+|\[data-[\w-]+="[\w-]+"\])$/);

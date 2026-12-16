@@ -13,8 +13,11 @@ const maxViewshedRadiusPixels = 384;
 const maxProfilePixels = 1200;
 const radians = degrees => degrees * Math.PI / 180;
 
+// Tile template for the same tiles, for map libraries that fill in {z}/{x}/{y} themselves.
+export const terrainTileTemplate = 'https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png';
+
 export function terrainTileUrl(zoom, x, y) {
-  return `https://s3.amazonaws.com/elevation-tiles-prod/terrarium/${zoom}/${x}/${y}.png`;
+  return terrainTileTemplate.replace('{z}', zoom).replace('{x}', x).replace('{y}', y);
 }
 
 export function terrariumElevation(red, green, blue) {
