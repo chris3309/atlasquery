@@ -20,6 +20,8 @@ import { resultsToGpx, resultsToKml } from './kml-gpx-export.js';
 import { createSightTool } from './sight.js';
 import { createSunTool } from './sun-tool.js';
 import { createMeasureTool } from './measure-tool.js';
+import { createCodeEditor } from './code-editor.js';
+import { overpassErrorLine } from './code-syntax.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
 import { ariaSort, nextSort, shownSummary, sortRows } from './table-sort.js';
 import { anySignal } from './signals.js';
@@ -37,6 +39,7 @@ import { createResultsHeat } from './heat-layer.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
+const codeEditor = createCodeEditor({ textarea: query, highlight: byId('highlight'), gutter: byId('line-numbers') });
 const prompt = byId('prompt');
 const run = byId('run');
 const generate = byId('generate');
@@ -369,29 +372,9 @@ function element(tag, className, content) {
   return node;
 }
 
+// The editor module redraws highlighting, line numbers and bracket marks on the next frame.
 function updateEditor() {
-  const source = query.value;
-  const token = /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\{\{\s*bbox\s*\}\}|\b(?:out|json|geom|center|nwr|node|way|relation|rel|timeout|around|area|skel|body)\b|\b\d+(?:\.\d+)?\b)/gi;
-  const fragment = document.createDocumentFragment();
-  let end = 0;
-  for (const match of source.matchAll(token)) {
-    const text = match[0];
-    fragment.append(document.createTextNode(source.slice(end, match.index)));
-    const part = text.startsWith('//') ? 'comment' : text.startsWith('{{') ? 'macro' :
-      /^['"]/.test(text) ? 'string' : /^\d/.test(text) ? 'number' : 'keyword';
-    fragment.append(element('span', `code-${part}`, text));
-    end = match.index + text.length;
-  }
-  fragment.append(document.createTextNode(source.slice(end) + '\n'));
-  byId('highlight').replaceChildren(fragment);
-  byId('line-numbers').textContent = source.split('\n').map((_, index) => index + 1).join('\n');
-  scrollEditor();
-}
-
-function scrollEditor() {
-  byId('highlight').scrollTop = query.scrollTop;
-  byId('highlight').scrollLeft = query.scrollLeft;
-  byId('line-numbers').scrollTop = query.scrollTop;
+  codeEditor.refresh();
 }
 
 // Recompiling for a moved map keeps the last run's message, which still describes the results on screen.
@@ -442,6 +425,7 @@ function updateScopeUi() {
   byId('world-note').hidden = !worldScope;
   byId('query-language').textContent = world ? 'SPARQL · QLever' : 'Overpass QL';
   query.setAttribute('aria-label', world ? 'SPARQL query for QLever' : 'Overpass query');
+  codeEditor.setLanguage(world ? 'sparql' : 'overpass');
   byId('scope-view-text').hidden = world;
   byId('scope-world-text').hidden = !world;
   byId('time-machine').classList.toggle('is-locked', world);
@@ -983,6 +967,7 @@ async function runQuery() {
   const signal = anySignal([cancel.signal, AbortSignal.timeout(history?.mode === 'since' ? 110000 : 55000)]);
   controller = cancel;
   updateRun(true);
+  codeEditor.setErrorLine(null);
   // Set once Overpass has answered, so a failure while showing the results is not reported as a network fault.
   let answered = false;
   try {
@@ -1048,6 +1033,7 @@ async function runQuery() {
       error instanceof TypeError || error instanceof SyntaxError ? 'Could not read a response from Overpass. Check your connection or try again.' : serverFaultHint(error);
     if (answered && error.name !== 'AbortError') console.error(error);
     showMessage('run-message', message, error.name !== 'AbortError');
+    codeEditor.setErrorLine(overpassErrorLine(error.message, query.value));
   } finally {
     controller = null;
     updateRun(false);
@@ -1706,7 +1692,6 @@ query.addEventListener('input', () => {
   showMessage('generate-message');
   showMessage('run-message');
 });
-query.addEventListener('scroll', scrollEditor);
 historyMode.addEventListener('change', () => {
   updateTimeMachine();
   if (historyMode.value !== 'now' && !historyDate.value) historyDate.focus();
