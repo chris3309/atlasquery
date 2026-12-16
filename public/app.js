@@ -9,6 +9,7 @@ import { createClueEditor, describeClueFeature } from './clue-editor.js';
 import { turboUrl } from './turbo-link.js';
 import { coordinateText, placeLinks } from './place-links.js';
 import { createCoordinateHud } from './coordinate-hud.js';
+import { createGotoBox } from './goto-box.js';
 import { createPhotoInput } from './photo-input.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
@@ -96,7 +97,9 @@ const satellite = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_
 const overlay = L.featureGroup().addTo(map);
 const photoPinLayer = L.layerGroup().addTo(map);
 L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
-createCoordinateHud({ map, element: byId('coord-hud') });
+const coordinateHud = createCoordinateHud({ map, element: byId('coord-hud') });
+// The Go to box marks its point with the coordinate display's right-click mark when the display is there.
+createGotoBox({ map, toggle: byId('goto-toggle'), box: byId('goto-box'), mark: coordinateHud?.setPin, notify: content => toast(content) });
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });

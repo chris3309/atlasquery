@@ -155,6 +155,7 @@
         <div class="map-label"><svg><use href="#i-map"/></svg><span id="map-label">St. Louis, MO</span></div>
         <div class="map-controls">
           <div class="map-group"><button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button><button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button></div>
+          <div class="map-group"><button id="goto-toggle" type="button" title="Go to coordinates (G)" aria-label="Go to coordinates" aria-expanded="false" aria-controls="goto-box" aria-keyshortcuts="g"><svg><use href="#i-search"/></svg></button></div>
           <div class="map-group"><button id="fit-map" title="Fit results on map" aria-label="Fit results on map"><svg><use href="#i-target"/></svg></button><button id="locate-me" title="Show my location" aria-label="Show my location"><svg><use href="#i-locate"/></svg></button><button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg></button></div>
           <details class="map-group map-layer-picker" id="map-layer-picker">
             <summary id="map-style" title="Basemap: Dark" aria-label="Basemap: Dark"><svg><use href="#i-layers"/></svg></summary>
@@ -170,6 +171,15 @@
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
           <div class="map-group"><button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg></button></div>
           <div class="map-group"><button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg></button></div>
+        </div>
+        <div class="goto-box" id="goto-box" hidden>
+          <form class="goto-form" data-goto="form" role="search" aria-label="Go to a location">
+            <svg aria-hidden="true"><use href="#i-search"/></svg>
+            <input type="text" data-goto="input" placeholder="Coordinates, MGRS, plus code or map link" aria-label="Location to go to" aria-describedby="goto-status" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+            <button class="btn" type="submit">Go</button>
+            <button class="btn icon-btn" type="button" data-goto="close" aria-label="Close go to" title="Close (Esc)"><svg><use href="#i-close"/></svg></button>
+          </form>
+          <p class="goto-status" id="goto-status" data-goto="status" aria-live="polite"></p>
         </div>
         <section class="sight-panel" id="sight-panel" aria-labelledby="sight-heading" hidden>
           <div class="sight-head"><h2 id="sight-heading"><svg><use href="#i-eye"/></svg> Line of sight</h2><button class="btn icon-btn" type="button" data-sight="close" aria-label="Close line of sight" title="Close"><svg><use href="#i-close"/></svg></button></div>

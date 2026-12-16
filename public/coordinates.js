@@ -16,6 +16,15 @@ const alpha = [
   34729 / 80640 * n ** 5 - 3418889 / 1995840 * n ** 6,
   212378941 / 319334400 * n ** 6
 ];
+// The inverse series (Karney 2011, eq. 36), from grid coordinates back to the conformal sphere.
+const beta = [
+  n / 2 - 2 / 3 * n ** 2 + 37 / 96 * n ** 3 - 1 / 360 * n ** 4 - 81 / 512 * n ** 5 + 96199 / 604800 * n ** 6,
+  1 / 48 * n ** 2 + 1 / 15 * n ** 3 - 437 / 1440 * n ** 4 + 46 / 105 * n ** 5 - 1118711 / 3870720 * n ** 6,
+  17 / 480 * n ** 3 - 37 / 840 * n ** 4 - 209 / 4480 * n ** 5 + 5569 / 90720 * n ** 6,
+  4397 / 161280 * n ** 4 - 11 / 504 * n ** 5 - 830251 / 7257600 * n ** 6,
+  4583 / 161280 * n ** 5 - 108847 / 3991680 * n ** 6,
+  20648693 / 638668800 * n ** 6
+];
 const radians = Math.PI / 180;
 const latitudeBands = 'CDEFGHJKLMNPQRSTUVWXX';
 const columnLetters = ['ABCDEFGH', 'JKLMNPQR', 'STUVWXYZ'];
@@ -127,6 +136,76 @@ export function toMgrs(lat, lng, digits = 5) {
   const part = value => String(Math.floor(Math.floor(value % 100000) / step)).padStart(digits, '0');
   const square = `${String(zone).padStart(2, '0')}${band} ${column}${row}`;
   return digits ? `${square} ${part(easting)} ${part(northing)}` : square;
+}
+
+// UTM easting and northing back to latitude and longitude, the inverse of toUtm to well under a millimetre.
+// Returns null for a zone outside 1 to 60 or values that are not numbers.
+export function fromUtm(zone, hemisphere, easting, northing) {
+  if (!Number.isInteger(zone) || zone < 1 || zone > 60 || !Number.isFinite(easting) || !Number.isFinite(northing)) return null;
+  const xi = (northing - (hemisphere === 'S' ? 10000000 : 0)) / (k0 * A);
+  const eta = (easting - 500000) / (k0 * A);
+  let xiPrime = xi;
+  let etaPrime = eta;
+  beta.forEach((coefficient, index) => {
+    const j = 2 * (index + 1);
+    xiPrime -= coefficient * Math.sin(j * xi) * Math.cosh(j * eta);
+    etaPrime -= coefficient * Math.cos(j * xi) * Math.sinh(j * eta);
+  });
+  const sinhEta = Math.sinh(etaPrime);
+  const cosXi = Math.cos(xiPrime);
+  const tauPrime = Math.sin(xiPrime) / Math.sqrt(sinhEta * sinhEta + cosXi * cosXi);
+  // Newton's method on the conformal latitude converges in two or three steps.
+  let tau = tauPrime;
+  for (let step = 0; step < 12; step++) {
+    const sigma = Math.sinh(e * Math.atanh(e * tau / Math.sqrt(1 + tau * tau)));
+    const guess = tau * Math.sqrt(1 + sigma * sigma) - sigma * Math.sqrt(1 + tau * tau);
+    const delta = (tauPrime - guess) / Math.sqrt(1 + guess * guess) * (1 + (1 - e * e) * tau * tau) / ((1 - e * e) * Math.sqrt(1 + tau * tau));
+    tau += delta;
+    if (Math.abs(delta) < 1e-13) break;
+  }
+  return {
+    lat: Math.atan(tau) / radians,
+    lng: wrapLongitude(Math.atan2(sinhEta, cosXi) / radians + (zone - 1) * 6 - 180 + 3)
+  };
+}
+
+const mgrsPattern = /^(\d{1,2})\s*([C-HJ-NP-X])\s*([A-HJ-NP-Z])\s*([A-HJ-NP-V])\s*(\d*)\s*(\d*)$/;
+
+// An MGRS reference (any precision, spaces optional) to the center of the square it names, with that square's size in
+// metres as precision. The 2,000 km cycle of row letters is resolved by the latitude band. Returns { error } when the
+// reference is malformed or its square does not fall in its band.
+export function fromMgrs(reference) {
+  const match = String(reference ?? '').trim().toUpperCase().match(mgrsPattern);
+  if (!match) return { error: 'Not an MGRS reference.' };
+  const [, zoneText, band, column, row, first, second] = match;
+  const zone = Number(zoneText);
+  if (zone < 1 || zone > 60) return { error: 'MGRS zones run from 1 to 60.' };
+  let eastText = first;
+  let northText = second;
+  if (!second) {
+    if (first.length % 2) return { error: 'MGRS needs the same number of easting and northing digits.' };
+    eastText = first.slice(0, first.length / 2);
+    northText = first.slice(first.length / 2);
+  } else if (first.length !== second.length) {
+    return { error: 'MGRS needs the same number of easting and northing digits.' };
+  }
+  if (eastText.length > 5) return { error: 'MGRS has at most 5 digits each for easting and northing.' };
+  const columnIndex = columnLetters[(zone - 1) % 3].indexOf(column);
+  if (columnIndex < 0) return { error: `Column letter ${column} is not used in zone ${zone}.` };
+  const precision = 10 ** (5 - eastText.length);
+  const offset = value => (value ? Number(value) * precision : 0) + precision / 2;
+  const easting = (columnIndex + 1) * 100000 + offset(eastText);
+  const cycle = (rowLetters.indexOf(row) - (zone % 2 === 0 ? 5 : 0) + 20) % 20 * 100000 + offset(northText);
+  const bandIndex = latitudeBands.indexOf(band);
+  const south = bandIndex < 10;
+  const bandSouth = -80 + bandIndex * 8;
+  const bandNorth = band === 'X' ? 84 : bandSouth + 8;
+  // Row letters repeat every 2,000 km of northing; only one repeat lands in an 8° band (12° for X).
+  for (let block = 0; block < 5; block++) {
+    const point = fromUtm(zone, south ? 'S' : 'N', easting, cycle + block * 2000000);
+    if (point && point.lat >= bandSouth - 1 && point.lat <= bandNorth + 1) return { ...point, precision };
+  }
+  return { error: `Square ${column}${row} is not in zone ${zone}${band}.` };
 }
 
 export function formatCoordinate(format, lat, lng) {

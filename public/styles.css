@@ -136,6 +136,17 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 .map-controls button,.map-layer-picker summary{display:grid;place-items:center;width:34px;height:34px;border:0;color:#d0dfe9;background:transparent}
 .map-controls button+button{border-top:1px solid #44535b}
 .map-controls button[aria-pressed=true]{color:var(--accent)}
+.map-controls button[aria-expanded=true]{color:var(--accent)}
+.goto-box{position:absolute;z-index:4;top:16px;right:62px;width:min(390px,calc(100% - 94px));display:grid;gap:5px;padding:6px;border:1px solid #44535b;border-radius:8px;background:#152028f5;box-shadow:0 4px 18px #05090b66;color:#dae5ed;font-size:.8rem}
+.goto-form{display:flex;align-items:center;gap:6px}
+.goto-form>svg{width:16px;height:16px;flex:none;margin-left:4px;color:var(--accent);fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+.goto-form input{flex:1;min-width:0;height:32px;padding:0 8px;border:1px solid var(--border);border-radius:5px;background:var(--input);color:var(--text);font-family:var(--mono);font-size:.8rem}
+.goto-form .btn{min-height:32px}
+.goto-form .btn[type=submit]{padding:0 12px;background:var(--accent);color:#102921;font-weight:700}
+.goto-status{margin:0 4px 1px;color:#9fb3c1;font-size:.72rem;line-height:1.4}
+.goto-box.is-error .goto-status{color:#ff9d91}
+.goto-box.is-error input{border-color:#ff7a6b}
+@media(max-width:700px){.goto-box{top:12px;right:58px;width:calc(100% - 82px)}}
 .map-layer-picker{position:relative;overflow:visible}
 .map-layer-picker summary{cursor:pointer;list-style:none;border-radius:6px}
 .map-layer-picker summary::-webkit-details-marker{display:none}
