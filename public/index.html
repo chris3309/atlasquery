@@ -11,6 +11,7 @@
   <link rel="stylesheet" href="/vendor/leaflet.css">
   <link rel="stylesheet" href="/vendor/maplibre.css">
   <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/theme-command.css">
   <script src="/vendor/leaflet.js" defer></script>
   <script src="/vendor/maplibre.js" defer></script>
   <script src="/vendor/maplibre-leaflet.js" defer></script>
@@ -33,10 +34,12 @@
     <symbol id="i-bike" viewBox="0 0 24 24"><circle cx="5.5" cy="17.5" r="3.5"/><circle cx="18.5" cy="17.5" r="3.5"/><path d="m5.5 17.5 4-7h5l4 7m-9-7 3 7h-7m7 0 4-9h-3m-6 2h-3"/></symbol>
     <symbol id="i-map" viewBox="0 0 24 24"><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></symbol>
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
+    <symbol id="i-hud" viewBox="0 0 24 24"><path d="M4 9V5h4m8 0h4v4m0 6v4h-4m-8 0H4v-4"/><circle cx="12" cy="12" r="2.5"/><path d="M12 7v2m0 6v2m-5-5h2m6 0h2"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
     <symbol id="i-locate" viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L13.5 21 21 3Z"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-3 5-3 8a6 6 0 0 0 6 6Zm0 0a2.5 2.5 0 0 0 2.5-2.5c0-1.5-1-2.5-2.5-4-1.5 1.5-2.5 2.5-2.5 4A2.5 2.5 0 0 0 12 21Z"/></symbol>
     <symbol id="i-heat" viewBox="0 0 24 24"><path d="M4.2 13.6c-.6-4.6 2.8-9 7.6-9.3 4.5-.3 8.3 2.6 8.2 6.7-.1 3.1-2.2 4.3-2.6 6.7-.4 2.6-2.9 3.9-5.7 3.6-4-.4-7-3.5-7.5-7.7Z"/><path d="M8.3 13.1c-.2-2.5 1.6-4.6 4-4.7 2.2-.1 3.9 1.3 3.8 3.3-.1 1.6-1.2 2.3-1.4 3.5-.2 1.3-1.5 2-2.8 1.8-1.9-.2-3.4-1.8-3.6-3.9Z"/><circle cx="12.2" cy="12.6" r="1.2" fill="currentColor"/><circle cx="20.4" cy="4" r=".5" fill="currentColor"/><circle cx="3.8" cy="20.3" r=".5" fill="currentColor"/></symbol>
+    <symbol id="i-cluster" viewBox="0 0 24 24"><circle cx="8.5" cy="9" r="4.5"/><circle cx="16.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="5.5" r="2"/><circle cx="6.5" cy="18.5" r="1.8"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16m-16 4h16M10 10v9"/></symbol>
@@ -50,6 +53,8 @@
     <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Zm3.5-3.5 2 2M10 10l3 3m.5-6.5 2 2"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5m0 15V22M2 12h2.5m15 0H22M4.9 4.9l1.8 1.8m10.6 10.6 1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20M8.5 9.5 6 12l2.5 2.5m7-5L18 12l-2.5 2.5"/></symbol>
+    <symbol id="i-swipe" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M5 16v4h14v-4"/></symbol>
@@ -57,9 +62,11 @@
   <header class="topbar">
     <div class="brand"><div class="brand-icon"><svg><use href="#i-atlas"/></svg></div><span>Atlas<span class="brand-accent">Query</span></span></div>
     <span class="top-divider"></span><span class="subtitle">OpenStreetMap explorer</span>
+    <span class="live-status" aria-hidden="true"><span class="live-dot"></span><span class="live-text"></span></span>
     <nav aria-label="Workspace tools">
       <button class="btn bare palette-button" id="palette-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Command palette" title="Command palette"><svg><use href="#i-search"/></svg><kbd>⌘K</kbd></button>
       <button class="btn bare" id="history-button"><svg><use href="#i-history"/></svg><span>History</span></button>
+      <button class="btn bare theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Command center theme" title="Command center theme: off"><svg><use href="#i-hud"/></svg><span>Command</span></button>
       <button class="btn bare" id="help-button"><svg><use href="#i-help"/></svg><span>Help</span></button>
     </nav>
   </header>
@@ -145,7 +152,7 @@
         <p class="message" id="clue-message" role="status" hidden></p>
       </section>
       <section class="query" aria-labelledby="query-heading">
-        <div class="section-line"><h2 id="query-heading"><svg><use href="#i-code"/></svg> <span id="query-language">Overpass QL</span></h2><div class="query-actions"><button class="btn icon-btn" id="copy-link" title="Copy a link to this query and map view" aria-label="Copy link to query"><svg><use href="#i-link"/></svg></button><button class="btn icon-btn" id="copy-query" title="Copy query" aria-label="Copy query"><svg><use href="#i-copy"/></svg></button></div></div>
+        <div class="section-line"><h2 id="query-heading"><svg><use href="#i-code"/></svg> <span id="query-language">Overpass QL</span></h2><div class="query-actions"><button class="btn icon-btn" id="copy-link" title="Copy a link to this query and view" aria-label="Copy link to query"><svg><use href="#i-link"/></svg></button><button class="btn icon-btn" id="copy-query" title="Copy query" aria-label="Copy query"><svg><use href="#i-copy"/></svg></button></div></div>
         <div class="editor"><pre id="line-numbers" aria-hidden="true"></pre><div class="editor-content"><pre id="highlight" aria-hidden="true"></pre><textarea id="query-text" aria-label="Overpass query" spellcheck="false" wrap="off"></textarea></div></div>
         <p class="scope"><svg><use href="#i-target"/></svg><span id="scope-view-text"><code>{{bbox}}</code> uses the current map area.</span><span id="scope-world-text" hidden>Whole world search covers the planet and ignores the map view.</span></p>
         <div class="time-machine" id="time-machine">
@@ -169,7 +176,9 @@
         <div class="map-label"><svg><use href="#i-map"/></svg><span id="map-label">St. Louis, MO</span></div>
         <div class="map-controls">
           <div class="map-group"><button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button><button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button></div>
+          <div class="map-group"><button id="goto-toggle" type="button" title="Go to coordinates (G)" aria-label="Go to coordinates" aria-expanded="false" aria-controls="goto-box" aria-keyshortcuts="g"><svg><use href="#i-search"/></svg></button></div>
           <div class="map-group"><button id="fit-map" title="Fit results on map" aria-label="Fit results on map"><svg><use href="#i-target"/></svg></button><button id="locate-me" title="Show my location" aria-label="Show my location"><svg><use href="#i-locate"/></svg></button><button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg></button></div>
+          <div class="map-group"><button id="cluster-toggle" type="button" title="Stop grouping pins into clusters" aria-label="Group nearby pins into clusters" aria-pressed="true"><svg><use href="#i-cluster"/></svg></button></div>
           <details class="map-group map-layer-picker" id="map-layer-picker">
             <summary id="map-style" title="Basemap: Dark" aria-label="Basemap: Dark"><svg><use href="#i-layers"/></svg></summary>
             <div class="map-layer-options" role="group" aria-label="Basemap">
@@ -180,11 +189,21 @@
               <button type="button" data-basemap="daily" aria-pressed="false" title="NASA GIBS: coarse daily satellite imagery of the whole Earth from 2000 to yesterday">Daily satellite</button>
             </div>
           </details>
+          <div class="map-group"><button id="compare-toggle" type="button" title="Compare imagery side by side" aria-label="Compare imagery" aria-pressed="false" aria-controls="compare"><svg><use href="#i-compare"/></svg></button></div>
           <div class="map-group"><button id="terrain-3d-toggle" class="terrain-3d-toggle" type="button" title="3D terrain view" aria-label="3D terrain view" aria-pressed="false" aria-controls="terrain-3d">3D</button></div>
           <div class="map-group"><button id="fire-toggle" type="button" title="Fire hotspots (NASA FIRMS)" aria-label="Fire hotspots" aria-pressed="false" aria-controls="fire-bar"><svg><use href="#i-flame"/></svg></button></div>
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
           <div class="map-group"><button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg></button></div>
           <div class="map-group"><button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg></button></div>
+        </div>
+        <div class="goto-box" id="goto-box" hidden>
+          <form class="goto-form" data-goto="form" role="search" aria-label="Go to a location">
+            <svg aria-hidden="true"><use href="#i-search"/></svg>
+            <input type="text" data-goto="input" placeholder="Coordinates, MGRS, plus code or map link" aria-label="Location to go to" aria-describedby="goto-status" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+            <button class="btn" type="submit">Go</button>
+            <button class="btn icon-btn" type="button" data-goto="close" aria-label="Close go to" title="Close (Esc)"><svg><use href="#i-close"/></svg></button>
+          </form>
+          <p class="goto-status" id="goto-status" data-goto="status" aria-live="polite"></p>
         </div>
         <section class="sight-panel" id="sight-panel" aria-labelledby="sight-heading" hidden>
           <div class="sight-head"><h2 id="sight-heading"><svg><use href="#i-eye"/></svg> Line of sight</h2><button class="btn icon-btn" type="button" data-sight="close" aria-label="Close line of sight" title="Close"><svg><use href="#i-close"/></svg></button></div>
@@ -275,7 +294,20 @@
           <label class="gibs-follow"><input type="checkbox" id="gibs-follow" checked> Follow time machine</label>
         </div>
         </div>
+        <div class="compare" id="compare" hidden>
+          <p class="compare-label" data-compare="left-label"></p>
+          <p class="compare-label" data-compare="right-label"></p>
+          <div class="compare-divider" data-compare="divider"><button class="compare-handle" type="button" data-compare="handle" role="slider" aria-label="Compare divider" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="Drag, or use the arrow keys, to move the divider"><svg><use href="#i-swipe"/></svg></button></div>
+          <div class="wayback-bar gibs-bar compare-bar" role="group" aria-label="Compare imagery">
+            <label>Left<select data-compare="left" aria-label="Left imagery"></select></label>
+            <input type="date" data-compare="left-day" aria-label="Left imagery day" hidden>
+            <label>Right<select data-compare="right" aria-label="Right imagery"></select></label>
+            <input type="date" data-compare="right-day" aria-label="Right imagery day" hidden>
+            <button class="btn icon-btn" type="button" data-compare="close" title="Close Compare (Escape)" aria-label="Close Compare"><svg><use href="#i-close"/></svg></button>
+          </div>
+        </div>
         <button class="view-button" id="view-search"><svg><use href="#i-search"/></svg> Search this map area</button>
+        <div class="minimap" id="minimap"></div>
         <div class="map-coords" id="map-coords"></div>
         <div class="coord-hud" id="coord-hud" role="group" aria-label="Map coordinates" hidden></div>
         <div class="map-alert" id="map-alert" role="status">Loading basemap…</div>
@@ -285,16 +317,18 @@
           <div class="results-title"><h2 id="results-heading">Results</h2><span id="result-count" class="count">0</span><span class="sample" id="source-label">Run a query to begin</span><span class="results-busy" id="results-busy" hidden><span class="spinner" aria-hidden="true"></span>Searching…</span></div>
           <div class="export-actions">
             <button class="btn export" id="export-csv" title="Download the results table as CSV"><svg><use href="#i-download"/></svg> CSV</button>
+            <button class="btn export export-small" id="export-kml" title="Download the results as KML for Google Earth">KML</button>
+            <button class="btn export export-small" id="export-gpx" title="Download the results as GPX waypoints for GPS apps">GPX</button>
             <button class="btn export" id="export"><svg><use href="#i-download"/></svg> Export GeoJSON</button>
           </div>
         </div>
         <div class="results-tabs" role="tablist" aria-label="Results view">
           <button id="tab-table" role="tab" aria-controls="table-panel" aria-selected="true"><svg><use href="#i-list"/></svg> Table</button>
           <button id="tab-json" role="tab" aria-controls="json-panel" aria-selected="false" tabindex="-1"><svg><use href="#i-json"/></svg> Raw JSON</button>
-          <label class="results-search"><svg><use href="#i-search"/></svg><input id="filter-results" type="search" placeholder="Filter names or tags" aria-label="Filter results by name or tag" title="Every word must match a name or tag. Use key=text for one tag, such as cuisine=coffee, key=* for any value, and quotes for a phrase."></label>
+          <label class="results-search"><svg><use href="#i-search"/></svg><input id="filter-results" type="search" placeholder="Filter names or tags" aria-label="Filter results by name or tag" title="Every word must match a name or tag. Use key=text for one tag, such as cuisine=coffee, key=* for any value, and quotes for a phrase."><span id="filter-count" class="filter-count" role="status" hidden></span></label>
         </div>
         <div id="table-panel" role="tabpanel" aria-labelledby="tab-table">
-          <div class="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">OSM tag</th><th scope="col">Element</th><th scope="col" id="change-heading" title="How each result differs from the time machine date" hidden>Change</th><th scope="col" id="clue-score-heading" title="Relative proximity to the near clues" hidden>Clue fit</th><th scope="col" id="sight-heading-column" title="Visible from the line-of-sight observer" hidden>In view</th><th scope="col">Coordinates</th></tr></thead><tbody id="result-rows"></tbody></table></div>
+          <div class="table-wrap"><table><thead id="result-head"><tr><th scope="col"><button type="button" class="sort-button" data-sort="name">Name<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="sort-button" data-sort="tag">OSM tag<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="sort-button" data-sort="element">Element<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col" id="change-heading" title="How each result differs from the time machine date" hidden><button type="button" class="sort-button" data-sort="change">Change<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col" id="clue-score-heading" title="Relative proximity to the near clues" hidden><button type="button" class="sort-button" data-sort="score">Clue fit<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col" id="sight-heading-column" title="Visible from the line-of-sight observer" hidden><button type="button" class="sort-button" data-sort="sight">In view<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="sort-button" data-sort="coordinates">Coordinates<span class="sort-arrow" aria-hidden="true"></span></button></th></tr></thead><tbody id="result-rows"></tbody></table></div>
           <div class="pagination"><span id="page-info"></span><div><button class="btn icon-btn" id="previous" aria-label="Previous results page"><svg><use href="#i-chevron-left"/></svg></button><button class="btn icon-btn" id="next" aria-label="Next results page"><svg><use href="#i-chevron-right"/></svg></button></div></div>
         </div>
         <div id="json-panel" role="tabpanel" aria-labelledby="tab-json" hidden><pre id="raw-json" tabindex="0"></pre></div>
@@ -321,7 +355,7 @@
       <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks (a photo's own GPS position and capture date, when it has them, are read in the browser, pinned on the map and filled into the time machine), describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
       <li><strong>Measure distance and area.</strong> Select the ruler button on the map and click to add points. Double-click or press Enter to finish, Backspace removes the last point, and Escape clears. Click the first point to close the shape and see its area.</li>
       <li><strong>Check line of sight.</strong> Select the eye button on the map, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts. Switch Heights to Surface to count buildings and trees, using the Copernicus surface model (30 m cells, so single buildings are blurred).</li>
-      <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, or the results table as CSV for a spreadsheet.</li>
+      <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, KML for Google Earth or GPX waypoints for GPS apps, or the results table as CSV for a spreadsheet.</li>
     </ol>
     <p>The assistant uses a configured OpenAI model, Chrome’s on-device model when available, or built-in templates for common OpenStreetMap features.</p>
     <p>Atlas Query opens on St. Louis, Missouri with the cafés example ready to run. Run a query to retrieve live results. You can change the Overpass server in the workspace footer, or open the query and map view in Overpass Turbo.</p>
