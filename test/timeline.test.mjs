@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   addMonths, clampDay, dayFromNumber, dayNumber, dayToFraction, fractionToDay, keyStep, localDay, pixelsToDays,
-  readDay, releaseTicks, snapDay, timelineStart, timelineValueText, yearTicks
+  readDay, releaseTicks, snapDay, timelineStart, timelineStartsOpen, timelineValueText, yearTicks
 } from '../public/timeline.js';
 
 const end = '2026-12-16';
@@ -141,4 +141,22 @@ test('describes the slider value for screen readers', () => {
   assert.equal(timelineValueText('asof', null, format), 'Now, today’s map');
   assert.equal(timelineValueText('asof', '2019-03-04', format), 'As of on 2019-03-04');
   assert.equal(timelineValueText('since', '2019-03-04', format), 'Changes since on 2019-03-04');
+});
+
+test('starts open only on a map big enough for it, unless the viewer chose', () => {
+  // Desktop maps, including a short 768p laptop window (map about 390 px tall).
+  assert.equal(timelineStartsOpen(null, { width: 1100, height: 700 }), true);
+  assert.equal(timelineStartsOpen(null, { width: 900, height: 390 }), true);
+  assert.equal(timelineStartsOpen(null, { width: 560, height: 300 }), true);
+  // Phones (map full width, 410 px tall) and narrow or very short desktop maps start hidden.
+  assert.equal(timelineStartsOpen(null, { width: 390, height: 410 }), false);
+  assert.equal(timelineStartsOpen(null, { width: 559, height: 700 }), false);
+  assert.equal(timelineStartsOpen(null, { width: 1100, height: 299 }), false);
+  // A saved choice always wins.
+  assert.equal(timelineStartsOpen('open', { width: 390, height: 410 }), true);
+  assert.equal(timelineStartsOpen('closed', { width: 1100, height: 700 }), false);
+  // Unknown stored values are ignored; an unmeasured map opens as before.
+  assert.equal(timelineStartsOpen('junk', { width: 390, height: 410 }), false);
+  assert.equal(timelineStartsOpen(null, { width: 0, height: 0 }), true);
+  assert.equal(timelineStartsOpen(null), true);
 });

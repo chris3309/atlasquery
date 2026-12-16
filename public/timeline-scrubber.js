@@ -1,7 +1,7 @@
 // Map wiring for the timeline scrubber along the bottom of the map. It reads and sets the time machine's own
 // mode and date fields, so the sidebar controls and the timeline always show the same date. Positions, ticks,
 // snapping and key steps live in timeline.js.
-import { dayNumber, dayToFraction, fractionToDay, keyStep, localDay, pixelsToDays, readDay, releaseTicks, snapDay, timelineStart, timelineValueText, yearTicks } from './timeline.js';
+import { dayNumber, dayToFraction, fractionToDay, keyStep, localDay, pixelsToDays, readDay, releaseTicks, snapDay, timelineStart, timelineStartsOpen, timelineValueText, yearTicks } from './timeline.js';
 import { releaseForDay } from './wayback.js';
 
 const storageKey = 'atlas-query-timeline-v1';
@@ -290,7 +290,7 @@ export function createTimeline({ root, toggle, mode, date, onChange, releases = 
   } catch {
     stored = null;
   }
-  setOpen(stored !== 'closed', false);
+  setOpen(timelineStartsOpen(stored, { width: mapPanel.clientWidth, height: mapPanel.clientHeight }), false);
 
   // Called whenever the time machine mode or date changes, from the sidebar, a photo or the timeline itself.
   return {
