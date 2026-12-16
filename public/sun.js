@@ -90,7 +90,8 @@ const timePattern = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/;
 
 // "+05:30" → 330 minutes east of UTC. Returns null for anything outside -12:00 to +14:00.
 export function parseOffset(text) {
-  const match = offsetPattern.exec(String(text ?? '').trim().replace(/^UTC/i, ''));
+  // Time zone tables often write the minus as U+2212 MINUS SIGN or an en dash, as in UTC−05:00.
+  const match = offsetPattern.exec(String(text ?? '').trim().replace(/^UTC/i, '').replace(/^[\u2212\u2013]/, '-'));
   if (!match || Number(match[3]) > 59) return null;
   const minutes = (match[1] === '-' ? -1 : 1) * (Number(match[2]) * 60 + Number(match[3]));
   return minutes >= -720 && minutes <= 840 ? minutes : null;
@@ -120,9 +121,11 @@ export function parseClock(text) {
   return hours * 60 + minutes + seconds / 60;
 }
 
-// "HH:MM" on the clock with this offset. With seconds, "HH:MM:SS".
+// "HH:MM" on the clock with this offset, rounded to the nearest minute as the time slider rounds.
+// With seconds, "HH:MM:SS" rounded to the nearest second.
 export function formatClock(time, offsetMinutes, seconds = false) {
-  const local = new Date(Math.round((time + offsetMinutes * 60000) / 1000) * 1000);
+  const unit = seconds ? 1000 : 60000;
+  const local = new Date(Math.round((time + offsetMinutes * 60000) / unit) * unit);
   const text = local.toISOString().slice(11, seconds ? 19 : 16);
   return text;
 }
