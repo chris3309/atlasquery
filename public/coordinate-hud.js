@@ -61,6 +61,7 @@ export function createCoordinateHud({ map, element: root }) {
 
   const readout = element('button', 'coord-hud-readout');
   readout.type = 'button';
+  readout.dataset.hud = 'format';
   const formatTag = element('span', 'coord-hud-tag');
   const sourceTag = element('span', 'coord-hud-source');
   const value = element('span', 'coord-hud-value');
@@ -68,6 +69,7 @@ export function createCoordinateHud({ map, element: root }) {
   readout.append(formatTag, sourceTag, value, hint);
   const copy = element('button', 'coord-hud-icon coord-hud-copy');
   copy.type = 'button';
+  copy.dataset.hud = 'copy';
   copy.append(icon('i-copy'));
   const clear = element('button', 'coord-hud-icon');
   clear.type = 'button';
