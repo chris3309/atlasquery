@@ -10,7 +10,7 @@ const hashWithMap = map => '#' + new URLSearchParams({ q: 'node(1);out;', map })
 test('a share link with blank map fields keeps the query but drops the view', () => {
   // Number('') and Number(' ') are 0, so these used to open the map on 0° 0° in the Gulf of Guinea.
   for (const map of ['5//', '5/ / ', '5/40/', '5//-90', '5/40/ ', '5/\t/12']) {
-    assert.deepEqual(parseShareHash(hashWithMap(map)), { query: 'node(1);out;', view: null }, map);
+    assert.deepEqual(parseShareHash(hashWithMap(map)), { query: 'node(1);out;', clues: null, world: false, view: null, state: null }, map);
   }
   // Ordinary decimal views still load, including negative zero and trailing zeros.
   assert.deepEqual(parseShareHash(hashWithMap('12/-0.00000/180.00000')).view, { lat: -0, lng: 180, zoom: 12 });
