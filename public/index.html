@@ -45,6 +45,7 @@
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6m2 4.4a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5m0 15V22M2 12h2.5m15 0H22M4.9 4.9l1.8 1.8m10.6 10.6 1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
   </svg>
   <header class="topbar">
@@ -155,6 +156,7 @@
             </div>
           </details>
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
+          <div class="map-group"><button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg></button></div>
         </div>
         <section class="sight-panel" id="sight-panel" aria-labelledby="sight-heading" hidden>
           <div class="sight-head"><h2 id="sight-heading"><svg><use href="#i-eye"/></svg> Line of sight</h2><button class="btn icon-btn" type="button" data-sight="close" aria-label="Close line of sight" title="Close"><svg><use href="#i-close"/></svg></button></div>
@@ -177,6 +179,37 @@
           <p class="sight-status" data-sight="status" role="status" hidden></p>
           <div class="sight-profile" data-sight="profile" aria-live="polite" hidden></div>
           <p class="sight-note" data-sight="note">Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction. Buildings and trees are not modeled.</p>
+        </section>
+        <section class="sight-panel sun-panel" id="sun-panel" aria-labelledby="sun-heading" hidden>
+          <div class="sight-head"><h2 id="sun-heading"><svg><use href="#i-sun"/></svg> Sun and shadows</h2><button class="btn icon-btn" type="button" data-sun="close" aria-label="Close sun and shadows" title="Close"><svg><use href="#i-close"/></svg></button></div>
+          <p class="sight-hint" data-sun="hint">Click the map to place the point.</p>
+          <div class="sight-fields">
+            <label>Date<input type="date" data-sun="date" required></label>
+            <label>Time<input type="time" data-sun="time" step="60" required></label>
+            <label title="The clock's offset from UTC, such as -05:00 or +05:30">UTC offset<input type="text" data-sun="offset" value="+00:00" maxlength="6" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <input class="sun-slider" type="range" data-sun="slider" min="0" max="1439" step="1" value="720" aria-label="Time of day">
+          <p class="sight-note sun-source" data-sun="source" hidden></p>
+          <dl class="sun-readout" data-sun="readout" aria-live="polite"></dl>
+          <div class="sight-fields sun-height">
+            <label>Object height<span><input type="number" data-sun="height" min="0" max="10000" step="0.1" value="10" inputmode="decimal"> m</span></label>
+          </div>
+          <div class="sight-actions">
+            <button class="btn" type="button" data-sun="center">Point at center</button>
+            <button class="btn" type="button" data-sun="now">Now</button>
+            <button class="btn" type="button" data-sun="photo" hidden>Photo time</button>
+          </div>
+          <p class="sight-status" data-sun="status" role="status" hidden></p>
+          <details class="sun-inverse">
+            <summary>Find times from a shadow</summary>
+            <div class="sight-fields">
+              <label title="Direction the shadow points, in degrees clockwise from true north">Shadow bearing<span><input type="number" data-sun="bearing" min="0" max="360" step="0.5" inputmode="decimal"> °</span></label>
+              <label title="Object height divided by shadow length, if you can measure both">Height ÷ shadow<input type="number" data-sun="ratio" min="0" step="0.01" inputmode="decimal" placeholder="Optional"></label>
+              <div class="sun-find"><button class="btn" type="button" data-sun="find">Find times</button></div>
+            </div>
+            <div class="sun-matches" data-sun="matches" aria-live="polite"></div>
+          </details>
+          <p class="sight-note">Sun position from NOAA's solar calculator, good to about 0.01°. Hills, buildings and refraction near the horizon can move real sunrise, sunset and shadows, so treat a match as a lead, not proof.</p>
         </section>
         <div class="wayback-bar" id="wayback-bar" hidden>
           <label for="wayback-release">Imagery release</label>

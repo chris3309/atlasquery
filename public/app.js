@@ -12,6 +12,7 @@ import { createPhotoInput } from './photo-input.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
+import { createSunTool } from './sun-tool.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
 import { anySignal } from './signals.js';
 import { readGenerateResponse } from './api-response.js';
@@ -86,6 +87,11 @@ L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
+// One map tool at a time, since both place points with map clicks.
+const sun = createSunTool({ map, toggle: byId('sun-toggle'), panel: byId('sun-panel'), photo: () => photoInput.get()?.metadata, onActivate: () => sight.close() });
+byId('sight-toggle').addEventListener('click', () => {
+  if (sight.active) sun.close();
+});
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -348,6 +354,7 @@ function updateComposer() {
 
 function photoChanged(photo) {
   updateComposer();
+  sun.photoChanged();
   const metadata = photo?.metadata ?? null;
   const dated = applyPhotoDate(metadata?.taken);
   showPhotoMetadata(metadata);
