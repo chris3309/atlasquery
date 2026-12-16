@@ -4,6 +4,8 @@ import { compareResults, countTotal, describeComparison, historyTimestamp, withH
 import { compileQueryPlan } from '../public/query-plan.js';
 import { prepareOverpassRequest } from '../public/query.js';
 
+// The latest date allowed is the viewer's own day, so these checks run on UTC days.
+process.env.TZ = 'UTC';
 const today = new Date('2026-12-15T12:00:00Z');
 
 test('reads a date from the date picker as midnight UTC', () => {
