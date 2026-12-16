@@ -289,6 +289,33 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 @media(prefers-reduced-motion:reduce){.minimap-frame,.minimap.is-expanded .minimap-frame,.minimap-toggle,.minimap-view{transition:none}.minimap.is-expanded .minimap-frame::before{animation:none}}
 .atlas-marker{filter:drop-shadow(0 0 4px #52e9c773)}
 .atlas-marker:focus-visible{outline:2px solid #f2fffc}
+/* Result pins (pin-layer.js): glow canvases, hover tooltip and color legend. Other tools' shapes keep their clicks while empty map passes through to the results canvas. */
+#map .leaflet-overlay-pane>svg{pointer-events:none}
+.atlas-pins{pointer-events:none}
+.atlas-pin-tip.leaflet-tooltip{padding:5px 9px;border:1px solid #2f5c54;border-radius:7px;background:#121b22f2;color:var(--text);box-shadow:0 0 0 1px #5ce4c81f,0 0 16px #5ce4c838,0 4px 14px #05090b66;font:.78rem/1.35 Inter,system-ui,sans-serif;white-space:nowrap;animation:atlas-pin-tip-in .18s cubic-bezier(.2,.8,.2,1)}
+.atlas-pin-tip.leaflet-tooltip-top::before{border-top-color:#2f5c54}
+.atlas-pin-tip-body{display:grid;grid-template-columns:auto auto;align-items:center;column-gap:7px}
+.atlas-pin-tip-dot{width:8px;height:8px;border-radius:50%}
+.atlas-pin-tip-name{max-width:260px;overflow:hidden;text-overflow:ellipsis;font-weight:650}
+.atlas-pin-tip-tag{grid-column:2;max-width:260px;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font:.7rem var(--mono)}
+/* While measure, sun or line of sight places points with map clicks, the results canvas lets clicks through to the tool, as the tools expect of result shapes. */
+#map.measure-active .leaflet-atlas-results-pane canvas,#map.sun-active .leaflet-atlas-results-pane canvas,#map.sight-active .leaflet-atlas-results-pane canvas{pointer-events:none}
+/* The legend sits left of the .map-controls column (right 16px + 36px wide, 12px + 36px on phones), which runs the full map height on phones. */
+#map .leaflet-right .pin-legend{margin-right:60px}
+@media(max-width:700px){#map .leaflet-right .pin-legend{margin-right:56px}}
+.pin-legend{min-width:150px;padding:5px 9px 6px;border:1px solid #44535b;border-radius:7px;background:#152028e6;color:#dae5ed;font-size:.72rem;box-shadow:0 0 14px #5ce4c81f,0 2px 10px #05090b40}
+.pin-legend-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:24px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:620;cursor:pointer}
+.pin-legend-toggle::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
+.pin-legend-toggle[aria-expanded=false]::after{transform:translateY(2px) rotate(-135deg)}
+.pin-legend-list{display:grid;gap:4px;margin-top:4px}
+.pin-legend-row{display:grid;grid-template-columns:12px minmax(0,1fr) auto;align-items:center;gap:7px}
+.pin-legend-swatch{width:9px;height:9px;border-radius:50%;background:var(--pin-color);box-shadow:0 0 6px var(--pin-color)}
+.pin-legend-swatch.is-dashed{background:transparent;border:1.5px dashed var(--pin-color);box-shadow:none}
+.pin-legend-count{color:#a7bfcb;font-variant-numeric:tabular-nums}
+.pin-legend-bar{height:7px;margin-top:4px;border-radius:4px;background:linear-gradient(90deg,var(--pin-from),var(--pin-to));box-shadow:0 0 8px #5ce4c840}
+.pin-legend-scale{display:flex;justify-content:space-between;margin-top:3px;color:#a7bfcb}
+@keyframes atlas-pin-tip-in{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.atlas-pin-tip.leaflet-tooltip{animation:none}.pin-legend-toggle::after{transition:none}}
 /* Results heatmap: glowing density under the markers, which dim but stay clickable */
 #heat-toggle[aria-pressed=true]{color:#ffb347;background:radial-gradient(circle at 50% 60%,#ff6a1f40,transparent 70%)}
 #heat-toggle[aria-pressed=true] svg{filter:drop-shadow(0 0 4px #ff8a2bb3)}

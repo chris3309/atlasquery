@@ -43,6 +43,7 @@ import { createMarkerClusters } from './marker-clusters.js';
 import { createMinimap } from './minimap-view.js';
 import { createTerrain3d } from './terrain-3d.js';
 import { createTimeline } from './timeline-scrubber.js';
+import { createPinLayer } from './pin-layer.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -152,6 +153,7 @@ const terrain3d = createTerrain3d({ map, toggle: byId('terrain-3d-toggle'), cont
   basemap: () => ({ name: basemap, tiles: [waybackLayer, gibsTiles, satellite, raster].find(layer => layer && map.hasLayer(layer)) ?? null }) });
 // The timeline along the bottom of the map sets the same time machine fields as the sidebar; it never runs a query.
 const timeline = createTimeline({ root: byId('timeline'), toggle: byId('timeline-toggle'), mode: historyMode, date: historyDate, onChange: () => updateTimeMachine(), releases: () => waybackReleases, loadReleases: () => loadWayback(), formatDay });
+const pins = createPinLayer({ map });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -1206,6 +1208,7 @@ function changeNote(change) {
 
 function selectResult(key, move) {
   selected = key;
+  pins.select(key);
   renderRows();
   const layer = layers.get(key);
   if (move && layer) {
@@ -1216,22 +1219,6 @@ function selectResult(key, move) {
     const moved = map.getBounds().pad(-0.1).contains(center) ? Promise.resolve(true) : camera.moveTo({ center }, { label: item ? featureName(item) : '' });
     moved.then(arrived => arrived && selected === key && layer.openPopup());
   }
-}
-
-const lineStyle = { color: '#5debce', weight: 2.4, fillColor: '#50cdb0', fillOpacity: .24 };
-const pointStyle = {
-  color: '#aff9e9', fillColor: '#53e0bf', fillOpacity: .92, weight: 1, radius: 4.4, className: 'atlas-marker'
-};
-const changeColors = { added: '#7be38f', removed: '#ff7a6b', changed: '#ffc857', unchanged: '#8aa0ad' };
-
-function changeStyles(change) {
-  if (!change) return { line: lineStyle, point: pointStyle };
-  const color = changeColors[change];
-  const faint = change === 'unchanged';
-  return {
-    line: { ...lineStyle, color, fillColor: color, fillOpacity: faint ? .06 : .2, opacity: faint ? .55 : 1, dashArray: change === 'removed' ? '5 5' : null },
-    point: { ...pointStyle, color: '#0f1419', fillColor: color, fillOpacity: faint ? .55 : .95 }
-  };
 }
 
 function updateResults(next, label, scores = new Map(), changes = new Map()) {
@@ -1263,6 +1250,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   }
   overlay.clearLayers();
   layers.clear();
+  pins.clear();
   selected = null;
   page = 0;
   sortState = null;
@@ -1271,10 +1259,10 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
     const original = index.get(feature.id);
     const change = changes.get(feature.id);
     if (change) feature.properties.change = change;
-    const style = changeStyles(change);
+    const look = { change, score: scores.get(feature.id), ranked: scores.size > 0 };
     const layer = L.geoJSON(feature, {
-      style: style.line,
-      pointToLayer: (_, latlng) => L.circleMarker(latlng, style.point)
+      style: pins.shapeStyle(look),
+      pointToLayer: (_, latlng) => L.circleMarker(latlng, pins.hitStyle)
     });
     const children = layer.getLayers();
     if (!children.length) continue;
@@ -1284,7 +1272,9 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
     target.on('click', () => selectResult(feature.id, false));
     overlay.addLayer(target);
     layers.set(feature.id, target);
+    pins.track(feature.id, target, look, { title: featureName(original), detail: mainTag(original) === '—' ? '' : mainTag(original) });
   }
+  pins.reveal();
   byId('result-count').textContent = countedFeatures(payload).toLocaleString();
   byId('source-label').textContent = label;
   byId('export').disabled = !features.length;
