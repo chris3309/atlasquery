@@ -16,6 +16,7 @@ import { createSightTool } from './sight.js';
 import { createSunTool } from './sun-tool.js';
 import { createMeasureTool } from './measure-tool.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
+import { ariaSort, nextSort, shownSummary, sortRows } from './table-sort.js';
 import { anySignal } from './signals.js';
 import { readGenerateResponse, readPhotoResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
@@ -47,6 +48,7 @@ let changeMarks = new Map();
 let comparisonDay = '';
 let selected = null;
 let page = 0;
+let sortState = null;
 let controller = null;
 let aiMode = 'Templates';
 let toastTimer;
@@ -1184,6 +1186,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   layers.clear();
   selected = null;
   page = 0;
+  sortState = null;
   byId('filter-results').value = '';
   for (const feature of features) {
     const original = index.get(feature.id);
@@ -1222,14 +1225,45 @@ function sightChanged() {
   sight.summarize(elements.filter(item => item.id != null).map(resultPoint).filter(Boolean));
 }
 
+// What each sortable column sorts by. Unnamed results and blank cells sort last.
+function sortColumns(showSight) {
+  const columns = {
+    name: item => item.tags?.name || item.tags?.['name:en'] || null,
+    tag: item => mainTag(item) === '—' ? null : mainTag(item),
+    element: item => item.type,
+    coordinates: item => coordinates(item)
+  };
+  if (changeMarks.size) columns.change = item => changeLabels[changeMarks.get(keyFor(item))];
+  if (clueScores.size) columns.score = item => clueScores.get(keyFor(item));
+  if (showSight) columns.sight = item => {
+    const coord = coordinates(item);
+    const inView = coord ? sight.visibility({ lat: coord[0], lon: coord[1] }) : null;
+    return inView == null ? null : inView ? 'Yes' : 'No';
+  };
+  return columns;
+}
+
+function tableOrder(showSight = sight.hasViewshed()) {
+  return sortRows(elements, sortState, sortColumns(showSight));
+}
+
+function showSortHeaders() {
+  for (const button of byId('result-head').querySelectorAll('button[data-sort]')) {
+    const value = ariaSort(sortState, button.dataset.sort);
+    if (value === 'none') button.parentElement.removeAttribute('aria-sort');
+    else button.parentElement.setAttribute('aria-sort', value);
+  }
+}
+
 function renderRows() {
   const filter = byId('filter-results').value.trim();
   const terms = parseResultFilter(filter);
-  const filtered = terms.length ? elements.filter(item =>
-    matchesResultFilter(item, terms, { name: featureName, tag: mainTag })
-  ) : elements;
-  const offset = page * pageSize;
   const showSight = sight.hasViewshed();
+  const ordered = tableOrder(showSight);
+  const filtered = terms.length ? ordered.filter(item =>
+    matchesResultFilter(item, terms, { name: featureName, tag: mainTag })
+  ) : ordered;
+  const offset = page * pageSize;
   byId('sight-heading-column').hidden = !showSight;
   const rows = filtered.slice(offset, offset + pageSize).map(item => {
     const key = keyFor(item);
@@ -1277,6 +1311,10 @@ function renderRows() {
     : '0 results';
   byId('previous').disabled = page === 0;
   byId('next').disabled = offset + pageSize >= filtered.length;
+  const shown = byId('filter-count');
+  shown.textContent = shownSummary(filtered.length, elements.length);
+  shown.hidden = !shown.textContent;
+  showSortHeaders();
 }
 
 function emptyCell(state) {
@@ -1340,7 +1378,7 @@ function exportResults() {
 }
 
 function exportCsv() {
-  const { csv, count } = resultsToCsv(elements, { name: featureName, tag: mainTag, coordinates, scores: clueScores, changes: changeMarks, changeLabels });
+  const { csv, count } = resultsToCsv(tableOrder(), { name: featureName, tag: mainTag, coordinates, scores: clueScores, changes: changeMarks, changeLabels });
   if (!count) return;
   // The byte order mark lets spreadsheet apps read names with accents as UTF-8.
   const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
@@ -1628,6 +1666,13 @@ document.querySelector('[role="tablist"]').addEventListener('keydown', event => 
 byId('previous').addEventListener('click', () => { page--; renderRows(); });
 byId('next').addEventListener('click', () => { page++; renderRows(); });
 byId('filter-results').addEventListener('input', () => { page = 0; renderRows(); });
+byId('result-head').addEventListener('click', event => {
+  const button = event.target.closest('button[data-sort]');
+  if (!button) return;
+  sortState = nextSort(sortState, button.dataset.sort);
+  page = 0;
+  renderRows();
+});
 byId('help-button').addEventListener('click', () => showDialog('Using Atlas Query', byId('help-content').content.cloneNode(true)));
 byId('history-button').addEventListener('click', showHistory);
 createCommandPalette({ dialog: byId('command-palette'), button: byId('palette-button'), isBlocked: () => byId('dialog').open });
