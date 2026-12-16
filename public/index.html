@@ -46,6 +46,7 @@
     <symbol id="i-close" viewBox="0 0 24 24"><path d="m6 6 12 12m0-12L6 18"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 5 5"/></symbol>
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6m2 4.4a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4"/></symbol>
+    <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Zm3.5-3.5 2 2M10 10l3 3m.5-6.5 2 2"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
   </svg>
@@ -160,6 +161,7 @@
           </details>
           <div class="map-group"><button id="fire-toggle" type="button" title="Fire hotspots (NASA FIRMS)" aria-label="Fire hotspots" aria-pressed="false" aria-controls="fire-bar"><svg><use href="#i-flame"/></svg></button></div>
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
+          <div class="map-group"><button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg></button></div>
         </div>
         <section class="sight-panel" id="sight-panel" aria-labelledby="sight-heading" hidden>
           <div class="sight-head"><h2 id="sight-heading"><svg><use href="#i-eye"/></svg> Line of sight</h2><button class="btn icon-btn" type="button" data-sight="close" aria-label="Close line of sight" title="Close"><svg><use href="#i-close"/></svg></button></div>
@@ -182,6 +184,25 @@
           <p class="sight-status" data-sight="status" role="status" hidden></p>
           <div class="sight-profile" data-sight="profile" aria-live="polite" hidden></div>
           <p class="sight-note" data-sight="note">Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction. Buildings and trees are not modeled.</p>
+        </section>
+        <section class="sight-panel measure-panel" id="measure-panel" aria-labelledby="measure-heading" hidden>
+          <div class="sight-head"><h2 id="measure-heading"><svg><use href="#i-ruler"/></svg> Measure</h2><button class="btn icon-btn" type="button" data-measure="close" aria-label="Close measure" title="Close"><svg><use href="#i-close"/></svg></button></div>
+          <p class="sight-hint" data-measure="hint"></p>
+          <fieldset class="sight-model" data-measure="units">
+            <legend>Units</legend>
+            <label title="Meters, kilometers, hectares and square kilometers"><input type="radio" name="measure-units" value="metric" checked> Metric</label>
+            <label title="Feet, miles, acres and square miles"><input type="radio" name="measure-units" value="imperial"> Imperial</label>
+          </fieldset>
+          <dl class="measure-stats" data-measure="stats" aria-live="polite"></dl>
+          <ol class="measure-legs" data-measure="legs" aria-label="Legs" hidden></ol>
+          <label class="measure-close"><input type="checkbox" data-measure="closed" disabled> Close the shape to show its area</label>
+          <div class="sight-actions">
+            <button class="btn" type="button" data-measure="finish" disabled>Finish</button>
+            <button class="btn" type="button" data-measure="undo" disabled>Undo point</button>
+            <button class="btn" type="button" data-measure="copy" disabled title="Copy the measurement, its legs and points as text">Copy</button>
+            <button class="btn" type="button" data-measure="clear" disabled>Clear</button>
+          </div>
+          <p class="sight-note">Geodesic distances and bearings on the WGS84 ellipsoid; bearings are from true north. Drag a point to move it. Enter finishes, Backspace removes the last point, and Escape clears.</p>
         </section>
         <div class="wayback-bar" id="wayback-bar" hidden>
           <label for="wayback-release">Imagery release</label>
@@ -242,6 +263,7 @@
       <li><strong>Share a search.</strong> The link button above the query editor copies a link with the query and map view. Opening it loads the query for review, and the search runs only when you select Run query.</li>
       <li><strong>Go back in time.</strong> Set Time machine under the query editor to search OpenStreetMap as it was on a past date since September 2012, or to compare that date with today. Results are marked Added, Gone, Changed, or Same, and gone features are drawn as they were.</li>
       <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks (a photo's own GPS position and capture date, when it has them, are read in the browser, pinned on the map and filled into the time machine), describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
+      <li><strong>Measure distance and area.</strong> Select the ruler button on the map and click to add points. Double-click or press Enter to finish, Backspace removes the last point, and Escape clears. Click the first point to close the shape and see its area.</li>
       <li><strong>Check line of sight.</strong> Select the eye button on the map, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts. Switch Heights to Surface to count buildings and trees, using the Copernicus surface model (30 m cells, so single buildings are blurred).</li>
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, or the results table as CSV for a spreadsheet.</li>
     </ol>
