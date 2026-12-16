@@ -14,6 +14,7 @@ export const paletteActions = [
   { id: 'basemap-light', title: 'Basemap: Light', group: 'Basemap', icon: 'i-layers', target: '[data-basemap="light"]', keywords: 'map style layer theme day' },
   { id: 'basemap-satellite', title: 'Basemap: Satellite', group: 'Basemap', icon: 'i-layers', target: '[data-basemap="satellite"]', keywords: 'map style layer imagery aerial' },
   { id: 'basemap-wayback', title: 'Basemap: Wayback', group: 'Basemap', icon: 'i-layers', target: '[data-basemap="wayback"]', keywords: 'map style layer esri imagery history dated' },
+  { id: 'terrain-3d', title: 'Open 3D terrain view', group: 'Map', icon: 'i-layers', target: '#terrain-3d-toggle', keywords: 'tilt pitch elevation relief mountains orbit' },
   { id: 'sight', title: 'Toggle line of sight', group: 'Map', icon: 'i-eye', target: '#sight-toggle', keywords: 'viewshed visibility terrain eye observer' },
   { id: 'fit', title: 'Fit results on map', group: 'Map', icon: 'i-target', target: '#fit-map', keywords: 'zoom bounds results' },
   { id: 'locate', title: 'Locate me', group: 'Map', icon: 'i-locate', target: '#locate-me', keywords: 'my location gps position where am i' },
