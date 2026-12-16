@@ -54,9 +54,9 @@ test('solar noon at Greenwich on the March 2024 equinox', () => {
   // Latitude complement, plus a small northern declination and refraction.
   near(times.noonElevation, 38.69, .05, 'noon elevation');
   near(sunPosition(times.noon, 51.4769, 0).azimuth, 180, .05, 'noon azimuth');
-  // Close to the published 06:02 and 18:14 for central London, 0.13° further west.
-  assert.equal(formatClock(times.sunrise, 0), '06:01');
-  assert.equal(formatClock(times.sunset, 0), '18:13');
+  // The published 06:02 and 18:14 for central London, 0.13° further west, to the nearest minute.
+  assert.equal(formatClock(times.sunrise, 0), '06:02');
+  assert.equal(formatClock(times.sunset, 0), '18:14');
 });
 
 test('solar noon in St. Louis on the September 2024 equinox, on daylight time', () => {
@@ -75,9 +75,9 @@ test('the sun is in the north at noon in the southern hemisphere', () => {
   const noon = sunPosition(times.noon, -33.8688, 151.2093);
   near(Math.abs(angleDifference(noon.azimuth, 0)), 0, .05, 'noon azimuth');
   near(noon.elevation, 90 - 33.8688 - 23.44, .1, 'noon elevation');
-  // Sydney's winter solstice: sunrise about 07:00, sunset about 16:53.
+  // Sydney's winter solstice: sunrise about 07:00, sunset about 16:54 (16:53:56 to the second).
   assert.equal(formatClock(times.sunrise, 600), '07:00');
-  assert.equal(formatClock(times.sunset, 600), '16:53');
+  assert.equal(formatClock(times.sunset, 600), '16:54');
   const morning = sunPosition(times.noon - 3 * 3600000, -33.8688, 151.2093);
   assert.ok(morning.azimuth > 0 && morning.azimuth < 90, `morning sun in the northeast, got ${morning.azimuth}`);
   // So a shadow points roughly south at noon.
