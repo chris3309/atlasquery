@@ -164,6 +164,7 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 .map-controls button,.map-layer-picker summary{display:grid;place-items:center;width:34px;height:34px;border:0;color:#d0dfe9;background:transparent}
 .map-controls button+button{border-top:1px solid #44535b}
 .map-controls button[aria-pressed=true]{color:var(--accent)}
+@media(max-width:700px){.map-controls{display:flex;flex-direction:column;flex-wrap:wrap-reverse;align-content:flex-start;align-items:flex-end;max-height:calc(100% - 24px);width:calc(100% - 24px);pointer-events:none}.map-controls>*{pointer-events:auto}.map-controls .map-layer-options{top:auto;right:calc(100% + 7px);bottom:0}.map-panel .wayback-bar{max-width:calc(100% - 112px)}.wayback-bar label{flex:none}.wayback-bar select{min-width:0}}
 .map-layer-picker{position:relative;overflow:visible}
 .map-layer-picker summary{cursor:pointer;list-style:none;border-radius:6px}
 .map-layer-picker summary::-webkit-details-marker{display:none}
