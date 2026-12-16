@@ -377,6 +377,7 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
     get active() {
       return active;
     },
+    close: () => setActive(false),
     setActive,
     hasViewshed: () => Boolean(view),
     // What hides a point in the current model, for popups and table titles.

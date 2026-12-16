@@ -69,6 +69,16 @@ Switch **Heights** to **Surface** to use the [Copernicus DEM](https://registry.o
 
 Surface data: Copernicus DEM © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018, provided under COPERNICUS by the European Union and ESA.
 
+## Sun and shadows
+
+Select the sun button on the map to work out when a photo could have been taken from its shadows. Set the date, time and UTC offset, then click the map to place the point, or use **Point at center**. When a photo with a capture time is loaded, the tool starts from that time and offset, and from its GPS position if it has one; otherwise it starts now at the map center. **Photo time** returns to the photo's time and **Now** to the current time. A photo that recorded no UTC offset keeps its clock time with this browser's offset, so set the offset for where it was taken.
+
+The panel shows the sun's azimuth and elevation, and sunrise, solar noon and sunset for that day, or that the sun stays up or down all day near the poles. On the map, an arrow points toward the sun and a line points along the shadow, scaled to the **Object height** (shadow length = height ÷ tan(elevation)). With the sun below the horizon there is no shadow and the panel says so. Drag the slider to scrub through the day; its bright band is daylight.
+
+**Find times from a shadow** works the other way: enter the bearing a shadow points, in degrees clockwise from true north, and optionally the object's height divided by its shadow length. It lists each time that day when a vertical object's shadow points within 1° of that bearing, with the sun's elevation then, and whether the elevation fits the ratio (within 2°). Select a time to show it.
+
+The sun's position comes from NOAA's solar calculator algorithm, computed in the browser (`public/sun.js`), which is accurate to about 0.01° for dates between 1800 and 2100. Real shadows are less exact: refraction near the horizon varies with the weather, hills and buildings hide the sun before the calculated sunset, sloping ground stretches shadows, and a bearing measured from a photo carries the error of the map and the photo's perspective. Treat a matching time as a lead, not proof.
+
 ## Time machine
 
 Set **Time machine** under the query editor to search OpenStreetMap as it was on a past date. Choose **As of a past date** to run the query against the map on that day, or **Changes since a date** to run it for that day and for today and compare the two. Any query works, including generated queries and clue searches, and the date applies from midnight UTC. Today's date in your own time zone can be chosen even while it is still the day before in UTC.
@@ -84,4 +94,4 @@ Added and Gone results come first in the table, and the GeoJSON export adds a `c
 
 History searches use OpenStreetMap's history on the [Overpass API](https://overpass-api.de/) main instance, which goes back to September 13, 2012, when OpenStreetMap moved to its current license. With the Automatic server setting, time machine searches go to overpass-api.de, and **Full history · overpass-api.de** is also in the server list. Other servers may not keep history. A comparison runs two searches, so it takes about twice as long. A named administrative area is found by its boundary today, and the dated search uses that same boundary as it was on the date, so a boundary that did not exist yet returns no results. Shared links and query history keep the query but not the time machine date.
 
-`npm test` runs the query compiler, Overpass response, and terrain model regression checks. `npm run build` creates the Cloudflare Worker bundle used by Sites.
+`npm test` runs the query compiler, Overpass response, terrain model, and sun position regression checks. `npm run build` creates the Cloudflare Worker bundle used by Sites.
