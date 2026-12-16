@@ -36,6 +36,7 @@
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
     <symbol id="i-hud" viewBox="0 0 24 24"><path d="M4 9V5h4m8 0h4v4m0 6v4h-4m-8 0H4v-4"/><circle cx="12" cy="12" r="2.5"/><path d="M12 7v2m0 6v2m-5-5h2m6 0h2"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
+    <symbol id="i-radar" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7a5 5 0 1 0 5 5"/><path d="M12 12 18.4 5.6"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-locate" viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L13.5 21 21 3Z"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-3 5-3 8a6 6 0 0 0 6 6Zm0 0a2.5 2.5 0 0 0 2.5-2.5c0-1.5-1-2.5-2.5-4-1.5 1.5-2.5 2.5-2.5 4A2.5 2.5 0 0 0 12 21Z"/></symbol>
     <symbol id="i-heat" viewBox="0 0 24 24"><path d="M4.2 13.6c-.6-4.6 2.8-9 7.6-9.3 4.5-.3 8.3 2.6 8.2 6.7-.1 3.1-2.2 4.3-2.6 6.7-.4 2.6-2.9 3.9-5.7 3.6-4-.4-7-3.5-7.5-7.7Z"/><path d="M8.3 13.1c-.2-2.5 1.6-4.6 4-4.7 2.2-.1 3.9 1.3 3.8 3.3-.1 1.6-1.2 2.3-1.4 3.5-.2 1.3-1.5 2-2.8 1.8-1.9-.2-3.4-1.8-3.6-3.9Z"/><circle cx="12.2" cy="12.6" r="1.2" fill="currentColor"/><circle cx="20.4" cy="4" r=".5" fill="currentColor"/><circle cx="3.8" cy="20.3" r=".5" fill="currentColor"/></symbol>
@@ -192,6 +193,7 @@
           <div class="map-group"><button id="compare-toggle" type="button" title="Compare imagery side by side" aria-label="Compare imagery" aria-pressed="false" aria-controls="compare"><svg><use href="#i-compare"/></svg></button></div>
           <div class="map-group"><button id="terrain-3d-toggle" class="terrain-3d-toggle" type="button" title="3D terrain view" aria-label="3D terrain view" aria-pressed="false" aria-controls="terrain-3d">3D</button></div>
           <div class="map-group"><button id="fire-toggle" type="button" title="Fire hotspots (NASA FIRMS)" aria-label="Fire hotspots" aria-pressed="false" aria-controls="fire-bar"><svg><use href="#i-flame"/></svg></button></div>
+          <div class="map-group"><button id="radar-toggle" type="button" title="Turn off the radar sweep while searching" aria-label="Radar sweep while searching" aria-pressed="true"><svg><use href="#i-radar"/></svg></button></div>
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
           <div class="map-group"><button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg></button></div>
           <div class="map-group"><button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg></button></div>

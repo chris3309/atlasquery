@@ -273,6 +273,9 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 @keyframes atlas-heat-in{from{opacity:0}to{opacity:1}}
 @keyframes atlas-heat-breathe{from{opacity:1}to{opacity:.8}}
 @media(prefers-reduced-motion:reduce){.atlas-heat{animation:none}}
+/* Radar sweep while a query runs: a canvas in its own pane that never takes clicks */
+.atlas-radar{pointer-events:none}
+#radar-toggle[aria-pressed=true] svg{filter:drop-shadow(0 0 4px #5ce4c880)}
 /* Result clusters: round glass badges sized by count, with a teal arc for the best-fit or Added share */
 #cluster-toggle[aria-pressed=true] svg{filter:drop-shadow(0 0 4px #5ce4c899)}
 .cluster-icon{background:none;border:0;border-radius:50%}
