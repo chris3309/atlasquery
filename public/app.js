@@ -21,6 +21,7 @@ import { readGenerateResponse, readPhotoResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { createCommandPalette } from './command-palette.js';
 import { home, isNearHome } from './home.js';
+import { createCinematicCamera } from './cinematic-camera.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
 import { compileWorldQuery } from './world-search.js';
 import { describeWorldRun, readWorldReply } from './world-client.js';
@@ -97,6 +98,8 @@ const overlay = L.featureGroup().addTo(map);
 const photoPinLayer = L.layerGroup().addTo(map);
 L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 createCoordinateHud({ map, element: byId('coord-hud') });
+// Far jumps the app makes (results, fit, photo regions, your location) fly there; see cinematic-camera.js.
+const camera = createCinematicCamera({ map, panel: mapPanel, toggle: byId('cinema-toggle') });
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
@@ -496,7 +499,7 @@ function showPhotoMetadata(metadata) {
 
 function showPhotoLocation(location) {
   const radius = Math.max(150, (location.accuracy ?? 0) * 3);
-  map.fitBounds(L.latLng(location.latitude, location.longitude).toBounds(radius * 2), { maxZoom: 17 });
+  camera.moveTo({ bounds: L.latLng(location.latitude, location.longitude).toBounds(radius * 2), maxZoom: 17 }, { label: 'Photo GPS position' });
 }
 
 // Fills the time machine with a photo's capture day, turning it on as of that day if it was off. Removing
@@ -551,8 +554,8 @@ async function showPhotoImagery() {
     : `Showing Esri imagery released ${formatDay(release.day)}, the newest release on or before the photo.`);
 }
 
-function showLocation({ latitude, longitude, radius_km: radius }) {
-  map.fitBounds(L.latLng(latitude, longitude).toBounds(radius * 2000), { maxZoom: 15 });
+function showLocation({ latitude, longitude, radius_km: radius, place }) {
+  camera.moveTo({ bounds: L.latLng(latitude, longitude).toBounds(radius * 2000), maxZoom: 15 }, { label: place });
 }
 
 function showRegion(analysis) {
@@ -1133,8 +1136,10 @@ function selectResult(key, move) {
   const layer = layers.get(key);
   if (move && layer) {
     const center = layer.getLatLng ? layer.getLatLng() : layer.getBounds().getCenter();
-    if (!map.getBounds().pad(-0.1).contains(center)) map.panTo(center);
-    layer.openPopup();
+    const item = elements.find(entry => keyFor(entry) === key);
+    // A far flight opens the popup once it lands, since a popup's own pan would fight the flight.
+    const moved = map.getBounds().pad(-0.1).contains(center) ? Promise.resolve(true) : camera.moveTo({ center }, { label: item ? featureName(item) : '' });
+    moved.then(arrived => arrived && selected === key && layer.openPopup());
   }
 }
 
@@ -1559,8 +1564,8 @@ byId('zoom-in').addEventListener('click', () => map.zoomIn());
 byId('zoom-out').addEventListener('click', () => map.zoomOut());
 byId('fit-map').addEventListener('click', () => {
   const bounds = overlay.getBounds();
-  if (bounds.isValid()) map.fitBounds(bounds.pad(.12), { maxZoom: 16 });
-  else map.setView(home.center, home.zoom);
+  if (bounds.isValid()) camera.moveTo({ bounds: bounds.pad(.12), maxZoom: 16 }, { label: 'All results' });
+  else camera.moveTo({ center: home.center, zoom: home.zoom }, { label: home.label });
 });
 const locateButton = byId('locate-me');
 const locationLayer = L.layerGroup().addTo(map);
@@ -1573,7 +1578,7 @@ map.on('locationfound', ({ latlng, accuracy }) => {
   locationLayer.clearLayers();
   L.circle(latlng, { radius: accuracy, color: '#5ce4c8', weight: 1, fillOpacity: .08, interactive: false }).addTo(locationLayer);
   L.circleMarker(latlng, { radius: 6, color: '#0f1419', weight: 2, fillColor: '#5ce4c8', fillOpacity: 1, interactive: false }).addTo(locationLayer);
-  map.setView(latlng, zoomForAccuracy(accuracy));
+  camera.moveTo({ center: latlng, zoom: zoomForAccuracy(accuracy) }, { label: 'Your location' });
   toast(`Map moved to your location, accurate to about ${Math.round(accuracy).toLocaleString()} m`);
 });
 map.on('locationerror', ({ code }) => {

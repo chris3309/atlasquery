@@ -131,6 +131,34 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
   .map-panel:has(.atlas-satellite-tiles):has(.coord-hud:not([hidden]):not(.is-compact)) .view-button{bottom:122px}
 }
 @media(prefers-reduced-motion:reduce){.coord-hud-bar{transition:none}}
+/* Cinematic camera: vignette, letterbox bars, a center reticle and a HUD while the map flies; a ring where it lands. */
+.flight-overlay{position:absolute;inset:0;z-index:1;pointer-events:none;overflow:hidden;opacity:0;background:radial-gradient(ellipse at center,transparent 50%,#05090b4d 76%,#05090bb3 100%);transition:opacity .45s cubic-bezier(.2,.8,.2,1)}
+.flight-overlay.is-active{opacity:1}
+.flight-overlay::after{content:'';position:absolute;left:50%;top:50%;width:48px;height:48px;margin:-24px;border:1px solid #5ce4c866;border-radius:50%;box-shadow:0 0 18px #5ce4c833,inset 0 0 12px #5ce4c81f;transform:scale(.55);transition:transform .6s cubic-bezier(.2,.8,.2,1)}
+.flight-overlay.is-active::after{transform:none}
+.flight-bar{position:absolute;left:0;right:0;height:clamp(10px,5%,30px);background:#05090bc2;transition:transform .5s cubic-bezier(.2,.8,.2,1)}
+.flight-bar-top{top:0;transform:translateY(-100%);box-shadow:0 1px 0 #5ce4c838,0 4px 16px #5ce4c814}
+.flight-bar-bottom{bottom:0;transform:translateY(100%);box-shadow:0 -1px 0 #5ce4c838,0 -4px 16px #5ce4c814}
+.flight-overlay.is-active .flight-bar{transform:none}
+.flight-hud{position:absolute;z-index:3;right:16px;bottom:64px;width:min(250px,calc(100% - 32px));display:grid;gap:3px;padding:8px 10px 9px;border:1px solid #2f6a60;border-radius:7px;background:repeating-linear-gradient(180deg,#5ce4c80a 0 1px,transparent 1px 3px),#0c161bed;color:#cdfcf0;font-family:var(--mono);font-size:.75rem;font-variant-numeric:tabular-nums;box-shadow:inset 0 0 0 1px #5ce4c80f,0 0 18px #5ce4c826,0 2px 10px #05090b40;pointer-events:none;opacity:0;transform:translateY(8px);transition:opacity .3s cubic-bezier(.2,.8,.2,1),transform .45s cubic-bezier(.2,.8,.2,1)}
+.flight-hud.is-active{opacity:1;transform:none}
+.flight-hud::before,.flight-hud::after{content:'';position:absolute;width:9px;height:9px;pointer-events:none;border:0 solid var(--accent)}
+.flight-hud::before{top:-1px;right:-1px;border-width:2px 2px 0 0;border-top-right-radius:7px}
+.flight-hud::after{bottom:-1px;left:-1px;border-width:0 0 2px 2px;border-bottom-left-radius:7px}
+.flight-hud-head{display:flex;align-items:center;gap:8px}
+.flight-hud-tag{padding:1px 5px;border-radius:3px;background:var(--accent);color:#08201b;font-size:.64rem;font-weight:700;letter-spacing:.1em}
+.flight-hud-track{flex:1;height:2px;border-radius:2px;background:#5ce4c826;overflow:hidden}
+.flight-hud-progress{display:block;height:100%;background:var(--accent);box-shadow:0 0 8px #5ce4c8;transform:scaleX(0);transform-origin:left}
+.flight-hud-name{margin:3px 0 2px;color:#e6fff9;font-family:Inter,system-ui,sans-serif;font-size:.84rem;font-weight:640;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 8px #5ce4c84d}
+.flight-hud-row{display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.flight-hud-key{color:#8fc1b6;font-size:.66rem;letter-spacing:.1em}
+.flight-hud-value{color:#e6fff9;white-space:pre;text-shadow:0 0 7px #5ce4c86b}
+.flight-ring{pointer-events:none}
+.flight-ring span{position:absolute;left:-28px;top:-28px;width:56px;height:56px;border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 14px #5ce4c899,inset 0 0 10px #5ce4c84d;opacity:0;animation:atlas-flight-ring .9s cubic-bezier(.2,.8,.2,1) forwards}
+.flight-ring span+span{animation-delay:.22s}
+@keyframes atlas-flight-ring{0%{opacity:.95;transform:scale(.25)}100%{opacity:0;transform:scale(1.5)}}
+@media(max-width:700px){.flight-hud{right:58px;bottom:52px;width:min(230px,calc(100% - 74px))}}
+@media(prefers-reduced-motion:reduce){.flight-overlay,.flight-hud,.flight-ring{display:none}}
 .map-controls{position:absolute;top:16px;right:16px;display:grid;gap:8px;z-index:2}
 .map-group{border:1px solid #44535b;border-radius:7px;background:#152028f1;box-shadow:0 2px 10px #05090b40;overflow:hidden}
 .map-controls button,.map-layer-picker summary{display:grid;place-items:center;width:34px;height:34px;border:0;color:#d0dfe9;background:transparent}
