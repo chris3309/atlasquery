@@ -16,6 +16,7 @@ export const paletteActions = [
   { id: 'basemap-wayback', title: 'Basemap: Wayback', group: 'Basemap', icon: 'i-layers', target: '[data-basemap="wayback"]', keywords: 'map style layer esri imagery history dated' },
   { id: 'basemap-daily', title: 'Basemap: Daily satellite', group: 'Basemap', icon: 'i-layers', target: '[data-basemap="daily"]', keywords: 'map style layer nasa gibs modis viirs imagery day weather clouds snow smoke' },
   { id: 'sight', title: 'Toggle line of sight', group: 'Map', icon: 'i-eye', target: '#sight-toggle', keywords: 'viewshed visibility terrain eye observer' },
+  { id: 'goto', title: 'Go to coordinates', group: 'Map', icon: 'i-search', target: '#goto-toggle', keywords: 'jump navigate latitude longitude lat lng dms mgrs utm plus code google maps openstreetmap link paste' },
   { id: 'fire', title: 'Fire hotspots', group: 'Map', icon: 'i-flame', target: '#fire-toggle', keywords: 'wildfire burning nasa firms viirs modis thermal anomaly overlay' },
   { id: 'heat', title: 'Results heatmap', group: 'Map', icon: 'i-heat', target: '#heat-toggle', keywords: 'density clusters hotspots glow' },
   { id: 'measure', title: 'Measure distance and area', group: 'Map', icon: 'i-ruler', target: '#measure-toggle', keywords: 'ruler distance area length bearing perimeter' },
@@ -29,6 +30,8 @@ export const paletteActions = [
   { id: 'turbo', title: 'Open in Overpass Turbo', group: 'Share', icon: 'i-map', target: '#open-turbo', keywords: 'turbo overpass-turbo external new tab' },
   { id: 'export-geojson', title: 'Export GeoJSON', group: 'Export', icon: 'i-download', target: '#export', keywords: 'download features file json' },
   { id: 'export-csv', title: 'Export CSV', group: 'Export', icon: 'i-download', target: '#export-csv', keywords: 'download spreadsheet table excel file' },
+  { id: 'export-kml', title: 'Export KML', group: 'Export', icon: 'i-download', target: '#export-kml', keywords: 'download google earth placemarks xml file' },
+  { id: 'export-gpx', title: 'Export GPX', group: 'Export', icon: 'i-download', target: '#export-gpx', keywords: 'download gps garmin waypoints navigation xml file' },
   { id: 'theme', title: 'Toggle command center theme', group: 'App', icon: 'i-hud', target: '#theme-toggle', keywords: 'hud look style appearance glass dark mode' },
   { id: 'history', title: 'Open history', group: 'App', icon: 'i-history', target: '#history-button', keywords: 'recent past previous queries' },
   { id: 'help', title: 'Open help', group: 'App', icon: 'i-help', target: '#help-button', keywords: 'docs guide how to instructions' }

@@ -159,5 +159,6 @@ export function createResultsHeat({ map, toggle, points, notify = () => {} }) {
 
   toggle.addEventListener('click', () => set(!on, { announce: true }));
   set(savedPreference());
-  return { refresh, get on() { return on; } };
+  // set(on) is for a shared link: it changes the view without saving the preference.
+  return { refresh, set: next => set(Boolean(next)), get on() { return on; } };
 }
