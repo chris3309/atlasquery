@@ -49,7 +49,7 @@ function storedFormat() {
 }
 
 // A heads-up coordinate display in the map's lower-left corner. Devices without hover get a compact center readout.
-export function createCoordinateHud({ map, element: root }) {
+export function createCoordinateHud({ map, element: root, onPinChange = () => {} }) {
   if (!root || typeof L === 'undefined') return null;
   const hoverQuery = window.matchMedia?.('(any-hover: hover)');
   let format = storedFormat();
@@ -61,6 +61,7 @@ export function createCoordinateHud({ map, element: root }) {
 
   const readout = element('button', 'coord-hud-readout');
   readout.type = 'button';
+  readout.dataset.hud = 'format';
   const formatTag = element('span', 'coord-hud-tag');
   const sourceTag = element('span', 'coord-hud-source');
   const value = element('span', 'coord-hud-value');
@@ -68,6 +69,7 @@ export function createCoordinateHud({ map, element: root }) {
   readout.append(formatTag, sourceTag, value, hint);
   const copy = element('button', 'coord-hud-icon coord-hud-copy');
   copy.type = 'button';
+  copy.dataset.hud = 'copy';
   copy.append(icon('i-copy'));
   const clear = element('button', 'coord-hud-icon');
   clear.type = 'button';
@@ -128,6 +130,7 @@ export function createCoordinateHud({ map, element: root }) {
     if (pinMarker) pinMarker.remove();
     pinMarker = pin ? L.circleMarker(latlng, pinStyle).addTo(map) : null;
     schedule();
+    onPinChange(pin);
   }
 
   function announce(message) {
@@ -177,5 +180,5 @@ export function createCoordinateHud({ map, element: root }) {
 
   root.hidden = false;
   render();
-  return { setPin, render };
+  return { setPin, render, getPin: () => pin };
 }
