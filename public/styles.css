@@ -234,6 +234,7 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 .export{background:#1a242e;border-color:#35434f;color:#dae4ec;min-height:34px}
 .export:hover{background:#2a3946}
 .export-actions{display:flex;gap:8px}
+.export-small{padding-inline:9px}
 .results-tabs{height:39px;gap:14px;border-bottom:1px solid var(--border)}
 .results-tabs button{align-self:stretch;display:flex;align-items:center;gap:6px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font-size:.84rem;padding:0 5px}
 .results-tabs button:first-child{margin-left:-5px}

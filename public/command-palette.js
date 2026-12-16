@@ -30,6 +30,8 @@ export const paletteActions = [
   { id: 'turbo', title: 'Open in Overpass Turbo', group: 'Share', icon: 'i-map', target: '#open-turbo', keywords: 'turbo overpass-turbo external new tab' },
   { id: 'export-geojson', title: 'Export GeoJSON', group: 'Export', icon: 'i-download', target: '#export', keywords: 'download features file json' },
   { id: 'export-csv', title: 'Export CSV', group: 'Export', icon: 'i-download', target: '#export-csv', keywords: 'download spreadsheet table excel file' },
+  { id: 'export-kml', title: 'Export KML', group: 'Export', icon: 'i-download', target: '#export-kml', keywords: 'download google earth placemarks xml file' },
+  { id: 'export-gpx', title: 'Export GPX', group: 'Export', icon: 'i-download', target: '#export-gpx', keywords: 'download gps garmin waypoints navigation xml file' },
   { id: 'history', title: 'Open history', group: 'App', icon: 'i-history', target: '#history-button', keywords: 'recent past previous queries' },
   { id: 'help', title: 'Open help', group: 'App', icon: 'i-help', target: '#help-button', keywords: 'docs guide how to instructions' }
 ];

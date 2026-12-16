@@ -294,6 +294,8 @@
           <div class="results-title"><h2 id="results-heading">Results</h2><span id="result-count" class="count">0</span><span class="sample" id="source-label">Run a query to begin</span><span class="results-busy" id="results-busy" hidden><span class="spinner" aria-hidden="true"></span>Searching…</span></div>
           <div class="export-actions">
             <button class="btn export" id="export-csv" title="Download the results table as CSV"><svg><use href="#i-download"/></svg> CSV</button>
+            <button class="btn export export-small" id="export-kml" title="Download the results as KML for Google Earth">KML</button>
+            <button class="btn export export-small" id="export-gpx" title="Download the results as GPX waypoints for GPS apps">GPX</button>
             <button class="btn export" id="export"><svg><use href="#i-download"/></svg> Export GeoJSON</button>
           </div>
         </div>
@@ -330,7 +332,7 @@
       <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks (a photo's own GPS position and capture date, when it has them, are read in the browser, pinned on the map and filled into the time machine), describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
       <li><strong>Measure distance and area.</strong> Select the ruler button on the map and click to add points. Double-click or press Enter to finish, Backspace removes the last point, and Escape clears. Click the first point to close the shape and see its area.</li>
       <li><strong>Check line of sight.</strong> Select the eye button on the map, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts. Switch Heights to Surface to count buildings and trees, using the Copernicus surface model (30 m cells, so single buildings are blurred).</li>
-      <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, or the results table as CSV for a spreadsheet.</li>
+      <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, KML for Google Earth or GPX waypoints for GPS apps, or the results table as CSV for a spreadsheet.</li>
     </ol>
     <p>The assistant uses a configured OpenAI model, Chrome’s on-device model when available, or built-in templates for common OpenStreetMap features.</p>
     <p>Atlas Query opens on St. Louis, Missouri with the cafés example ready to run. Run a query to retrieve live results. You can change the Overpass server in the workspace footer, or open the query and map view in Overpass Turbo.</p>
