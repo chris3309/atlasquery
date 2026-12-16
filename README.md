@@ -89,6 +89,12 @@ The panel shows the sun's azimuth and elevation, and sunrise, solar noon and sun
 
 The sun's position comes from NOAA's solar calculator algorithm, computed in the browser (`public/sun.js`), which is accurate to about 0.01° for dates between 1800 and 2100. Real shadows are less exact: refraction near the horizon varies with the weather, hills and buildings hide the sun before the calculated sunset, sloping ground stretches shadows, and a bearing measured from a photo carries the error of the map and the photo's perspective. Treat a matching time as a lead, not proof.
 
+## Case board
+
+The **Case** panel at the bottom of the sidebar keeps the places that matter to an investigation across searches. Select **Pin to case** in a result’s popup to save it with its name, location, OSM element and main tag, or right-click the map to mark a point and select **Pin marked point** (**Pin map center** when nothing is marked). Each pin has a free-text note and a label: **Lead** (amber), **Confirmed** (green) or **Ruled out** (gray). Pins stay on the map in their label’s color whatever the results show. Select a pin’s name to fly to it, or a pin on the map to read its note; a deleted pin can be brought back with **Undo** for a few seconds. A result or spot that is already pinned is not added twice.
+
+The case is saved only in this browser’s storage, up to 500 pins, and nothing is sent anywhere. If the saved data can’t be read, the panel says so, keeps a copy of it in browser storage and starts empty. **Export** downloads the case as GeoJSON points with each pin’s note, label, creation time and OpenStreetMap link. **Import** adds the pins from such a file, skipping any already in the case; a file that isn’t a valid Atlas Query case export is refused as a whole.
+
 ## Time machine
 
 Set **Time machine** under the query editor to search OpenStreetMap as it was on a past date. Choose **As of a past date** to run the query against the map on that day, or **Changes since a date** to run it for that day and for today and compare the two. Any query works, including generated queries and clue searches, and the date applies from midnight UTC. Today's date in your own time zone can be chosen even while it is still the day before in UTC.
@@ -104,4 +110,4 @@ Added and Gone results come first in the table, and the GeoJSON export adds a `c
 
 History searches use OpenStreetMap's history on the [Overpass API](https://overpass-api.de/) main instance, which goes back to September 13, 2012, when OpenStreetMap moved to its current license. With the Automatic server setting, time machine searches go to overpass-api.de, and **Full history · overpass-api.de** is also in the server list. Other servers may not keep history. A comparison runs two searches, so it takes about twice as long. A named administrative area is found by its boundary today, and the dated search uses that same boundary as it was on the date, so a boundary that did not exist yet returns no results. Shared links and query history keep the query but not the time machine date.
 
-`npm test` runs the query compiler, Overpass response, QLever world search, terrain model, and sun position regression checks. `npm run build` creates the Cloudflare Worker bundle used by Sites.
+`npm test` runs the query compiler, Overpass response, QLever world search, terrain model, sun position and case board regression checks. `npm run build` creates the Cloudflare Worker bundle used by Sites.
