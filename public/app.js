@@ -6,10 +6,13 @@ import { buildShareHash, parseShareHash } from './share-link.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
+import { addHistoryEntry, canPin, clearUnpinned, filterHistory, historyEntryKey, historyStorageKey, legacyHistoryKey, loadHistory, relativeTime, removeHistoryEntry, serializeHistory, setHistoryPin } from './query-history.js';
 import { turboUrl } from './turbo-link.js';
 import { coordinateText, placeLinks } from './place-links.js';
 import { createCoordinateHud } from './coordinate-hud.js';
+import { createCaseBoard } from './case-panel.js';
 import { createPhotoInput } from './photo-input.js';
+import { createPhotoConsole } from './photo-console-view.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
@@ -38,7 +41,6 @@ const mapElement = byId('map');
 const mapPanel = mapElement.parentElement;
 const pageSize = 5;
 const servers = overpassServers;
-const historyKey = 'atlas-query-history-v1';
 
 let payload = null;
 let features = [];
@@ -73,6 +75,7 @@ let gibsTiles = null;
 const imageryHistories = new Map();
 const layers = new Map();
 const clueEditor = createClueEditor(byId('clue-panel'), updateCluePreview);
+const photoConsole = createPhotoConsole();
 const photoInput = createPhotoInput(byId('photo-input'), photoChanged, (content, error) => showMessage('generate-message', content ?? '', error));
 const photoNeedsKey = 'Photo analysis needs an OpenAI API key. Add OPENAI_API_KEY to .env and restart the server, or describe the photo in text.';
 let regionGuess = null;
@@ -97,7 +100,9 @@ const satellite = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_
 const overlay = L.featureGroup().addTo(map);
 const photoPinLayer = L.layerGroup().addTo(map);
 L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
-createCoordinateHud({ map, element: byId('coord-hud') });
+const coordinateHud = createCoordinateHud({ map, element: byId('coord-hud'), onPinChange: () => caseBoard?.refreshMarked() });
+// Saved pins with notes, kept in this browser across searches.
+const caseBoard = createCaseBoard({ map, root: byId('case-board'), markedPoint: () => coordinateHud?.getPin() ?? null, notify: content => toast(content) });
 // Far jumps the app makes (results, fit, photo regions, your location) fly there; see cinematic-camera.js.
 const camera = createCinematicCamera({ map, panel: mapPanel, toggle: byId('cinema-toggle') });
 const historyMode = byId('history-mode');
@@ -445,6 +450,7 @@ function updateComposer() {
 
 function photoChanged(photo) {
   updateComposer();
+  photoConsole.reset();
   sun.photoChanged();
   const metadata = photo?.metadata ?? null;
   const dated = applyPhotoDate(metadata?.taken);
@@ -560,32 +566,10 @@ function showLocation({ latitude, longitude, radius_km: radius, place }) {
 
 function showRegion(analysis) {
   regionGuess = analysis?.region ?? null;
-  const panel = byId('region-guess');
-  panel.hidden = !analysis || (!regionGuess && !analysis.evidence.length);
-  if (panel.hidden) return;
-  byId('region-name').textContent = regionGuess?.place ?? (regionGuess ? 'Approximate area on the map' : 'No region estimate');
-  byId('region-confidence').textContent = regionGuess ? `${regionGuess.confidence[0].toUpperCase()}${regionGuess.confidence.slice(1)} confidence` : '';
-  byId('region-confidence').dataset.level = regionGuess?.confidence ?? '';
-  byId('region-detail').textContent = regionGuess
-    ? `Around ${regionGuess.latitude.toFixed(3)}, ${regionGuess.longitude.toFixed(3)} · within ${regionGuess.radius_km.toLocaleString()} km`
-    : '';
-  byId('region-evidence').replaceChildren(...analysis.evidence.map(item => element('li', null, item)));
-  const alternatives = byId('region-alternatives');
-  alternatives.replaceChildren();
-  if (analysis.alternatives.length) {
-    alternatives.append(element('span', null, 'Also possible'));
-    for (const location of analysis.alternatives) {
-      const button = element('button', 'chip', location.place);
-      button.type = 'button';
-      button.title = `Move the map to ${location.place}`;
-      button.addEventListener('click', () => {
-        showLocation(location);
-        showMessage('generate-message', `Map moved to ${location.place}. The search uses the map view.`);
-      });
-      alternatives.append(button);
-    }
-  }
-  byId('region-show').hidden = !regionGuess;
+  photoConsole.showResult(analysis, location => {
+    showLocation(location);
+    showMessage('generate-message', `Map moved to ${location.place}. The search uses the map view.`);
+  });
 }
 
 async function analyzePhoto() {
@@ -602,7 +586,8 @@ async function analyzePhoto() {
   const notes = prompt.value.trim();
   const current = () => clueMode && photoInput.get() === photo && prompt.value.trim() === notes;
   generate.disabled = true;
-  showMessage('generate-message', 'Analyzing the photo. This can take up to a minute…');
+  showMessage('generate-message');
+  photoConsole.start(photo.metadata);
   try {
     const response = await fetch('/api/photo', {
       method: 'POST',
@@ -612,14 +597,16 @@ async function analyzePhoto() {
     });
     const analysis = await readPhotoResponse(response);
     if (!current()) return;
+    photoConsole.response();
     if (analysis.status !== 'analyzed') {
-      showMessage('generate-message', analysis.message, true);
+      photoConsole.fail('No estimate for this photo', analysis.message);
       return;
     }
     clueEditor.load(analysis.plan);
     showRegion(analysis);
     if (analysis.region) showLocation(analysis.region);
     updateCluePreview();
+    photoConsole.plotted();
     const found = analysis.plan.targets.length > 0;
     const broad = analysis.region?.radius_km > 50 ? ' The estimate is broad, so zoom in to the likeliest part before running.' : '';
     showMessage('generate-message', !analysis.region && !found
@@ -629,8 +616,10 @@ async function analyzePhoto() {
           : `The map shows the estimated region. Review the candidate and clues before running.${broad}`, !analysis.region && !found);
   } catch (error) {
     if (!current()) return;
-    showMessage('generate-message', error.name === 'TimeoutError' ? 'Photo analysis timed out. Try again.' : error.message, true);
+    photoConsole.fail(error.name === 'TimeoutError' ? 'Analysis timed out' : 'Analysis failed',
+      error.name === 'TimeoutError' ? 'Photo analysis timed out. Try again.' : error.message);
   } finally {
+    if (!current()) photoConsole.reset();
     if (!current() && clueMode) showMessage('generate-message', 'Analyze again to use the updated photo or notes.');
     generate.disabled = false;
   }
@@ -1101,6 +1090,7 @@ function popupFor(item, source) {
       }
     });
     links.append(copy);
+    if (caseBoard) links.append(caseBoard.popupButton({ name: featureName(item), lat, lon, osm: { type: item.type, id: item.id }, tag: mainTag(item) }));
     container.append(links, imageryHistorySection(lat, lon, source));
   }
   const inView = location ? sight.visibility({ lat: location[0], lon: location[1] }) : null;
@@ -1358,25 +1348,31 @@ function exportCsv() {
 }
 
 function readHistory() {
+  let loaded;
   try {
-    const stored = JSON.parse(localStorage.getItem(historyKey) || '[]');
-    return Array.isArray(stored) ? stored.filter(item => Number.isFinite(item?.time) &&
-      (typeof item.source === 'string' || (item.generated?.clue && Array.isArray(item.generated.plan?.targets)))) : [];
+    loaded = loadHistory(localStorage.getItem(historyStorageKey), localStorage.getItem(legacyHistoryKey));
   } catch {
     return [];
+  }
+  // Version 1 entries are copied to the new key once, and the old key is removed only after that write succeeds.
+  if (loaded.migrated && writeHistory(loaded.entries)) {
+    try { localStorage.removeItem(legacyHistoryKey); } catch {}
+  }
+  return loaded.entries;
+}
+
+function writeHistory(entries) {
+  try {
+    localStorage.setItem(historyStorageKey, serializeHistory(entries));
+    return true;
+  } catch {
+    // Query results remain usable when local storage is blocked.
+    return false;
   }
 }
 
 function rememberQuery(item) {
-  const clue = item.generated?.clue;
-  const history = readHistory().filter(entry => clue
-    ? !entry.generated?.clue || JSON.stringify(entry.generated.plan) !== JSON.stringify(item.generated.plan)
-    : entry.source !== item.source);
-  try {
-    localStorage.setItem(historyKey, JSON.stringify([item, ...history].slice(0, 15)));
-  } catch {
-    // Query results remain usable when local storage is blocked.
-  }
+  writeHistory(addHistoryEntry(readHistory(), item));
 }
 
 function showDialog(title, content) {
@@ -1387,43 +1383,124 @@ function showDialog(title, content) {
   dialog.showModal();
 }
 
+const historyLabel = ({ generated, description, source }) => generated?.clue
+  ? `Clues · ${describeClueFeature(generated.plan.targets)}${generated.world ? ' · whole world' : ''}`
+  : description || source.split('\n')[0].slice(0, 80);
+
+function openHistoryEntry(entry) {
+  if (controller) return;
+  const { generated } = entry;
+  setClueMode(Boolean(generated?.clue));
+  if (generated?.clue) {
+    worldScope = Boolean(generated.world);
+    updateScopeUi();
+    clueEditor.load(generated.plan);
+    showRegion(null);
+    prompt.value = '';
+    updateCluePreview();
+  } else {
+    setQuery(entry.source, generated ?? null);
+    prompt.value = entry.description || '';
+  }
+  showMessage('generate-message');
+  byId('dialog').close();
+  (generated?.clue ? byId('clue-target') : query).focus();
+}
+
+function historyIconButton(icon, label, className) {
+  const button = element('button', `btn icon-btn ${className}`);
+  button.type = 'button';
+  button.title = label;
+  button.setAttribute('aria-label', label);
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('aria-hidden', 'true');
+  const use = document.createElementNS('http://www.w3.org/2000/svg', 'use');
+  use.setAttribute('href', icon);
+  svg.append(use);
+  button.append(svg);
+  return button;
+}
+
+// The history dialog: a filter, one row per entry with pin and remove buttons, and Clear unpinned with a confirm step.
 function showHistory() {
-  const history = readHistory();
-  if (!history.length) {
-    showDialog('Query history', element('p', null, 'Successful queries you run will appear here.'));
-    return;
-  }
-  const list = element('div', 'history-list');
-  for (const entry of history) {
-    const button = element('button', 'btn');
-    const { generated } = entry;
-    const label = generated?.clue ? `Clues · ${describeClueFeature(generated.plan.targets)}${generated.world ? ' · whole world' : ''}` :
-      entry.description || entry.source.split('\n')[0].slice(0, 80);
-    button.append(
-      element('span', null, label),
-      element('span', null, new Date(entry.time).toLocaleString(undefined, { dateStyle: 'short', timeStyle: 'short' }))
-    );
-    button.addEventListener('click', () => {
-      if (controller) return;
-      setClueMode(Boolean(generated?.clue));
-      if (generated?.clue) {
-        worldScope = Boolean(generated.world);
-        updateScopeUi();
-        clueEditor.load(generated.plan);
-        showRegion(null);
-        prompt.value = '';
-        updateCluePreview();
-      } else {
-        setQuery(entry.source, generated ?? null);
-        prompt.value = entry.description || '';
-      }
-      showMessage('generate-message');
-      byId('dialog').close();
-      (generated?.clue ? byId('clue-target') : query).focus();
-    });
-    list.append(button);
-  }
-  showDialog('Query history', list);
+  const filter = element('input', 'history-filter');
+  Object.assign(filter, { type: 'search', placeholder: 'Filter by description or query', autocomplete: 'off', spellcheck: false });
+  filter.setAttribute('aria-label', 'Filter query history');
+  const list = element('ul', 'history-list');
+  const note = element('p', 'history-note');
+  note.setAttribute('role', 'status');
+  const foot = element('div', 'history-foot');
+  const clear = element('button', 'btn history-clear', 'Clear unpinned');
+  const confirmClear = element('button', 'btn history-clear history-confirm', 'Clear');
+  const cancelClear = element('button', 'btn history-clear', 'Cancel');
+  const content = element('div', 'history');
+  content.append(filter, list, note, foot);
+  let confirming = false;
+  const render = focus => {
+    const entries = readHistory();
+    const shown = filterHistory(entries, filter.value, historyLabel);
+    const now = Date.now();
+    const pinnable = canPin(entries);
+    const rows = new Map();
+    list.replaceChildren(...shown.map(entry => {
+      const key = historyEntryKey(entry);
+      const label = historyLabel(entry);
+      const row = element('li', entry.pinned ? 'history-item pinned' : 'history-item');
+      const open = element('button', 'btn history-open');
+      const when = element('span', 'history-time', relativeTime(entry.time, now));
+      when.title = new Date(entry.time).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+      open.append(element('span', 'history-label', label), when);
+      open.addEventListener('click', () => openHistoryEntry(entry));
+      const pin = historyIconButton('#i-star', `${entry.pinned ? 'Unpin' : 'Pin'} ${label}`, 'history-pin');
+      pin.setAttribute('aria-pressed', String(Boolean(entry.pinned)));
+      pin.disabled = !entry.pinned && !pinnable;
+      if (pin.disabled) pin.title = 'Unpin a query to pin another';
+      pin.addEventListener('click', () => {
+        writeHistory(setHistoryPin(readHistory(), key, !entry.pinned));
+        render({ key, part: 'pin' });
+      });
+      const remove = historyIconButton('#i-close', `Remove ${label} from history`, 'history-remove');
+      remove.addEventListener('click', () => {
+        writeHistory(removeHistoryEntry(readHistory(), key));
+        render({ key: historyEntryKey(shown[shown.indexOf(entry) + 1] ?? shown[shown.indexOf(entry) - 1] ?? entry), part: 'remove' });
+      });
+      row.append(open, pin, remove);
+      rows.set(key, { open, pin, remove });
+      return row;
+    }));
+    const unpinned = entries.filter(entry => !entry.pinned).length;
+    if (!unpinned) confirming = false;
+    note.textContent = !entries.length ? 'Successful queries you run will appear here.'
+      : !shown.length ? 'No saved queries match the filter.' : '';
+    note.hidden = !note.textContent;
+    filter.hidden = !entries.length;
+    foot.hidden = !unpinned;
+    foot.replaceChildren(...(confirming
+      ? [element('span', null, `Remove ${unpinned} unpinned ${unpinned === 1 ? 'query' : 'queries'}? Pinned queries stay.`), confirmClear, cancelClear]
+      : [clear]));
+    const target = focus?.key && rows.get(focus.key)?.[focus.part];
+    if (target && !target.disabled) target.focus();
+    else if (focus) (filter.hidden ? byId('dialog').querySelector('.dialog-head button') : filter).focus();
+  };
+  filter.addEventListener('input', () => render());
+  clear.addEventListener('click', () => {
+    confirming = true;
+    render();
+    cancelClear.focus();
+  });
+  cancelClear.addEventListener('click', () => {
+    confirming = false;
+    render();
+    clear.focus();
+  });
+  confirmClear.addEventListener('click', () => {
+    confirming = false;
+    writeHistory(clearUnpinned(readHistory()));
+    render({});
+  });
+  render();
+  showDialog('Query history', content);
+  if (!filter.hidden) filter.focus();
 }
 
 // Imagery history: the dates Esri's World Imagery changed at a result, each with its capture date.
