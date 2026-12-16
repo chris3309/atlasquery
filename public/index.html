@@ -36,6 +36,7 @@
     <symbol id="i-locate" viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L13.5 21 21 3Z"/></symbol>
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-3 5-3 8a6 6 0 0 0 6 6Zm0 0a2.5 2.5 0 0 0 2.5-2.5c0-1.5-1-2.5-2.5-4-1.5 1.5-2.5 2.5-2.5 4A2.5 2.5 0 0 0 12 21Z"/></symbol>
     <symbol id="i-heat" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-4-3-6.5-4.5-10-1.8 2.2-2.3 4-2 6-1.6-.8-2.7-2.3-3-4C7.2 9.4 5 12 5 15a7 7 0 0 0 7 7Z"/><path d="M12 22a3 3 0 0 0 3-3c0-1.8-1.4-2.8-2-4.3-.9 1-2.2 1.6-3.4 2.8A3 3 0 0 0 12 22Z"/></symbol>
+    <symbol id="i-cluster" viewBox="0 0 24 24"><circle cx="8.5" cy="9" r="4.5"/><circle cx="16.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="5.5" r="2"/><circle cx="6.5" cy="18.5" r="1.8"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
     <symbol id="i-list" viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"/><path d="M4 10h16m-16 4h16M10 10v9"/></symbol>
@@ -156,6 +157,7 @@
         <div class="map-controls">
           <div class="map-group"><button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button><button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button></div>
           <div class="map-group"><button id="fit-map" title="Fit results on map" aria-label="Fit results on map"><svg><use href="#i-target"/></svg></button><button id="locate-me" title="Show my location" aria-label="Show my location"><svg><use href="#i-locate"/></svg></button><button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg></button></div>
+          <div class="map-group"><button id="cluster-toggle" type="button" title="Stop grouping pins into clusters" aria-label="Group nearby pins into clusters" aria-pressed="true"><svg><use href="#i-cluster"/></svg></button></div>
           <details class="map-group map-layer-picker" id="map-layer-picker">
             <summary id="map-style" title="Basemap: Dark" aria-label="Basemap: Dark"><svg><use href="#i-layers"/></svg></summary>
             <div class="map-layer-options" role="group" aria-label="Basemap">
