@@ -112,6 +112,12 @@
           <div class="region-alternatives" id="region-alternatives"></div>
           <button class="btn" id="region-show" type="button"><svg><use href="#i-map"/></svg> Show on map</button>
         </div>
+        <div class="clue-scope" role="group" aria-label="Where to search">
+          <span>Search</span>
+          <button class="btn" id="scope-view" type="button" aria-pressed="true" title="Search the current map view with Overpass">Map view</button>
+          <button class="btn" id="scope-world" type="button" aria-pressed="false" aria-describedby="world-note" title="Search all of OpenStreetMap with QLever">Whole world</button>
+        </div>
+        <p class="clue-note world-note" id="world-note" hidden>Whole world runs on QLever, a free research server at the University of Freiburg with no uptime promise. Its OpenStreetMap copy is refreshed about weekly, so the newest edits may be missing, and it has no history, so the time machine is off. It returns up to 1,000 matches, best clue fit first.</p>
         <fieldset id="clue-fields">
           <label for="clue-target">Candidate feature</label>
           <input type="text" id="clue-target" list="clue-features" placeholder="Church or building=church" aria-describedby="clue-feature-help">
@@ -126,9 +132,9 @@
         <p class="message" id="clue-message" role="status" hidden></p>
       </section>
       <section class="query" aria-labelledby="query-heading">
-        <div class="section-line"><h2 id="query-heading"><svg><use href="#i-code"/></svg> Overpass QL</h2><div class="query-actions"><button class="btn icon-btn" id="copy-link" title="Copy a link to this query and map view" aria-label="Copy link to query"><svg><use href="#i-link"/></svg></button><button class="btn icon-btn" id="copy-query" title="Copy query" aria-label="Copy query"><svg><use href="#i-copy"/></svg></button></div></div>
+        <div class="section-line"><h2 id="query-heading"><svg><use href="#i-code"/></svg> <span id="query-language">Overpass QL</span></h2><div class="query-actions"><button class="btn icon-btn" id="copy-link" title="Copy a link to this query and map view" aria-label="Copy link to query"><svg><use href="#i-link"/></svg></button><button class="btn icon-btn" id="copy-query" title="Copy query" aria-label="Copy query"><svg><use href="#i-copy"/></svg></button></div></div>
         <div class="editor"><pre id="line-numbers" aria-hidden="true"></pre><div class="editor-content"><pre id="highlight" aria-hidden="true"></pre><textarea id="query-text" aria-label="Overpass query" spellcheck="false" wrap="off"></textarea></div></div>
-        <p class="scope"><svg><use href="#i-target"/></svg><span><code>{{bbox}}</code> uses the current map area.</span></p>
+        <p class="scope"><svg><use href="#i-target"/></svg><span id="scope-view-text"><code>{{bbox}}</code> uses the current map area.</span><span id="scope-world-text" hidden>Whole world search covers the planet and ignores the map view.</span></p>
         <div class="time-machine" id="time-machine">
           <label for="history-mode" title="Search OpenStreetMap as it was on a past date, or compare a past date with today"><svg><use href="#i-history"/></svg> Time machine</label>
           <select id="history-mode">
