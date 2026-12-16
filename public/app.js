@@ -1,7 +1,7 @@
 import { examples, prepareOverpassRequest, templateQuery } from './query.js';
 import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
 import { endpointOrder as overpassEndpoints, overpassServers, requestOverpass as sendOverpass, serverName } from './overpass.js';
-import { changeLabels, changeOrder, compareResults, describeComparison, formatDay, historyTimestamp, withHistoryDate } from './time-machine.js';
+import { changeLabels, changeOrder, compareResults, describeComparison, formatDay, historyTimestamp, presentElements, withHistoryDate } from './time-machine.js';
 import { buildShareHash, parseShareHash, shareablePlan } from './share-link.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { locateErrorMessage, zoomForAccuracy } from './locate.js';
@@ -116,7 +116,7 @@ byId('sight-toggle').addEventListener('click', () => {
   if (sight.active) measure.setActive(false);
 });
 const fireOverlay = createFireOverlay({ map, toggle: byId('fire-toggle'), bar: byId('fire-bar'), timeMachineDay: () => timeMachineDay(), formatDay });
-const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => elements.filter(item => item.id != null).map(coordinates).filter(Boolean), notify: toast });
+const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean), notify: toast });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -966,6 +966,8 @@ async function runQuery() {
   const signal = anySignal([cancel.signal, AbortSignal.timeout(history?.mode === 'since' ? 110000 : 55000)]);
   controller = cancel;
   updateRun(true);
+  // Set once Overpass has answered, so a failure while showing the results is not reported as a network fault.
+  let answered = false;
   try {
     if (clueMode) {
       const plan = clueEditor.read();
@@ -996,6 +998,7 @@ async function runQuery() {
     } else {
       response = await requestOverpass(pastQuery ?? prepared.query, endpoints, signal);
     }
+    answered = true;
     const ranked = readClueRanking(response, compiled?.ranking);
     const { scores, unavailable } = ranked;
     let { result } = ranked;
@@ -1024,7 +1027,9 @@ async function runQuery() {
   } catch (error) {
     const message = error.name === 'AbortError' ? 'Query canceled.' :
       error.name === 'TimeoutError' ? 'The request timed out. Try a smaller map area.' :
+      answered && (error instanceof TypeError || error instanceof SyntaxError || error instanceof RangeError) ? `Overpass answered, but the results could not be shown. ${error.message}` :
       error instanceof TypeError || error instanceof SyntaxError ? 'Could not read a response from Overpass. Check your connection or try again.' : serverFaultHint(error);
+    if (answered && error.name !== 'AbortError') console.error(error);
     showMessage('run-message', message, error.name !== 'AbortError');
   } finally {
     controller = null;
