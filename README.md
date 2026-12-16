@@ -41,7 +41,7 @@ Before resizing, Atlas Query reads the photo's own metadata in the browser with 
 
 Metadata is read from JPEG and HEIC files. Photos saved from social media and messaging apps usually have it removed, and a camera's clock or GPS can be wrong, so treat it as a lead. A HEIC photo that the browser can't display still gives its metadata, but it can't be analyzed until it is saved as JPEG.
 
-Without a photo, describe the candidate and surrounding features, then select **Interpret clues**. You can also enter the candidate and clues by hand or load the **Church example**. Feature fields accept presets or OpenStreetMap tags such as `waterway=river`.
+Without a photo, describe the candidate and surrounding features, then select **Interpret clues**. You can also enter the candidate and clues by hand or load the **Church example**. Feature fields accept presets or OpenStreetMap tags such as `waterway=river`, and `or` between tags for alternatives, such as `amenity=cafe or amenity=restaurant`.
 
 Review up to six clues before running the search. **Near** requires a mapped feature within the radius and **Far** rules it out within that radius. Every clue applies to the same candidate. Distances run from 1 meter to 25 kilometers. Named area lookups and the Overpass search start when you select **Run query**. Clue history stores the search plan.
 
