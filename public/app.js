@@ -12,6 +12,7 @@ import { createCoordinateHud } from './coordinate-hud.js';
 import { createPhotoInput } from './photo-input.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
+import { resultsToGpx, resultsToKml } from './kml-gpx-export.js';
 import { createSightTool } from './sight.js';
 import { createSunTool } from './sun-tool.js';
 import { createMeasureTool } from './measure-tool.js';
@@ -45,6 +46,8 @@ let elements = [];
 let clueScores = new Map();
 let changeMarks = new Map();
 let comparisonDay = '';
+// The description the shown results were searched with, which names the KML folder and GPX file.
+let resultsTitle = '';
 let selected = null;
 let page = 0;
 let controller = null;
@@ -1158,6 +1161,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   payload = next;
   clueScores = scores;
   changeMarks = changes;
+  resultsTitle = prompt.value.trim();
   elements = [...new Map(payload.elements.map((item, index) => [
     item.id == null ? `summary-${index}` : keyFor(item), item
   ])).values()];
@@ -1207,6 +1211,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   byId('source-label').textContent = label;
   byId('export').disabled = !features.length;
   byId('export-csv').disabled = !elements.some(isOsmRecord);
+  byId('export-kml').disabled = byId('export-gpx').disabled = !features.length;
   if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
   heat.refresh();
   sightChanged();
@@ -1350,6 +1355,24 @@ function exportCsv() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   toast(`Exported ${count.toLocaleString()} results as CSV`);
+}
+
+// KML for Google Earth keeps each result's shape; GPX gives GPS apps one waypoint per result.
+function exportXml(format) {
+  const build = format === 'kml' ? resultsToKml : resultsToGpx;
+  const { xml, count } = build(elements, features, {
+    title: resultsTitle, label: byId('source-label').textContent, name: featureName, tag: mainTag,
+    scores: clueScores, changes: changeMarks, changeLabels, time: Date.now()
+  });
+  if (!count) return;
+  const type = format === 'kml' ? 'application/vnd.google-earth.kml+xml' : 'application/gpx+xml';
+  const url = URL.createObjectURL(new Blob([xml], { type }));
+  const link = element('a');
+  link.href = url;
+  link.download = `atlas-query-results.${format}`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`Exported ${count.toLocaleString()} results as ${format.toUpperCase()}`);
 }
 
 function readHistory() {
@@ -1616,6 +1639,8 @@ layerPicker.addEventListener('keydown', event => {
 });
 byId('export').addEventListener('click', exportResults);
 byId('export-csv').addEventListener('click', exportCsv);
+byId('export-kml').addEventListener('click', () => exportXml('kml'));
+byId('export-gpx').addEventListener('click', () => exportXml('gpx'));
 byId('tab-table').addEventListener('click', () => setTab('table'));
 byId('tab-json').addEventListener('click', () => setTab('json'));
 document.querySelector('[role="tablist"]').addEventListener('keydown', event => {
@@ -1693,5 +1718,7 @@ showCoordinates();
 renderRows();
 byId('export').disabled = true;
 byId('export-csv').disabled = true;
+byId('export-kml').disabled = true;
+byId('export-gpx').disabled = true;
 if (/Mac|iPhone|iPad/.test(navigator.platform)) run.querySelector('kbd').textContent = '⌘ ↵';
 initializeAssistant();
