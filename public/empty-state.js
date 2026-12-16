@@ -5,7 +5,9 @@ const filterPreview = 40;
 export function emptyState({ filter = '', loaded = true, running = false, viewScoped = true } = {}) {
   const text = String(filter).trim();
   if (text) {
-    const shown = text.length > filterPreview ? `${text.slice(0, filterPreview - 1)}…` : text;
+    // Counted in code points, so an emoji is never cut in half into a broken character.
+    const characters = Array.from(text);
+    const shown = characters.length > filterPreview ? `${characters.slice(0, filterPreview - 1).join('')}…` : text;
     return {
       title: `No results match “${shown}”.`,
       hint: 'Every word must match a name or tag. Try fewer words, or key=* to match any value of a tag.',
