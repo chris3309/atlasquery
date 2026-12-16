@@ -1,8 +1,8 @@
 import { examples, prepareOverpassRequest, templateQuery } from './query.js';
 import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
 import { endpointOrder as overpassEndpoints, overpassServers, requestOverpass as sendOverpass, serverName } from './overpass.js';
-import { changeLabels, changeOrder, compareResults, describeComparison, formatDay, historyTimestamp, withHistoryDate } from './time-machine.js';
-import { buildShareHash, parseShareHash } from './share-link.js';
+import { changeLabels, changeOrder, compareResults, describeComparison, formatDay, historyTimestamp, presentElements, withHistoryDate } from './time-machine.js';
+import { buildShareHash, parseShareHash, shareablePlan } from './share-link.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
@@ -10,30 +10,42 @@ import { addHistoryEntry, canPin, clearUnpinned, filterHistory, historyEntryKey,
 import { turboUrl } from './turbo-link.js';
 import { coordinateText, placeLinks } from './place-links.js';
 import { createCoordinateHud } from './coordinate-hud.js';
+import { createGotoBox } from './goto-box.js';
 import { createCaseBoard } from './case-panel.js';
 import { createPhotoInput } from './photo-input.js';
 import { createPhotoConsole } from './photo-console-view.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
+import { resultsToGpx, resultsToKml } from './kml-gpx-export.js';
 import { createSightTool } from './sight.js';
 import { createSunTool } from './sun-tool.js';
 import { createMeasureTool } from './measure-tool.js';
+import { createCodeEditor } from './code-editor.js';
+import { overpassErrorLine } from './code-syntax.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
+import { ariaSort, nextSort, shownSummary, sortRows } from './table-sort.js';
 import { anySignal } from './signals.js';
 import { readGenerateResponse, readPhotoResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { createCommandPalette } from './command-palette.js';
+import { createThemeToggle } from './theme.js';
 import { home, isNearHome } from './home.js';
 import { createCinematicCamera } from './cinematic-camera.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
 import { compileWorldQuery } from './world-search.js';
 import { describeWorldRun, readWorldReply } from './world-client.js';
 import { createFireOverlay } from './fire-overlay.js';
+import { createRadarSweep } from './radar-sweep.js';
+import { createCompareTool } from './compare-tool.js';
 import { gibsAttribution, gibsDay, gibsLayer, gibsLayers, gibsTileUrl, latestDay } from './gibs.js';
 import { createResultsHeat } from './heat-layer.js';
+import { createMarkerClusters } from './marker-clusters.js';
+import { createMinimap } from './minimap-view.js';
+import { createTerrain3d } from './terrain-3d.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
+const codeEditor = createCodeEditor({ textarea: query, highlight: byId('highlight'), gutter: byId('line-numbers') });
 const prompt = byId('prompt');
 const run = byId('run');
 const generate = byId('generate');
@@ -48,8 +60,11 @@ let elements = [];
 let clueScores = new Map();
 let changeMarks = new Map();
 let comparisonDay = '';
+// The description the shown results were searched with, which names the KML folder and GPX file.
+let resultsTitle = '';
 let selected = null;
 let page = 0;
+let sortState = null;
 let controller = null;
 let aiMode = 'Templates';
 let toastTimer;
@@ -105,6 +120,8 @@ const coordinateHud = createCoordinateHud({ map, element: byId('coord-hud'), onP
 const caseBoard = createCaseBoard({ map, root: byId('case-board'), markedPoint: () => coordinateHud?.getPin() ?? null, notify: content => toast(content) });
 // Far jumps the app makes (results, fit, photo regions, your location) fly there; see cinematic-camera.js.
 const camera = createCinematicCamera({ map, panel: mapPanel, toggle: byId('cinema-toggle') });
+// The Go to box marks its point with the coordinate display's right-click mark when the display is there.
+createGotoBox({ map, toggle: byId('goto-toggle'), box: byId('goto-box'), mark: coordinateHud?.setPin, notify: content => toast(content) });
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
@@ -118,8 +135,20 @@ const measure = createMeasureTool({ map, toggle: byId('measure-toggle'), panel: 
 byId('sight-toggle').addEventListener('click', () => {
   if (sight.active) measure.setActive(false);
 });
+// Plays a radar sweep over the map while a query runs, then pings each result as it arrives.
+const radar = createRadarSweep({ map, toggle: byId('radar-toggle'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean), notify: toast });
 const fireOverlay = createFireOverlay({ map, toggle: byId('fire-toggle'), bar: byId('fire-bar'), timeMachineDay: () => timeMachineDay(), formatDay });
-const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => elements.filter(item => item.id != null).map(coordinates).filter(Boolean), notify: toast });
+// Compare draws two imagery layers in its own panes above the basemap, which it leaves untouched.
+const compare = createCompareTool({
+  map, toggle: byId('compare-toggle'), root: byId('compare'), panel: mapPanel, loadReleases: () => loadWayback(),
+  satellite: { url: satellite._url, maxNativeZoom: satellite.options.maxNativeZoom, attribution: satellite.options.attribution },
+  timeMachineDay: () => timeMachineDay(), notify: content => toast(content)
+});
+const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean), notify: toast });
+const clusters = createMarkerClusters({ map, overlay, layers, toggle: byId('cluster-toggle'), scores: () => clueScores, changes: () => changeMarks, notify: toast });
+const minimap = createMinimap({ map, element: byId('minimap'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean) });
+const terrain3d = createTerrain3d({ map, toggle: byId('terrain-3d-toggle'), container: mapPanel, features: () => features,
+  basemap: () => ({ name: basemap, tiles: [waybackLayer, gibsTiles, satellite, raster].find(layer => layer && map.hasLayer(layer)) ?? null }) });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -233,12 +262,20 @@ function loadWayback() {
     const picker = byId('wayback-release');
     for (const item of releases) picker.append(new Option(formatDay(item.day), String(item.release)));
     picker.disabled = false;
+    syncWaybackPicker();
     return releases;
   }, error => {
     waybackLoading = null;
     throw error;
   });
   return waybackLoading;
+}
+
+// Shows the release choice in the picker. A release from a shared link that is not in the list follows the time machine.
+function syncWaybackPicker() {
+  const picker = byId('wayback-release');
+  picker.value = waybackReleases ? waybackChoice : 'auto';
+  if (waybackReleases && picker.value !== waybackChoice) waybackChoice = picker.value = 'auto';
 }
 
 function timeMachineDay() {
@@ -285,6 +322,8 @@ function showWaybackRelease() {
 }
 
 function showWaybackAt(release) {
+  // A release picked from a popup shows as the basemap, which Compare would cover.
+  compare.close();
   waybackChoice = String(release);
   byId('wayback-release').value = waybackChoice;
   if (basemap === 'wayback') showWaybackRelease();
@@ -347,29 +386,9 @@ function element(tag, className, content) {
   return node;
 }
 
+// The editor module redraws highlighting, line numbers and bracket marks on the next frame.
 function updateEditor() {
-  const source = query.value;
-  const token = /(\/\/[^\n]*|"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\{\{\s*bbox\s*\}\}|\b(?:out|json|geom|center|nwr|node|way|relation|rel|timeout|around|area|skel|body)\b|\b\d+(?:\.\d+)?\b)/gi;
-  const fragment = document.createDocumentFragment();
-  let end = 0;
-  for (const match of source.matchAll(token)) {
-    const text = match[0];
-    fragment.append(document.createTextNode(source.slice(end, match.index)));
-    const part = text.startsWith('//') ? 'comment' : text.startsWith('{{') ? 'macro' :
-      /^['"]/.test(text) ? 'string' : /^\d/.test(text) ? 'number' : 'keyword';
-    fragment.append(element('span', `code-${part}`, text));
-    end = match.index + text.length;
-  }
-  fragment.append(document.createTextNode(source.slice(end) + '\n'));
-  byId('highlight').replaceChildren(fragment);
-  byId('line-numbers').textContent = source.split('\n').map((_, index) => index + 1).join('\n');
-  scrollEditor();
-}
-
-function scrollEditor() {
-  byId('highlight').scrollTop = query.scrollTop;
-  byId('highlight').scrollLeft = query.scrollLeft;
-  byId('line-numbers').scrollTop = query.scrollTop;
+  codeEditor.refresh();
 }
 
 // Recompiling for a moved map keeps the last run's message, which still describes the results on screen.
@@ -412,7 +431,7 @@ function setClueMode(enabled) {
 }
 
 // Shows which engine a clue search uses. Whole world has no map view, no history, and no Overpass
-// Turbo or share link, since the editor then holds SPARQL rather than Overpass QL.
+// Turbo link, since the editor then holds SPARQL rather than Overpass QL. Its share link carries the clues.
 function updateScopeUi() {
   const world = worldSearch();
   byId('scope-view').setAttribute('aria-pressed', String(!worldScope));
@@ -420,15 +439,14 @@ function updateScopeUi() {
   byId('world-note').hidden = !worldScope;
   byId('query-language').textContent = world ? 'SPARQL · QLever' : 'Overpass QL';
   query.setAttribute('aria-label', world ? 'SPARQL query for QLever' : 'Overpass query');
+  codeEditor.setLanguage(world ? 'sparql' : 'overpass');
   byId('scope-view-text').hidden = world;
   byId('scope-world-text').hidden = !world;
   byId('time-machine').classList.toggle('is-locked', world);
   byId('time-machine').title = world ? 'QLever has only current OpenStreetMap data, so the time machine is off for Whole world search.' : '';
   historyMode.disabled = world || controller != null;
   historyDate.disabled = world || controller != null;
-  for (const id of ['copy-link', 'open-turbo']) {
-    byId(id).disabled = world;
-  }
+  byId('open-turbo').disabled = world;
   if (world) mapPanel.classList.remove('map-moved');
 }
 
@@ -805,13 +823,62 @@ async function generateQuery() {
 function openSharedQuery() {
   const shared = parseShareHash(location.hash);
   if (!shared) return false;
-  if (clueMode) setClueMode(false);
+  if (clueMode && !shared.clues) setClueMode(false);
   if (shared.view) map.setView([shared.view.lat, shared.view.lng], shared.view.zoom);
-  prompt.value = '';
-  setQuery(shared.query);
+  applySharedState(shared.state);
+  if (shared.clues) {
+    setClueMode(true);
+    worldScope = shared.world;
+    updateScopeUi();
+    clueEditor.load(shared.clues);
+    showRegion(null);
+    prompt.value = '';
+    updateCluePreview();
+  } else {
+    prompt.value = '';
+    setQuery(shared.query);
+  }
   showMessage('generate-message');
-  showMessage('run-message', 'Shared query loaded. Review it, then select Run query.');
+  showMessage('run-message', `Shared ${shared.clues ? 'clue search' : 'query'} loaded. Review it, then select Run query.`);
   return true;
+}
+
+// The view a share link carries besides the query and map position. See share-link.js.
+function shareState() {
+  return {
+    basemap,
+    wayback: waybackChoice,
+    daily: { layer: gibsLayerPicker.value, day: gibsFollow.checked ? null : gibsDateInput.value },
+    timeMachine: timeMachineDay() ? { mode: historyMode.value, day: historyDate.value } : null,
+    fire: fireOverlay.state,
+    heat: heat.on,
+    pin: coordinateHud?.getPin() ?? null,
+    world: worldSearch()
+  };
+}
+
+// Restores a shared link's view. Older links have no state, and settings with bad values are left as they are.
+function applySharedState(state) {
+  if (!state) return;
+  if (state.timeMachine !== undefined) {
+    photoTimeMachine = null;
+    historyMode.value = state.timeMachine?.mode ?? 'now';
+    if (state.timeMachine) historyDate.value = state.timeMachine.day;
+  }
+  if (state.wayback !== undefined) {
+    waybackChoice = String(state.wayback);
+    syncWaybackPicker();
+  }
+  if (state.daily !== undefined) {
+    gibsLayerPicker.value = state.daily?.layer ?? gibsLayers[0].id;
+    gibsFollow.checked = !state.daily?.day;
+    if (state.daily?.day) gibsDateInput.value = state.daily.day;
+  }
+  if (state.basemap) selectBasemap(state.basemap);
+  updateTimeMachine();
+  if (state.fire !== undefined) fireOverlay.restore(state.fire);
+  if (state.heat !== undefined) heat.set(state.heat);
+  if (state.pin !== undefined) coordinateHud?.setPin(state.pin);
 }
 
 function viewport() {
@@ -846,6 +913,7 @@ function showBusy(working) {
   results.classList.toggle('is-loading', working);
   results.setAttribute('aria-busy', String(working));
   byId('results-busy').hidden = !working;
+  radar.busy(working);
   renderRows();
 }
 
@@ -914,6 +982,9 @@ async function runQuery() {
   const signal = anySignal([cancel.signal, AbortSignal.timeout(history?.mode === 'since' ? 110000 : 55000)]);
   controller = cancel;
   updateRun(true);
+  codeEditor.setErrorLine(null);
+  // Set once Overpass has answered, so a failure while showing the results is not reported as a network fault.
+  let answered = false;
   try {
     if (clueMode) {
       const plan = clueEditor.read();
@@ -925,6 +996,7 @@ async function runQuery() {
       savedPlan = { plan, area, clue: true };
     }
     const compiled = savedPlan ? compileQueryPlan(savedPlan.plan, bounds, savedPlan.area) : null;
+    radar.aim(compiled?.bounds);
     if (compiled && query.value !== compiled.query) setQuery(compiled.query, savedPlan);
     if (savedPlan?.clue && savedPlan.plan.scope === 'area') fitArea(savedPlan.area.bounds);
     const source = query.value;
@@ -944,6 +1016,7 @@ async function runQuery() {
     } else {
       response = await requestOverpass(pastQuery ?? prepared.query, endpoints, signal);
     }
+    answered = true;
     const ranked = readClueRanking(response, compiled?.ranking);
     const { scores, unavailable } = ranked;
     let { result } = ranked;
@@ -956,6 +1029,7 @@ async function runQuery() {
     comparisonDay = comparison ? history.day : '';
     viewScoped = searchesMapView({ planScope: savedPlan?.plan.scope, usesViewport: prepared.usesViewport });
     updateResults(result, resultLabel, scores, comparison?.changes);
+    radar.found();
     if (!result.remark) {
       const time = Date.now();
       rememberQuery(savedPlan?.clue ? { time, generated: { plan: savedPlan.plan, clue: true } } :
@@ -972,8 +1046,12 @@ async function runQuery() {
   } catch (error) {
     const message = error.name === 'AbortError' ? 'Query canceled.' :
       error.name === 'TimeoutError' ? 'The request timed out. Try a smaller map area.' :
+      answered && (error instanceof TypeError || error instanceof SyntaxError || error instanceof RangeError) ? `Overpass answered, but the results could not be shown. ${error.message}` :
       error instanceof TypeError || error instanceof SyntaxError ? 'Could not read a response from Overpass. Check your connection or try again.' : serverFaultHint(error);
+    if (error.name !== 'AbortError') radar.fail();
+    if (answered && error.name !== 'AbortError') console.error(error);
     showMessage('run-message', message, error.name !== 'AbortError');
+    codeEditor.setErrorLine(overpassErrorLine(error.message, query.value));
   } finally {
     controller = null;
     updateRun(false);
@@ -1012,6 +1090,7 @@ async function runWorldQuery() {
     updateResults({ generator: 'QLever osm-planet', elements: reply.elements }, reply.truncated ? 'Output limit reached' : 'Whole world · QLever', reply.scores);
     const bounds = overlay.getBounds();
     if (bounds.isValid()) map.fitBounds(bounds.pad(.12), { maxZoom: 16 });
+    radar.found();
     mapPanel.classList.remove('map-moved');
     rememberQuery({ time: Date.now(), generated: { plan, clue: true, world: true } });
     const { message, error } = describeWorldRun(reply, countedFeatures({ elements: reply.elements }));
@@ -1020,6 +1099,7 @@ async function runWorldQuery() {
     const message = error.name === 'AbortError' ? 'Query canceled.' :
       error.name === 'TimeoutError' ? 'QLever didn’t answer in time. It may be busy or down. Map view search still works.' :
       error instanceof TypeError ? 'Could not reach Atlas Query’s server. Check your connection or try again.' : error.message;
+    if (error.name !== 'AbortError') radar.fail();
     showMessage('run-message', message, error.name !== 'AbortError');
   } finally {
     controller = null;
@@ -1125,6 +1205,7 @@ function selectResult(key, move) {
   renderRows();
   const layer = layers.get(key);
   if (move && layer) {
+    if (clusters.reveal(key)) return;
     const center = layer.getLatLng ? layer.getLatLng() : layer.getBounds().getCenter();
     const item = elements.find(entry => keyFor(entry) === key);
     // A far flight opens the popup once it lands, since a popup's own pan would fight the flight.
@@ -1153,6 +1234,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   payload = next;
   clueScores = scores;
   changeMarks = changes;
+  resultsTitle = prompt.value.trim();
   elements = [...new Map(payload.elements.map((item, index) => [
     item.id == null ? `summary-${index}` : keyFor(item), item
   ])).values()];
@@ -1179,6 +1261,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   layers.clear();
   selected = null;
   page = 0;
+  sortState = null;
   byId('filter-results').value = '';
   for (const feature of features) {
     const original = index.get(feature.id);
@@ -1202,8 +1285,12 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   byId('source-label').textContent = label;
   byId('export').disabled = !features.length;
   byId('export-csv').disabled = !elements.some(isOsmRecord);
+  byId('export-kml').disabled = byId('export-gpx').disabled = !features.length;
   if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
   heat.refresh();
+  clusters.refresh();
+  minimap.refresh();
+  terrain3d.refresh();
   sightChanged();
 }
 
@@ -1217,14 +1304,45 @@ function sightChanged() {
   sight.summarize(elements.filter(item => item.id != null).map(resultPoint).filter(Boolean));
 }
 
+// What each sortable column sorts by. Unnamed results and blank cells sort last.
+function sortColumns(showSight) {
+  const columns = {
+    name: item => item.tags?.name || item.tags?.['name:en'] || null,
+    tag: item => mainTag(item) === '—' ? null : mainTag(item),
+    element: item => item.type,
+    coordinates: item => coordinates(item)
+  };
+  if (changeMarks.size) columns.change = item => changeLabels[changeMarks.get(keyFor(item))];
+  if (clueScores.size) columns.score = item => clueScores.get(keyFor(item));
+  if (showSight) columns.sight = item => {
+    const coord = coordinates(item);
+    const inView = coord ? sight.visibility({ lat: coord[0], lon: coord[1] }) : null;
+    return inView == null ? null : inView ? 'Yes' : 'No';
+  };
+  return columns;
+}
+
+function tableOrder(showSight = sight.hasViewshed()) {
+  return sortRows(elements, sortState, sortColumns(showSight));
+}
+
+function showSortHeaders() {
+  for (const button of byId('result-head').querySelectorAll('button[data-sort]')) {
+    const value = ariaSort(sortState, button.dataset.sort);
+    if (value === 'none') button.parentElement.removeAttribute('aria-sort');
+    else button.parentElement.setAttribute('aria-sort', value);
+  }
+}
+
 function renderRows() {
   const filter = byId('filter-results').value.trim();
   const terms = parseResultFilter(filter);
-  const filtered = terms.length ? elements.filter(item =>
-    matchesResultFilter(item, terms, { name: featureName, tag: mainTag })
-  ) : elements;
-  const offset = page * pageSize;
   const showSight = sight.hasViewshed();
+  const ordered = tableOrder(showSight);
+  const filtered = terms.length ? ordered.filter(item =>
+    matchesResultFilter(item, terms, { name: featureName, tag: mainTag })
+  ) : ordered;
+  const offset = page * pageSize;
   byId('sight-heading-column').hidden = !showSight;
   const rows = filtered.slice(offset, offset + pageSize).map(item => {
     const key = keyFor(item);
@@ -1272,6 +1390,10 @@ function renderRows() {
     : '0 results';
   byId('previous').disabled = page === 0;
   byId('next').disabled = offset + pageSize >= filtered.length;
+  const shown = byId('filter-count');
+  shown.textContent = shownSummary(filtered.length, elements.length);
+  shown.hidden = !shown.textContent;
+  showSortHeaders();
 }
 
 function emptyCell(state) {
@@ -1335,7 +1457,7 @@ function exportResults() {
 }
 
 function exportCsv() {
-  const { csv, count } = resultsToCsv(elements, { name: featureName, tag: mainTag, coordinates, scores: clueScores, changes: changeMarks, changeLabels });
+  const { csv, count } = resultsToCsv(tableOrder(), { name: featureName, tag: mainTag, coordinates, scores: clueScores, changes: changeMarks, changeLabels });
   if (!count) return;
   // The byte order mark lets spreadsheet apps read names with accents as UTF-8.
   const url = URL.createObjectURL(new Blob(['\uFEFF', csv], { type: 'text/csv;charset=utf-8' }));
@@ -1345,6 +1467,24 @@ function exportCsv() {
   link.click();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
   toast(`Exported ${count.toLocaleString()} results as CSV`);
+}
+
+// KML for Google Earth keeps each result's shape; GPX gives GPS apps one waypoint per result.
+function exportXml(format) {
+  const build = format === 'kml' ? resultsToKml : resultsToGpx;
+  const { xml, count } = build(elements, features, {
+    title: resultsTitle, label: byId('source-label').textContent, name: featureName, tag: mainTag,
+    scores: clueScores, changes: changeMarks, changeLabels, time: Date.now()
+  });
+  if (!count) return;
+  const type = format === 'kml' ? 'application/vnd.google-earth.kml+xml' : 'application/gpx+xml';
+  const url = URL.createObjectURL(new Blob([xml], { type }));
+  const link = element('a');
+  link.href = url;
+  link.download = `atlas-query-results.${format}`;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`Exported ${count.toLocaleString()} results as ${format.toUpperCase()}`);
 }
 
 function readHistory() {
@@ -1578,7 +1718,6 @@ query.addEventListener('input', () => {
   showMessage('generate-message');
   showMessage('run-message');
 });
-query.addEventListener('scroll', scrollEditor);
 historyMode.addEventListener('change', () => {
   updateTimeMachine();
   if (historyMode.value !== 'now' && !historyDate.value) historyDate.focus();
@@ -1623,16 +1762,28 @@ byId('copy-query').addEventListener('click', async () => {
   }
 });
 byId('copy-link').addEventListener('click', async () => {
-  if (!query.value.trim()) {
+  let clues = null;
+  if (clueMode) {
+    try {
+      clues = shareablePlan(clueEditor.read());
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+    if (!clues) {
+      toast('Fix the clues to share them');
+      return;
+    }
+  } else if (!query.value.trim()) {
     toast('Enter a query to share');
     return;
   }
   const center = map.getCenter();
-  const hash = buildShareHash(query.value, { lat: center.lat, lng: L.Util.wrapNum(center.lng, [-180, 180], true), zoom: map.getZoom() });
+  const hash = buildShareHash(query.value, { lat: center.lat, lng: L.Util.wrapNum(center.lng, [-180, 180], true), zoom: map.getZoom() }, shareState(), clues);
   history.replaceState(null, '', hash);
   try {
     await navigator.clipboard.writeText(location.href);
-    toast('Link copied. It opens this query and map view.');
+    toast('Link copied. It opens this query and view.');
   } catch {
     toast('Link is in the address bar for copying');
   }
@@ -1698,6 +1849,8 @@ layerPicker.addEventListener('keydown', event => {
 });
 byId('export').addEventListener('click', exportResults);
 byId('export-csv').addEventListener('click', exportCsv);
+byId('export-kml').addEventListener('click', () => exportXml('kml'));
+byId('export-gpx').addEventListener('click', () => exportXml('gpx'));
 byId('tab-table').addEventListener('click', () => setTab('table'));
 byId('tab-json').addEventListener('click', () => setTab('json'));
 document.querySelector('[role="tablist"]').addEventListener('keydown', event => {
@@ -1710,8 +1863,16 @@ document.querySelector('[role="tablist"]').addEventListener('keydown', event => 
 byId('previous').addEventListener('click', () => { page--; renderRows(); });
 byId('next').addEventListener('click', () => { page++; renderRows(); });
 byId('filter-results').addEventListener('input', () => { page = 0; renderRows(); });
+byId('result-head').addEventListener('click', event => {
+  const button = event.target.closest('button[data-sort]');
+  if (!button) return;
+  sortState = nextSort(sortState, button.dataset.sort);
+  page = 0;
+  renderRows();
+});
 byId('help-button').addEventListener('click', () => showDialog('Using Atlas Query', byId('help-content').content.cloneNode(true)));
 byId('history-button').addEventListener('click', showHistory);
+createThemeToggle({ button: byId('theme-toggle') });
 createCommandPalette({ dialog: byId('command-palette'), button: byId('palette-button'), isBlocked: () => byId('dialog').open });
 byId('server-button').addEventListener('click', () => {
   const content = element('div', 'server-options');
@@ -1775,5 +1936,7 @@ showCoordinates();
 renderRows();
 byId('export').disabled = true;
 byId('export-csv').disabled = true;
+byId('export-kml').disabled = true;
+byId('export-gpx').disabled = true;
 if (/Mac|iPhone|iPad/.test(navigator.platform)) run.querySelector('kbd').textContent = '⌘ ↵';
 initializeAssistant();

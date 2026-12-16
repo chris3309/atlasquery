@@ -1,0 +1,139 @@
+/* Command center theme.
+   Everything here is scoped to html.theme-command (set by theme.js from the header toggle), except
+   the toggle button and the header status chip, which exist in both themes. The theme only changes
+   colors, borders' colors, shadows, backgrounds and fonts: no sizes, paddings or border widths, so
+   switching it never moves anything. Glows use the app's teal accent; amber stays for warnings. */
+
+/* The header toggle, in both themes */
+.theme-toggle[aria-pressed=true]{color:var(--accent)}
+.theme-toggle[aria-pressed=true] svg{filter:drop-shadow(0 0 5px #5ce4c899)}
+@media(max-width:900px){.theme-toggle span{display:none}}
+
+/* The live status chip: hidden in the default theme */
+.live-status{display:none}
+
+:root.theme-command{
+  --bg:#0a0f13;
+  --sidebar:#0b1116;
+  --surface:#0e181e;
+  --input:#0a1216;
+  --border:#22373a;
+  --subtle:#14262a;
+  --cc-ease:cubic-bezier(.2,.8,.2,1);
+  --cc-edge:#5ce4c845;
+  --cc-edge-strong:#5ce4c88c;
+  --cc-bracket:#5ce4c8b8;
+  --cc-label:#bff5e8;
+  /* Glass: translucent enough to feel layered, opaque enough to keep text at AA without a blur */
+  --cc-glass:linear-gradient(160deg,#122029b8,#0a1318d9);
+  --cc-glass-map:linear-gradient(160deg,#13212ad9,#0b1419eb);
+  --cc-edge-light:linear-gradient(90deg,#5ce4c800 4%,#5ce4c866 50%,#5ce4c800 96%) top/100% 1px no-repeat;
+  --cc-blur:blur(10px) saturate(1.2);
+  --cc-panel-shadow:inset 0 1px 0 #5ce4c81a,inset 0 0 26px #5ce4c80d,0 0 0 1px #5ce4c808,0 10px 30px #02060a80;
+  --cc-overlay-shadow:inset 0 0 18px #5ce4c80f,0 0 18px #5ce4c81a,0 6px 22px #02060aa6;
+  --cc-hover-glow:0 0 0 1px #5ce4c86b,0 0 16px #5ce4c847;
+  --cc-focus-glow:0 0 0 5px #5ce4c81f,0 0 18px #5ce4c866;
+}
+:root.theme-command body{background:var(--bg)}
+
+/* Header: edge light along the bottom, glowing mark, live status */
+.theme-command .topbar{background:linear-gradient(90deg,#5ce4c800,#5ce4c859 30%,#5ce4c859 70%,#5ce4c800) bottom/100% 1px no-repeat,linear-gradient(180deg,#0f181e,#0b1217);border-bottom-color:#5ce4c824}
+.theme-command .brand-icon{border-color:#3d7f73;background:radial-gradient(circle at 50% 40%,#5ce4c833,#132a27 70%);box-shadow:0 0 16px #5ce4c840,inset 0 0 10px #5ce4c826}
+.theme-command .brand-accent{text-shadow:0 0 12px #5ce4c873}
+.theme-command .subtitle{font-family:var(--mono);font-size:.75rem;font-variant-caps:all-small-caps;letter-spacing:.16em;color:#9fc9c0}
+.theme-command .live-status{display:inline-flex;align-items:center;gap:8px;min-width:108px;height:24px;padding:0 10px 0 9px;border:1px solid #5ce4c840;border-radius:999px;background:#5ce4c80d;color:var(--cc-label);font:600 .68rem/1 var(--mono);letter-spacing:.16em;text-transform:uppercase;box-shadow:inset 0 0 10px #5ce4c814;user-select:none}
+.theme-command .live-dot{position:relative;width:6px;height:6px;flex:none;border-radius:50%;background:var(--accent);box-shadow:0 0 6px var(--accent)}
+.theme-command .live-dot::after{content:'';position:absolute;inset:-1px;border:1px solid var(--accent);border-radius:50%;opacity:0;animation:cc-ping 2.4s var(--cc-ease) infinite}
+.theme-command .live-text::after{content:'Live'}
+.theme-command:has(.map-panel.is-loading) .live-text::after{content:'Querying'}
+.theme-command:has(.map-panel.is-loading) .live-dot::after{animation-duration:1.1s}
+@keyframes cc-ping{0%{transform:scale(1);opacity:.85}100%{transform:scale(3.4);opacity:0}}
+@media(max-width:1100px){.theme-command .live-status{display:none}}
+
+/* Sidebar: a faint grid and scanlines behind the panels (never over the map) */
+.theme-command .sidebar{border-right-color:#5ce4c826;background:radial-gradient(130% 45% at 0 0,#5ce4c812,#5ce4c800 70%),repeating-linear-gradient(180deg,#5ce4c805 0 1px,#5ce4c800 1px 4px),linear-gradient(90deg,#5ce4c80a 1px,#5ce4c800 1px) 0 0/28px 28px,linear-gradient(180deg,#5ce4c80a 1px,#5ce4c800 1px) 0 0/28px 28px,var(--sidebar)}
+.theme-command .sidebar-intro h1{text-shadow:0 0 18px #5ce4c826}
+.theme-command .sidebar-bottom{border-top-color:#5ce4c826}
+.theme-command .status-dot{box-shadow:0 0 8px var(--accent)}
+
+/* Glass panels with a thin teal edge light and a soft inner glow */
+.theme-command :is(.composer,.clue-panel,.region-guess,.workspace-modes,.clue-scope,.editor){background:var(--cc-edge-light),var(--cc-glass);border-color:var(--cc-edge);box-shadow:var(--cc-panel-shadow);-webkit-backdrop-filter:var(--cc-blur);backdrop-filter:var(--cc-blur)}
+.theme-command .editor:focus-within{border-color:var(--cc-edge-strong);box-shadow:var(--cc-panel-shadow),0 0 20px #5ce4c824}
+.theme-command #line-numbers{background:#0a121766;border-right-color:#5ce4c81f}
+.theme-command .composer textarea,.theme-command .clue-panel :is(input,select),.theme-command .time-machine :is(select,input),.theme-command .results-search input{border-color:#2a4446;background-color:#081014cc}
+.theme-command .clue-row{border-color:#5ce4c826;background:#5ce4c806}
+.theme-command .mode-label{font-family:var(--mono);letter-spacing:.06em;border-color:#3d7f73;background:#5ce4c814;color:#b5efe2}
+
+/* Section headings: small-caps mono labels with a thin rule */
+.theme-command :is(.section-line h2,.examples h2,.sight-head h2,.results-title h2,.dialog-head h2){font-family:var(--mono);font-variant-caps:all-small-caps;font-weight:600;letter-spacing:.14em;color:var(--cc-label)}
+.theme-command .section-line h2{flex:1;min-width:0}
+.theme-command .examples h2{display:flex;align-items:center;gap:10px}
+.theme-command .section-line h2::after,.theme-command .examples h2::after{content:'';flex:1;min-width:12px;height:1px;background:linear-gradient(90deg,#5ce4c866,#5ce4c800)}
+.theme-command .section-line h2 svg,.theme-command .sight-head h2 svg{color:var(--accent);filter:drop-shadow(0 0 4px #5ce4c866)}
+.theme-command th{font-family:var(--mono);font-variant-caps:all-small-caps;letter-spacing:.12em;color:#a9d9ce;background:#0c161ccc}
+
+/* Buttons: crisp teal glow on hover and keyboard focus */
+.theme-command :is(.btn,.chip,.map-controls button,.map-layer-picker summary,.palette-button kbd){transition:background .15s var(--cc-ease),border-color .15s var(--cc-ease),color .15s var(--cc-ease),box-shadow .3s var(--cc-ease)}
+.theme-command :is(.btn,.chip):hover:not(:disabled){border-color:#5ce4c880;box-shadow:var(--cc-hover-glow)}
+.theme-command :is(.btn.bare,.btn.icon-btn):hover:not(:disabled){background:#5ce4c81a;color:#e9fffa}
+.theme-command :is(button,summary,a,select,[tabindex]):focus-visible{box-shadow:var(--cc-focus-glow)}
+.theme-command .map-controls :is(button,summary):hover,.theme-command .map-layer-picker[open] summary{background:#5ce4c81f;color:var(--accent);box-shadow:inset 0 0 14px #5ce4c840}
+.theme-command .map-controls button[aria-pressed=true]{background:#5ce4c814;box-shadow:inset 0 0 12px #5ce4c833}
+.theme-command .map-controls button+button{border-top-color:#5ce4c824}
+.theme-command .run{box-shadow:0 0 0 1px #5ce4c84d,0 0 22px #5ce4c833}
+.theme-command .run:hover:not(:disabled){box-shadow:0 0 0 1px #5ce4c8b3,0 0 30px #5ce4c866}
+.theme-command .generate{border-color:#3f8a7b;box-shadow:inset 0 0 16px #5ce4c81f}
+.theme-command .workspace-modes .btn[aria-pressed=true],.theme-command .clue-scope .btn[aria-pressed=true]{box-shadow:inset 0 0 0 1px #5ce4c84d,0 0 14px #5ce4c826}
+.theme-command .results-tabs button[aria-selected=true]{text-shadow:0 0 10px #5ce4c880}
+
+/* Map overlays become glass too */
+.theme-command :is(.map-label,.map-alert,.map-group,.map-layer-options,.sight-panel,.wayback-bar,.heat-legend,.view-button){background:var(--cc-edge-light),var(--cc-glass-map);border-color:var(--cc-edge);box-shadow:var(--cc-overlay-shadow);-webkit-backdrop-filter:var(--cc-blur);backdrop-filter:var(--cc-blur)}
+.theme-command .map-label{font-family:var(--mono);letter-spacing:.04em}
+.theme-command .leaflet-popup-content-wrapper{background:var(--cc-edge-light),var(--cc-glass-map);box-shadow:0 0 0 1px var(--cc-edge),inset 0 0 22px #5ce4c80f,0 0 24px #5ce4c81f,0 10px 30px #000a;-webkit-backdrop-filter:var(--cc-blur);backdrop-filter:var(--cc-blur)}
+.theme-command .leaflet-popup-tip{background:#0d171d;box-shadow:0 0 0 1px var(--cc-edge)}
+.theme-command #map .leaflet-control-attribution{background:#0a1317e6}
+
+/* HUD frame: a soft vignette and corner brackets over the map imagery, under the map's controls.
+   A pseudo-element takes no clicks, so the map works exactly as before. */
+.theme-command #map::after{content:'';position:absolute;inset:0;z-index:450;pointer-events:none;
+  background:
+    linear-gradient(var(--cc-bracket),var(--cc-bracket)) top 10px left 10px/26px 2px no-repeat,
+    linear-gradient(var(--cc-bracket),var(--cc-bracket)) top 10px left 10px/2px 26px no-repeat,
+    linear-gradient(var(--cc-bracket),var(--cc-bracket)) top 10px right 10px/26px 2px no-repeat,
+    linear-gradient(var(--cc-bracket),var(--cc-bracket)) top 10px right 10px/2px 26px no-repeat,
+    linear-gradient(var(--cc-bracket),var(--cc-bracket)) bottom 10px left 10px/26px 2px no-repeat,
+    linear-gradient(var(--cc-bracket),var(--cc-bracket)) bottom 10px left 10px/2px 26px no-repeat,
+    linear-gradient(var(--cc-bracket),var(--cc-bracket)) bottom 10px right 10px/26px 2px no-repeat,
+    linear-gradient(var(--cc-bracket),var(--cc-bracket)) bottom 10px right 10px/2px 26px no-repeat,
+    linear-gradient(#5ce4c859,#5ce4c859) top 10px center/1px 8px no-repeat,
+    linear-gradient(#5ce4c859,#5ce4c859) bottom 10px center/1px 8px no-repeat,
+    linear-gradient(#5ce4c859,#5ce4c859) left 10px center/8px 1px no-repeat,
+    linear-gradient(#5ce4c859,#5ce4c859) right 10px center/8px 1px no-repeat,
+    radial-gradient(ellipse 75% 70% at center,#02070a00 58%,#02070a40 82%,#02070a80 100%);
+  filter:drop-shadow(0 0 3px #5ce4c859)}
+.theme-command #map.light::after{opacity:.7}
+
+/* Numbers: mono with tabular figures, so counts and coordinates don't jitter as they change */
+.theme-command :is(.count,.clue-score,.measure-stats dd,.measure-legs,.sun-readout dd,.sun-match-list .btn,#page-info,.heat-legend-scale,.region-detail,.confidence,.coord-hud-zoom,.map-coords,td:last-child,.leaflet-tooltip.measure-label){font-family:var(--mono);font-variant-numeric:tabular-nums slashed-zero}
+.theme-command .count{border-color:#3d7f73;background:#5ce4c814;color:#b5f7e9;box-shadow:0 0 12px #5ce4c826;text-shadow:0 0 8px #5ce4c866}
+
+/* Results, tables and dialogs */
+.theme-command .content{background:#0b1217}
+.theme-command .results{border-top-color:#5ce4c833;background:linear-gradient(90deg,#5ce4c800,#5ce4c84d 50%,#5ce4c800) top/100% 1px no-repeat,linear-gradient(180deg,#0e181e,#0b1217)}
+.theme-command .results-tabs{border-bottom-color:#5ce4c826}
+.theme-command :is(th,td){border-bottom-color:#5ce4c814}
+.theme-command tr.is-selected td,.theme-command tr:has(.row-name:hover) td{background:#5ce4c814}
+.theme-command tr.is-selected td:first-child{box-shadow:inset 3px 0 0 var(--accent)}
+.theme-command .osm-tag{background:#5ce4c814;box-shadow:inset 0 0 0 1px #5ce4c81f}
+.theme-command dialog:not(.palette){background:var(--cc-edge-light),var(--cc-glass-map);border-color:var(--cc-edge);box-shadow:0 0 0 1px #5ce4c80f,0 0 60px #5ce4c81a,0 22px 80px #000a;-webkit-backdrop-filter:var(--cc-blur);backdrop-filter:var(--cc-blur)}
+.theme-command .toast{background:var(--cc-edge-light),var(--cc-glass-map);border-color:var(--cc-edge-strong);box-shadow:0 0 24px #5ce4c833,0 4px 16px #0008;-webkit-backdrop-filter:var(--cc-blur);backdrop-filter:var(--cc-blur)}
+
+/* Comfort and accessibility */
+@media(prefers-reduced-motion:reduce){
+  .theme-command .live-dot::after{animation:none;display:none}
+  .theme-command :is(.btn,.chip,.map-controls button,.map-layer-picker summary,.palette-button kbd){transition:none}
+}
+@media(prefers-reduced-transparency:reduce){
+  :root.theme-command{--cc-glass:linear-gradient(#0f191f,#0f191f);--cc-glass-map:linear-gradient(#0f191f,#0f191f);--cc-blur:none}
+}
+@media(forced-colors:active){.theme-command #map::after{display:none}}
