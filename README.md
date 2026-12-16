@@ -37,7 +37,7 @@ Choose **Where was this taken?** in the sidebar to search by landmarks from your
 Before resizing, Atlas Query reads the photo's own metadata in the browser with [exifr](https://github.com/MikeKovarik/exifr) (MIT), and nothing extra is sent anywhere. **From the photo's own metadata** shows what it found:
 
 - **GPS:** the map moves to the position and pins it, with a circle for the GPS accuracy when the camera recorded one. Analyze photo may then be unnecessary. **Show on map** returns to the pin.
-- **Taken:** the capture date and time as the camera's clock showed them, with its UTC offset when recorded. The time machine switches to **As of a past date** on that day (or keeps **Changes since a date** with that day), so a search shows the map as it was then, and Wayback imagery set to **Follow time machine** follows it. Removing the photo restores the earlier time machine setting unless you changed it in the meantime. Photos taken before September 13, 2012 leave the time machine unchanged. **Imagery from then** shows the newest Wayback release on or before the capture day.
+- **Taken:** the capture date and time as the camera's clock showed them, with its UTC offset when recorded. The time machine switches to **As of a past date** on that day (or keeps **Changes since a date** with that day), so a search shows the map as it was then, and Wayback imagery set to **Follow time machine** follows it. Removing the photo restores the earlier time machine setting unless you changed it in the meantime. Photos taken before September 13, 2012 leave the time machine unchanged. So does a photo dated after your own today, which happens when it was taken just now in a time zone ahead of yours. **Imagery from then** shows the newest Wayback release on or before the capture day.
 
 Metadata is read from JPEG and HEIC files. Photos saved from social media and messaging apps usually have it removed, and a camera's clock or GPS can be wrong, so treat it as a lead. A HEIC photo that the browser can't display still gives its metadata, but it can't be analyzed until it is saved as JPEG.
 
@@ -65,7 +65,7 @@ Surface data: Copernicus DEM © DLR e.V. 2010-2014 and © Airbus Defence and Spa
 
 ## Time machine
 
-Set **Time machine** under the query editor to search OpenStreetMap as it was on a past date. Choose **As of a past date** to run the query against the map on that day, or **Changes since a date** to run it for that day and for today and compare the two. Any query works, including generated queries and clue searches, and the date applies from midnight UTC.
+Set **Time machine** under the query editor to search OpenStreetMap as it was on a past date. Choose **As of a past date** to run the query against the map on that day, or **Changes since a date** to run it for that day and for today and compare the two. Any query works, including generated queries and clue searches, and the date applies from midnight UTC. Today's date in your own time zone can be chosen even while it is still the day before in UTC.
 
 When comparing, each result is marked in a **Change** column and on the map:
 
