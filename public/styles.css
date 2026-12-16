@@ -218,10 +218,23 @@ dialog::backdrop{background:#050a0ebb}
 #dialog-content p{margin:10px 0}
 .help-steps{padding-left:23px;margin:0}
 .help-steps li{margin:7px 0}
-.history-list{display:grid;gap:7px}
-.history-list button{text-align:left;white-space:normal;padding:8px 10px;justify-content:space-between;border-color:var(--border)}
-.history-list button:hover{background:#24343f}
-.history-list button span:last-child{font-size:.74rem;color:var(--muted)}
+.history-filter{width:100%;min-height:32px;padding:4px 9px;background:var(--input);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:.85rem}
+.history-filter::placeholder{color:var(--muter)}
+.history-list{display:grid;gap:7px;list-style:none;margin:10px 0 0;padding:0}
+.history-item{display:flex;align-items:center;gap:6px}
+.history-open{flex:1;min-width:0;text-align:left;white-space:normal;padding:8px 10px;justify-content:space-between;border-color:var(--border)}
+.history-open:hover{background:#24343f}
+.history-item.pinned .history-open{border-color:#3d6b62}
+.history-time{flex:none;font-size:.74rem;color:var(--muted);font-weight:500}
+.history-label{min-width:0;overflow-wrap:anywhere}
+.history-pin[aria-pressed=true]{color:#ffd37a}
+.history-pin[aria-pressed=true] svg{fill:currentColor}
+.history-item .icon-btn:disabled{opacity:.4;cursor:not-allowed}
+.history-foot{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px;margin-top:12px;font-size:.82rem}
+.history-clear{min-height:30px;padding:0 10px;font-size:.8rem;border-color:var(--border)}
+.history-clear:hover{background:var(--subtle)}
+.history-confirm{border-color:#8a3d3d;color:#ffb4a8}
+.history-confirm:hover{background:#3a1f1f}
 .palette-button kbd{margin-left:0;border-color:#3a4b57;background:#1a242e;color:#c8d4dc}
 .palette-button:hover kbd{border-color:#4e8278;color:var(--accent)}
 dialog.palette{position:fixed;inset:0;width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:12vh 16px 16px;border:0;border-radius:0;background:transparent;box-shadow:none;overflow:hidden}
