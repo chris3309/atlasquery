@@ -18,6 +18,7 @@ import { readGenerateResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { home, isNearHome } from './home.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
+import { createResultsHeat } from './heat-layer.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -86,6 +87,7 @@ L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
+const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => elements.filter(item => item.id != null).map(coordinates).filter(Boolean), notify: toast });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -1054,6 +1056,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   byId('export').disabled = !features.length;
   byId('export-csv').disabled = !elements.some(isOsmRecord);
   if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
+  heat.refresh();
   sightChanged();
 }
 

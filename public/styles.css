@@ -113,6 +113,18 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 .map-panel:not(.map-moved) .view-button{display:none}
 .atlas-marker{filter:drop-shadow(0 0 4px #52e9c773)}
 .atlas-marker:focus-visible{outline:2px solid #f2fffc}
+/* Results heatmap: glowing density under the markers, which dim but stay clickable */
+#heat-toggle[aria-pressed=true]{color:#ffb347;background:radial-gradient(circle at 50% 60%,#ff6a1f40,transparent 70%)}
+#heat-toggle[aria-pressed=true] svg{filter:drop-shadow(0 0 4px #ff8a2bb3)}
+.atlas-heat{pointer-events:none;animation:atlas-heat-in .45s ease-out,atlas-heat-breathe 4.5s ease-in-out .45s infinite alternate}
+.heat-on .atlas-marker{fill-opacity:.45;stroke-opacity:.6;filter:none}
+.heat-legend{min-width:150px;padding:6px 9px 5px;border:1px solid #44535b;border-radius:7px;background:#152028e6;color:#dae5ed;font-size:.72rem;box-shadow:0 2px 10px #05090b40}
+.heat-legend-title{font-weight:620;margin-bottom:5px}
+.heat-legend-bar{height:7px;border-radius:4px;box-shadow:0 0 8px #ff7a2b55}
+.heat-legend-scale{display:flex;justify-content:space-between;margin-top:3px;color:#a7bfcb}
+@keyframes atlas-heat-in{from{opacity:0}to{opacity:1}}
+@keyframes atlas-heat-breathe{from{opacity:1}to{opacity:.8}}
+@media(prefers-reduced-motion:reduce){.atlas-heat{animation:none}}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#17232c;color:var(--text)}
 .leaflet-popup-content{max-height:250px;overflow:auto;font: .85rem/1.45 Inter,system-ui,sans-serif}
 .leaflet-popup-content h3{margin:0 0 7px;font-size:1rem}
