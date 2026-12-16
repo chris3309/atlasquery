@@ -2,7 +2,7 @@ import { examples, prepareOverpassRequest, templateQuery } from './query.js';
 import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
 import { endpointOrder as overpassEndpoints, overpassServers, requestOverpass as sendOverpass, serverName } from './overpass.js';
 import { changeLabels, changeOrder, compareResults, describeComparison, formatDay, historyTimestamp, withHistoryDate } from './time-machine.js';
-import { buildShareHash, parseShareHash } from './share-link.js';
+import { buildShareHash, parseShareHash, shareablePlan } from './share-link.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
@@ -96,7 +96,7 @@ const satellite = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_
 const overlay = L.featureGroup().addTo(map);
 const photoPinLayer = L.layerGroup().addTo(map);
 L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
-createCoordinateHud({ map, element: byId('coord-hud') });
+const coordinateHud = createCoordinateHud({ map, element: byId('coord-hud') });
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
@@ -225,12 +225,20 @@ function loadWayback() {
     const picker = byId('wayback-release');
     for (const item of releases) picker.append(new Option(formatDay(item.day), String(item.release)));
     picker.disabled = false;
+    syncWaybackPicker();
     return releases;
   }, error => {
     waybackLoading = null;
     throw error;
   });
   return waybackLoading;
+}
+
+// Shows the release choice in the picker. A release from a shared link that is not in the list follows the time machine.
+function syncWaybackPicker() {
+  const picker = byId('wayback-release');
+  picker.value = waybackReleases ? waybackChoice : 'auto';
+  if (waybackReleases && picker.value !== waybackChoice) waybackChoice = picker.value = 'auto';
 }
 
 function timeMachineDay() {
@@ -404,7 +412,7 @@ function setClueMode(enabled) {
 }
 
 // Shows which engine a clue search uses. Whole world has no map view, no history, and no Overpass
-// Turbo or share link, since the editor then holds SPARQL rather than Overpass QL.
+// Turbo link, since the editor then holds SPARQL rather than Overpass QL. Its share link carries the clues.
 function updateScopeUi() {
   const world = worldSearch();
   byId('scope-view').setAttribute('aria-pressed', String(!worldScope));
@@ -418,9 +426,7 @@ function updateScopeUi() {
   byId('time-machine').title = world ? 'QLever has only current OpenStreetMap data, so the time machine is off for Whole world search.' : '';
   historyMode.disabled = world || controller != null;
   historyDate.disabled = world || controller != null;
-  for (const id of ['copy-link', 'open-turbo']) {
-    byId(id).disabled = world;
-  }
+  byId('open-turbo').disabled = world;
   if (world) mapPanel.classList.remove('map-moved');
 }
 
@@ -813,13 +819,62 @@ async function generateQuery() {
 function openSharedQuery() {
   const shared = parseShareHash(location.hash);
   if (!shared) return false;
-  if (clueMode) setClueMode(false);
+  if (clueMode && !shared.clues) setClueMode(false);
   if (shared.view) map.setView([shared.view.lat, shared.view.lng], shared.view.zoom);
-  prompt.value = '';
-  setQuery(shared.query);
+  applySharedState(shared.state);
+  if (shared.clues) {
+    setClueMode(true);
+    worldScope = shared.world;
+    updateScopeUi();
+    clueEditor.load(shared.clues);
+    showRegion(null);
+    prompt.value = '';
+    updateCluePreview();
+  } else {
+    prompt.value = '';
+    setQuery(shared.query);
+  }
   showMessage('generate-message');
-  showMessage('run-message', 'Shared query loaded. Review it, then select Run query.');
+  showMessage('run-message', `Shared ${shared.clues ? 'clue search' : 'query'} loaded. Review it, then select Run query.`);
   return true;
+}
+
+// The view a share link carries besides the query and map position. See share-link.js.
+function shareState() {
+  return {
+    basemap,
+    wayback: waybackChoice,
+    daily: { layer: gibsLayerPicker.value, day: gibsFollow.checked ? null : gibsDateInput.value },
+    timeMachine: timeMachineDay() ? { mode: historyMode.value, day: historyDate.value } : null,
+    fire: fireOverlay.state,
+    heat: heat.on,
+    pin: coordinateHud?.pin ?? null,
+    world: worldSearch()
+  };
+}
+
+// Restores a shared link's view. Older links have no state, and settings with bad values are left as they are.
+function applySharedState(state) {
+  if (!state) return;
+  if (state.timeMachine !== undefined) {
+    photoTimeMachine = null;
+    historyMode.value = state.timeMachine?.mode ?? 'now';
+    if (state.timeMachine) historyDate.value = state.timeMachine.day;
+  }
+  if (state.wayback !== undefined) {
+    waybackChoice = String(state.wayback);
+    syncWaybackPicker();
+  }
+  if (state.daily !== undefined) {
+    gibsLayerPicker.value = state.daily?.layer ?? gibsLayers[0].id;
+    gibsFollow.checked = !state.daily?.day;
+    if (state.daily?.day) gibsDateInput.value = state.daily.day;
+  }
+  if (state.basemap) selectBasemap(state.basemap);
+  updateTimeMachine();
+  if (state.fire !== undefined) fireOverlay.restore(state.fire);
+  if (state.heat !== undefined) heat.set(state.heat);
+  if (state.pin !== undefined) coordinateHud?.setPin(state.pin);
 }
 
 function viewport() {
@@ -1541,16 +1596,28 @@ byId('copy-query').addEventListener('click', async () => {
   }
 });
 byId('copy-link').addEventListener('click', async () => {
-  if (!query.value.trim()) {
+  let clues = null;
+  if (clueMode) {
+    try {
+      clues = shareablePlan(clueEditor.read());
+    } catch (error) {
+      toast(error.message);
+      return;
+    }
+    if (!clues) {
+      toast('Fix the clues to share them');
+      return;
+    }
+  } else if (!query.value.trim()) {
     toast('Enter a query to share');
     return;
   }
   const center = map.getCenter();
-  const hash = buildShareHash(query.value, { lat: center.lat, lng: L.Util.wrapNum(center.lng, [-180, 180], true), zoom: map.getZoom() });
+  const hash = buildShareHash(query.value, { lat: center.lat, lng: L.Util.wrapNum(center.lng, [-180, 180], true), zoom: map.getZoom() }, shareState(), clues);
   history.replaceState(null, '', hash);
   try {
     await navigator.clipboard.writeText(location.href);
-    toast('Link copied. It opens this query and map view.');
+    toast('Link copied. It opens this query and view.');
   } catch {
     toast('Link is in the address bar for copying');
   }

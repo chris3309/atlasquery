@@ -177,5 +177,5 @@ export function createCoordinateHud({ map, element: root }) {
 
   root.hidden = false;
   render();
-  return { setPin, render };
+  return { setPin, render, get pin() { return pin; } };
 }
