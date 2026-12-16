@@ -27,6 +27,7 @@ import { describeWorldRun, readWorldReply } from './world-client.js';
 import { createFireOverlay } from './fire-overlay.js';
 import { gibsAttribution, gibsDay, gibsLayer, gibsLayers, gibsTileUrl, latestDay } from './gibs.js';
 import { createResultsHeat } from './heat-layer.js';
+import { createMinimap } from './minimap-view.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -112,6 +113,7 @@ byId('sight-toggle').addEventListener('click', () => {
 });
 const fireOverlay = createFireOverlay({ map, toggle: byId('fire-toggle'), bar: byId('fire-bar'), timeMachineDay: () => timeMachineDay(), formatDay });
 const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => elements.filter(item => item.id != null).map(coordinates).filter(Boolean), notify: toast });
+const minimap = createMinimap({ map, element: byId('minimap'), points: () => elements.filter(item => item.id != null).map(coordinates).filter(Boolean) });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -1209,6 +1211,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   byId('export-csv').disabled = !elements.some(isOsmRecord);
   if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
   heat.refresh();
+  minimap.refresh();
   sightChanged();
 }
 
