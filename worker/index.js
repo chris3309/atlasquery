@@ -5,8 +5,30 @@ const maxPromptBytes = 4096;
 const maxPhotoBytes = 3_000_000;
 const photoPattern = /^data:image\/(?:jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$/;
 
+// Headers for every page and file the Site serves. Map data, tags, photo notes and share links are shown with
+// textContent, so these are a second line of defense: scripts only from this Site (MapLibre also starts its
+// workers from blob: URLs), no plugins, no <base> rewrites, and no framing by other sites (clickjacking).
+// Network reads (tiles, Overpass, GIBS, Wayback) and images are left open, since they come from many hosts.
+export const contentSecurityPolicy = [
+  "script-src 'self'",
+  "worker-src 'self' blob:",
+  "object-src 'none'",
+  "base-uri 'none'",
+  "form-action 'self'",
+  "frame-ancestors 'none'"
+].join('; ');
+
+export const securityHeaders = {
+  'Content-Security-Policy': contentSecurityPolicy,
+  'X-Frame-Options': 'DENY',
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), payment=(), usb=(), geolocation=(self)',
+  'Cross-Origin-Opener-Policy': 'same-origin'
+};
+
 function json(value, status = 200) {
-  return Response.json(value, { status, headers: { 'Cache-Control': 'no-store' } });
+  return Response.json(value, { status, headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' } });
 }
 
 async function readJson(request, limit) {
@@ -266,6 +288,13 @@ export async function worldSearch(request, { fetchImpl = fetch, limiter = limite
   }
 }
 
+// Adds securityHeaders to a page or file response without changing its body or status.
+export function withSecurityHeaders(response) {
+  const headers = new Headers(response.headers);
+  for (const [name, value] of Object.entries(securityHeaders)) headers.set(name, value);
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+
 export function handleRequest(request, env, serveAsset) {
   const { pathname } = new URL(request.url);
   if (pathname.startsWith('/api/dem/')) return readDem(request);
@@ -277,5 +306,5 @@ export function handleRequest(request, env, serveAsset) {
   if (pathname === '/api/photo') return analyzePhoto(request, env);
   if (pathname === '/api/world') return worldSearch(request);
   if (!['GET', 'HEAD'].includes(request.method)) return new Response('Method not allowed', { status: 405 });
-  return serveAsset(pathname === '/' ? '/index.html' : pathname, request.method);
+  return withSecurityHeaders(serveAsset(pathname === '/' ? '/index.html' : pathname, request.method));
 }
