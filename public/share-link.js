@@ -9,6 +9,9 @@ import { fireDayChoices, fireSensors } from './fire-layer.js';
 import { gibsLayers, readDay } from './gibs.js';
 
 const maxQueryLength = 30000;
+// A map field is a plain decimal number. Number('') and Number(' ') are 0, so a blank field would
+// otherwise move the view to 0° latitude or longitude.
+const decimal = /^-?\d+(\.\d+)?$/;
 const maxPlanLength = 12000;
 
 export const shareBasemaps = ['dark', 'light', 'satellite', 'wayback', 'daily'];
@@ -189,7 +192,8 @@ export function parseShareHash(hash, { now = new Date() } = {}) {
   const source = params.get('q');
   const query = !clues && source?.trim() && source.length <= maxQueryLength ? source : null;
   if (!clues && !query) return null;
-  const [zoom, lat, lng] = (params.get('map') || '').split('/').map(Number);
+  const parts = (params.get('map') || '').split('/');
+  const [zoom, lat, lng] = parts.length === 3 && parts.every(part => decimal.test(part)) ? parts.map(Number) : [];
   const view = Number.isInteger(zoom) && zoom >= 2 && zoom <= 19 &&
     Number.isFinite(lat) && Math.abs(lat) <= 90 && Number.isFinite(lng) && Math.abs(lng) <= 180
     ? { lat, lng, zoom } : null;
