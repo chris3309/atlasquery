@@ -10,6 +10,7 @@ import { addHistoryEntry, canPin, clearUnpinned, filterHistory, historyEntryKey,
 import { turboUrl } from './turbo-link.js';
 import { coordinateText, placeLinks } from './place-links.js';
 import { createCoordinateHud } from './coordinate-hud.js';
+import { createGotoBox } from './goto-box.js';
 import { createCaseBoard } from './case-panel.js';
 import { createPhotoInput } from './photo-input.js';
 import { createPhotoConsole } from './photo-console-view.js';
@@ -102,6 +103,8 @@ L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 const coordinateHud = createCoordinateHud({ map, element: byId('coord-hud'), onPinChange: () => caseBoard?.refreshMarked() });
 // Saved pins with notes, kept in this browser across searches.
 const caseBoard = createCaseBoard({ map, root: byId('case-board'), markedPoint: () => coordinateHud?.getPin() ?? null, notify: content => toast(content) });
+// The Go to box marks its point with the coordinate display's right-click mark when the display is there.
+createGotoBox({ map, toggle: byId('goto-toggle'), box: byId('goto-box'), mark: coordinateHud?.setPin, notify: content => toast(content) });
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
