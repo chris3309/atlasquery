@@ -407,6 +407,8 @@ dialog.palette[open]::backdrop{animation:palette-fade .2s ease-out}
 .sun-marker{border-radius:50%;border:2px solid #0f171d;background:#ffd37a;box-shadow:0 0 0 2px #f2fffc,0 0 14px #ffd37a}
 .sun-marker:focus-visible{outline:2px solid #f2fffc;outline-offset:3px}
 #map.measure-active{cursor:crosshair}
+/* While a tool places points with map clicks, results let clicks through, so a point can go on a result instead of opening its popup. */
+#map.measure-active .leaflet-overlay-pane path.leaflet-interactive,#map.sun-active .leaflet-overlay-pane path.leaflet-interactive,#map.sight-active .leaflet-overlay-pane path.leaflet-interactive{pointer-events:none;cursor:crosshair}
 .measure-point{border-radius:50%;border:2px solid #0f171d;background:#ffd37a;box-shadow:0 0 0 1.5px #ffd37a;cursor:move}
 .measure-point.first{background:#f2fffc}
 .measure-point.closable{box-shadow:0 0 0 4px #ffd37a99;cursor:pointer}
