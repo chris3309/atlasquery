@@ -281,6 +281,22 @@ dialog::backdrop{background:#050a0ebb}
 .sight-yes{color:var(--accent);font-weight:620}
 .sight-no{color:#ff9a8d}
 .popup-sight{margin:0 0 8px;color:#cfe0e8}
+#map.measure-active{cursor:crosshair}
+.measure-point{border-radius:50%;border:2px solid #0f171d;background:#ffd37a;box-shadow:0 0 0 1.5px #ffd37a;cursor:move}
+.measure-point.first{background:#f2fffc}
+.measure-point.closable{box-shadow:0 0 0 4px #ffd37a99;cursor:pointer}
+.leaflet-tooltip.measure-label{padding:2px 6px;border:1px solid #4d5d66;border-radius:5px;background:#152028e8;color:#f4f8fb;font:600 11px/1.35 Inter,system-ui,sans-serif;font-variant-numeric:tabular-nums;box-shadow:0 1px 5px #0009;white-space:nowrap}
+.leaflet-tooltip.measure-label::before{display:none}
+.leaflet-tooltip.measure-area{border-color:#8a7445;color:#ffd37a;font-size:12px}
+.leaflet-tooltip.measure-cursor{font-weight:500}
+.measure-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:0}
+.measure-stats div{display:grid;gap:1px;min-width:0}
+.measure-stats dt{color:#a7bccb;font-size:.7rem;font-weight:600}
+.measure-stats dd{margin:0;color:#f4f8fb;font-weight:640;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.measure-legs{max-height:132px;overflow:auto;margin:0;padding-left:24px;color:#cfe0e8;font-size:.75rem;line-height:1.5;font-variant-numeric:tabular-nums}
+.measure-closing{color:#ffd37a}
+.measure-close{display:flex;align-items:center;gap:7px;color:#cfe0e8;font-size:.75rem}
+.measure-close:has(input:disabled){color:#7d909c}
 @media(max-width:700px){.sight-panel{top:auto;bottom:16px;left:12px;width:calc(100% - 24px);max-height:62%}}
 
 /* Loading and empty states for the map and results */

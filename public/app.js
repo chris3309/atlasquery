@@ -12,6 +12,7 @@ import { createPhotoInput } from './photo-input.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
+import { createMeasureTool } from './measure-tool.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
 import { anySignal } from './signals.js';
 import { readGenerateResponse } from './api-response.js';
@@ -86,6 +87,11 @@ L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
+// One map tool at a time: opening either the measure tool or line of sight closes the other.
+const measure = createMeasureTool({ map, toggle: byId('measure-toggle'), panel: byId('measure-panel'), onActivate: () => sight.setActive(false), notify: content => toast(content) });
+byId('sight-toggle').addEventListener('click', () => {
+  if (sight.active) measure.setActive(false);
+});
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
