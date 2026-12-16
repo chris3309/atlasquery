@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleRequest, sameOriginRequest, createRateLimiter } from '../worker/index.js';
+import { handleRequest, sameOriginRequest, createRateLimiter, clientKey } from '../worker/index.js';
 import { isLocalHost } from '../scripts/local-host.mjs';
 
 const generate = headers => new Request('http://atlas.test/api/generate', {
@@ -55,6 +55,31 @@ test('the generation endpoint answers 429 with Retry-After once a client exceeds
   assert.equal(limited.status, 429);
   assert.match(limited.headers.get('Retry-After'), /^\d+$/);
   assert.notEqual((await handleRequest(generate({ ...headers, 'CF-Connecting-IP': '203.0.113.10' }), env)).status, 429);
+});
+
+test('only the platform client address counts, so a made-up X-Forwarded-For cannot dodge the limit', async t => {
+  assert.equal(clientKey(generate({ 'CF-Connecting-IP': '203.0.113.20', 'X-Forwarded-For': '198.51.100.1' })), '203.0.113.20');
+  assert.equal(clientKey(generate({ 'X-Forwarded-For': '198.51.100.1' })), 'shared');
+  t.mock.method(globalThis, 'fetch', async () => Response.json({ output: [] }));
+  const env = { OPENAI_API_KEY: 'sk-test' };
+  const statuses = [];
+  for (let i = 0; i < 21; i++) {
+    statuses.push((await handleRequest(generate({ Origin: 'http://atlas.test', 'X-Forwarded-For': `198.51.100.${i}` }), env)).status);
+  }
+  assert.equal(statuses.at(-1), 429, 'callers without a platform address share one count');
+});
+
+test('a shared ceiling stops a script that rotates client addresses', async t => {
+  const upstream = t.mock.method(globalThis, 'fetch', async () => Response.json({ output: [] }));
+  const env = { OPENAI_API_KEY: 'sk-test' };
+  const before = upstream.mock.callCount();
+  let limited = 0;
+  for (let i = 0; i < 70; i++) {
+    const response = await handleRequest(generate({ Origin: 'http://atlas.test', 'CF-Connecting-IP': `192.0.2.${i}` }), env);
+    if (response.status === 429) limited++;
+  }
+  assert.ok(limited > 0, 'some requests are refused once the ceiling is reached');
+  assert.ok(upstream.mock.callCount() - before <= 60, 'no more than 60 generations a minute reach OpenAI');
 });
 
 test('the dev server answers only requests addressed to this computer', () => {
