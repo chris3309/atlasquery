@@ -76,15 +76,32 @@ const limiters = {
   world: createRateLimiter({ limit: 10, windowMs: 60_000 })
 };
 
-function clientKey(request) {
-  return request.headers.get('CF-Connecting-IP') || request.headers.get('X-Forwarded-For')?.split(',')[0].trim() || 'local';
+// A ceiling for all clients together, per isolate, so a script that rotates addresses still can't spend
+// the OpenAI key or lean on QLever and the DEM buckets without bound.
+const allClients = {
+  generate: createRateLimiter({ limit: 60, windowMs: 60_000 }),
+  photo: createRateLimiter({ limit: 15, windowMs: 60_000 }),
+  dem: createRateLimiter({ limit: 3000, windowMs: 60_000 }),
+  world: createRateLimiter({ limit: 30, windowMs: 60_000 })
+};
+
+// Only the platform's own client address is trusted. X-Forwarded-For is written by the caller, so a script
+// could send a new value with every request and never be limited; without CF-Connecting-IP all callers
+// share one count, which is the safe way to fail.
+export function clientKey(request) {
+  return request.headers.get('CF-Connecting-IP')?.trim() || 'shared';
 }
 
-function rejectRequest(request, env, action, limiter) {
+// The wait in seconds before this client may call again: its own limit first, then the shared ceiling.
+function waitFor(request, limiter, ceiling) {
+  return limiter(clientKey(request)) || ceiling('all');
+}
+
+function rejectRequest(request, env, action, name) {
   if (request.method !== 'POST') return json({ error: `Use POST to ${action}.` }, 405);
   if (!env.OPENAI_API_KEY) return json({ error: 'Cloud generation is unavailable.' }, 503);
   if (!sameOriginRequest(request)) return json({ error: 'Requests must come from this workspace.' }, 403);
-  const wait = limiter(clientKey(request));
+  const wait = waitFor(request, limiters[name], allClients[name]);
   if (wait) {
     return Response.json({ error: `Too many requests. Try again in ${wait} seconds.` }, {
       status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': String(wait) }
@@ -130,7 +147,7 @@ async function respond(env, { model, instructions, input, name, schema, maxToken
 }
 
 async function generate(request, env) {
-  const rejected = rejectRequest(request, env, 'generate a query', limiters.generate);
+  const rejected = rejectRequest(request, env, 'generate a query', 'generate');
   if (rejected) return rejected;
   const prompt = await readPrompt(request);
   if (!prompt) return json({ error: 'Provide a prompt between 1 and 600 characters.' }, 400);
@@ -147,7 +164,7 @@ async function generate(request, env) {
 }
 
 async function analyzePhoto(request, env) {
-  const rejected = rejectRequest(request, env, 'analyze a photo', limiters.photo);
+  const rejected = rejectRequest(request, env, 'analyze a photo', 'photo');
   if (rejected) return rejected;
   const photo = await readPhoto(request);
   if (!photo) return json({ error: 'Provide a JPEG, PNG, or WebP photo under 2 MB and notes up to 600 characters.' }, 400);
@@ -195,7 +212,7 @@ async function readDem(request) {
   const start = range ? Number(range[1]) : NaN;
   const end = range ? Number(range[2]) : NaN;
   if (!range || end < start || end - start + 1 > maxDemRange) return plain('Send a byte range up to 8 MB.', 416);
-  const wait = limiters.dem(clientKey(request));
+  const wait = waitFor(request, limiters.dem, allClients.dem);
   if (wait) return plain(`Too many requests. Try again in ${wait} seconds.`, 429, { 'Retry-After': String(wait) });
   let upstream;
   try {
@@ -230,10 +247,10 @@ async function readDem(request) {
 // here, so this endpoint runs only clue searches on QLever and can't be used as an open SPARQL proxy.
 const maxWorldBytes = 16384;
 
-export async function worldSearch(request, { fetchImpl = fetch, limiter = limiters.world } = {}) {
+export async function worldSearch(request, { fetchImpl = fetch, limiter = limiters.world, ceiling = allClients.world } = {}) {
   if (request.method !== 'POST') return json({ error: 'Use POST to search the whole world.' }, 405);
   if (!sameOriginRequest(request)) return json({ error: 'Requests must come from this workspace.' }, 403);
-  const wait = limiter(clientKey(request));
+  const wait = waitFor(request, limiter, ceiling);
   if (wait) {
     return Response.json({ error: `Too many whole world searches. Try again in ${wait} seconds.` }, {
       status: 429, headers: { 'Cache-Control': 'no-store', 'Retry-After': String(wait) }
