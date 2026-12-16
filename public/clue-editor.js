@@ -51,13 +51,17 @@ function readFilter(text, typed) {
   return null;
 }
 
+// Preset names match without regard to case or accents, so "cafe" picks the Café preset.
+const presetKey = name => name.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
+
 // Reads the text describeClueFeature writes: alternatives joined by " or ", each starting with its element type,
-// and filters joined by " + ". A value can itself hold " or " or " + " when the next words don't start a new one.
+// and filters joined by " + ". An alternative typed without an element type is read as nwr, so "amenity=cafe or
+// amenity=bar" is two alternatives. A value can itself hold " or " or " + " when the next words don't start a new one.
 export function parseClueFeature(text) {
   const value = String(text ?? '').trim();
-  const preset = Object.entries(presets).find(([name]) => name.toLowerCase() === value.toLowerCase());
+  const preset = Object.entries(presets).find(([name]) => presetKey(name) === presetKey(value));
   if (preset) return preset[1];
-  const alternatives = value.split(new RegExp(`\\s+or\\s+(?=${typePattern}\\s)`));
+  const alternatives = value.split(new RegExp(`\\s+or\\s+(?=${typePattern}\\s|${keyPattern}(?:\\s*!?=|\\s+starts with\\s))`));
   const selections = alternatives.map(alternative => {
     const typed = new RegExp(`^(${typePattern})\\s+(.+)$`).exec(alternative);
     const parts = [];
