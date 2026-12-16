@@ -25,6 +25,7 @@ import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttributio
 import { compileWorldQuery } from './world-search.js';
 import { describeWorldRun, readWorldReply } from './world-client.js';
 import { createFireOverlay } from './fire-overlay.js';
+import { createRadarSweep } from './radar-sweep.js';
 import { gibsAttribution, gibsDay, gibsLayer, gibsLayers, gibsTileUrl, latestDay } from './gibs.js';
 import { createResultsHeat } from './heat-layer.js';
 
@@ -110,6 +111,8 @@ const measure = createMeasureTool({ map, toggle: byId('measure-toggle'), panel: 
 byId('sight-toggle').addEventListener('click', () => {
   if (sight.active) measure.setActive(false);
 });
+// Plays a radar sweep over the map while a query runs, then pings each result as it arrives.
+const radar = createRadarSweep({ map, toggle: byId('radar-toggle'), points: () => elements.filter(item => item.id != null).map(coordinates).filter(Boolean), notify: toast });
 const fireOverlay = createFireOverlay({ map, toggle: byId('fire-toggle'), bar: byId('fire-bar'), timeMachineDay: () => timeMachineDay(), formatDay });
 const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => elements.filter(item => item.id != null).map(coordinates).filter(Boolean), notify: toast });
 
@@ -854,6 +857,7 @@ function showBusy(working) {
   results.classList.toggle('is-loading', working);
   results.setAttribute('aria-busy', String(working));
   byId('results-busy').hidden = !working;
+  radar.busy(working);
   renderRows();
 }
 
@@ -933,6 +937,7 @@ async function runQuery() {
       savedPlan = { plan, area, clue: true };
     }
     const compiled = savedPlan ? compileQueryPlan(savedPlan.plan, bounds, savedPlan.area) : null;
+    radar.aim(compiled?.bounds);
     if (compiled && query.value !== compiled.query) setQuery(compiled.query, savedPlan);
     if (savedPlan?.clue && savedPlan.plan.scope === 'area') fitArea(savedPlan.area.bounds);
     const source = query.value;
@@ -964,6 +969,7 @@ async function runQuery() {
     comparisonDay = comparison ? history.day : '';
     viewScoped = searchesMapView({ planScope: savedPlan?.plan.scope, usesViewport: prepared.usesViewport });
     updateResults(result, resultLabel, scores, comparison?.changes);
+    radar.found();
     if (!result.remark) {
       const time = Date.now();
       rememberQuery(savedPlan?.clue ? { time, generated: { plan: savedPlan.plan, clue: true } } :
@@ -981,6 +987,7 @@ async function runQuery() {
     const message = error.name === 'AbortError' ? 'Query canceled.' :
       error.name === 'TimeoutError' ? 'The request timed out. Try a smaller map area.' :
       error instanceof TypeError || error instanceof SyntaxError ? 'Could not read a response from Overpass. Check your connection or try again.' : serverFaultHint(error);
+    if (error.name !== 'AbortError') radar.fail();
     showMessage('run-message', message, error.name !== 'AbortError');
   } finally {
     controller = null;
@@ -1020,6 +1027,7 @@ async function runWorldQuery() {
     updateResults({ generator: 'QLever osm-planet', elements: reply.elements }, reply.truncated ? 'Output limit reached' : 'Whole world · QLever', reply.scores);
     const bounds = overlay.getBounds();
     if (bounds.isValid()) map.fitBounds(bounds.pad(.12), { maxZoom: 16 });
+    radar.found();
     mapPanel.classList.remove('map-moved');
     rememberQuery({ time: Date.now(), generated: { plan, clue: true, world: true } });
     const { message, error } = describeWorldRun(reply, countedFeatures({ elements: reply.elements }));
@@ -1028,6 +1036,7 @@ async function runWorldQuery() {
     const message = error.name === 'AbortError' ? 'Query canceled.' :
       error.name === 'TimeoutError' ? 'QLever didn’t answer in time. It may be busy or down. Map view search still works.' :
       error instanceof TypeError ? 'Could not reach Atlas Query’s server. Check your connection or try again.' : error.message;
+    if (error.name !== 'AbortError') radar.fail();
     showMessage('run-message', message, error.name !== 'AbortError');
   } finally {
     controller = null;
