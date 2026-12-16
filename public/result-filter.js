@@ -3,9 +3,15 @@
 // key=text matches a tag with that key whose value contains the text, key="two words" keeps a phrase,
 // and key=* matches any value.
 
+// Letters that Unicode keeps whole instead of splitting into a base letter and an accent, spelled the way
+// people type them without the special letter, so "lodz" finds "Łódź" and "strasse" finds "Straße".
+const letterFolds = { ł: 'l', ø: 'o', đ: 'd', ð: 'd', ħ: 'h', ı: 'i', ŧ: 't', ß: 'ss', æ: 'ae', œ: 'oe', þ: 'th' };
+const letterPattern = new RegExp(`[${Object.keys(letterFolds).join('')}]`, 'g');
+
 // Case and accents are ignored on both sides, so "cafe" finds "Café" and "café" finds "Cafe".
 export function foldText(text) {
-  return String(text ?? '').normalize('NFD').replace(/\p{M}+/gu, '').toLocaleLowerCase();
+  return String(text ?? '').normalize('NFD').replace(/\p{M}+/gu, '').toLocaleLowerCase()
+    .replace(letterPattern, letter => letterFolds[letter]);
 }
 
 const termPattern = /([^\s="]+)="([^"]*)"?|"([^"]*)"?|(\S+)/g;
