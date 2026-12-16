@@ -181,6 +181,15 @@ export function pulseRings(time, { radius = 4.2, period = pulsePeriod, reduced =
   });
 }
 
+// Whether the pin layer's animation loop asks for another frame. The reveal and the hover fade run to their
+// end; the selection pulse runs only while a selected pin is drawn on screen, the tab is visible and motion
+// is allowed. Nothing runs during an animated zoom or in a hidden tab. Whatever can change the answer (a pan,
+// a zoom, a hit layer added, removed or moved, the tab showing again, a new selection) requests a frame.
+export function wantsFrame({ zooming = false, hidden = false, settling = false, pulseOnScreen = false, reduced = false } = {}) {
+  if (zooming || hidden) return false;
+  return settling || (pulseOnScreen && !reduced);
+}
+
 // Moves `current` toward `target` by `elapsed` / `duration`, for the hover lift.
 export function approach(current, target, elapsed, duration) {
   if (!(duration > 0)) return target;

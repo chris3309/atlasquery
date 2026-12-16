@@ -4,7 +4,18 @@
 // on two canvases of their own in a pane above it: one for every pin and one for the hovered and
 // selected pins. A single requestAnimationFrame loop runs only while something moves, so thousands of
 // results cost one canvas each and no DOM nodes.
-import { approach, legendEntries, legendOpen, legendStorageKey, pinStyle, pulseRings, revealAt, revealLength, shapeGlowLimit, shapeStyle, staggerSchedule } from './pin-style.js';
+import { approach, legendEntries, legendOpen, legendStorageKey, pinStyle, pulseRings, revealAt, revealLength, shapeGlowLimit, shapeStyle, staggerSchedule, wantsFrame } from './pin-style.js';
+
+// Map tools that place points with map clicks; while one is on, results let clicks through (see styles.css).
+export const clickToolClasses = ['measure-active', 'sun-active', 'sight-active'];
+
+// Where a point result's pin is drawn: at its hit layer's current position, and only while that hit layer is
+// on the map. Anything that takes hit layers off the map or moves them (marker clustering, spiderfy, tweens)
+// hides or moves the pins with them.
+export function livePoint(map, layer) {
+  if (!map.hasLayer(layer)) return null;
+  return map.latLngToContainerPoint(layer.getLatLng());
+}
 
 const shapePaneName = 'atlas-results';
 const pinPaneName = 'atlas-pins';
@@ -97,7 +108,6 @@ export function createPinLayer({ map }) {
   let fadingPin = null;
   let hoverMix = 0;
   let selectedKey = null;
-  let viewDirty = true;
   let baseDirty = true;
   let zooming = false;
   let frame = 0;
@@ -194,20 +204,26 @@ export function createPinLayer({ map }) {
     // The heatmap reads better with the pins dimmed and their halos faint, as the markers were before.
     const dim = container.classList.contains('heat-on') ? 0.5 : 1;
     for (const pin of pins) {
-      if (!visible(pin.point, size, pin.base.halo)) continue;
+      // Read from the hit layer at draw time, so pins follow whatever adds, removes or moves the hit layers.
+      const point = livePoint(map, pin.layer);
+      if (!point || !visible(point, size, pin.base.halo)) continue;
       const { scale, alpha } = revealing ? revealAt(elapsed, pin.timing) : full;
-      stamp(context, pin.base, pin.point.x, pin.point.y, scale, alpha * dim);
+      stamp(context, pin.base, point.x, point.y, scale, alpha * dim);
     }
     context.globalAlpha = 1;
   }
 
+  // Draws the selection pulse and the hover lift; returns whether a pulsing pin is on screen.
   function drawFx(now, elapsed) {
     const { context, size } = place(fx);
     const reduced = motionReduced();
     hoverMix = approach(hoverMix, hoverPin ? 1 : 0, elapsed, reduced ? 0 : hoverTime);
     if (!hoverPin && hoverMix === 0) fadingPin = null;
+    let pulseOnScreen = false;
     for (const pin of pinsByKey.get(selectedKey) ?? []) {
-      if (!visible(pin.point, size, 40)) continue;
+      const point = livePoint(map, pin.layer);
+      if (!point || !visible(point, size, 40)) continue;
+      pulseOnScreen = true;
       context.lineWidth = 1.6;
       context.strokeStyle = pin.base.color;
       context.shadowColor = pin.base.color;
@@ -215,15 +231,16 @@ export function createPinLayer({ map }) {
       for (const ring of pulseRings(now, { radius: pin.base.radius, reduced })) {
         context.globalAlpha = ring.alpha;
         context.beginPath();
-        context.arc(pin.point.x, pin.point.y, ring.radius, 0, Math.PI * 2);
+        context.arc(point.x, point.y, ring.radius, 0, Math.PI * 2);
         context.stroke();
       }
       context.shadowBlur = 0;
-      stamp(context, pin.base, pin.point.x, pin.point.y, 1.15, 1);
+      stamp(context, pin.base, point.x, point.y, 1.15, 1);
     }
     const lifted = hoverPin ?? fadingPin;
-    if (lifted && hoverMix > 0 && visible(lifted.point, size, 40)) {
-      const { x, y } = lifted.point;
+    const liftedPoint = lifted && hoverMix > 0 ? livePoint(map, lifted.layer) : null;
+    if (liftedPoint && visible(liftedPoint, size, 40)) {
+      const { x, y } = liftedPoint;
       stamp(context, lifted.hover, x, y, 0.7 + 0.3 * hoverMix, hoverMix);
       context.globalAlpha = 0.9 * hoverMix;
       context.lineWidth = 1.2;
@@ -233,28 +250,24 @@ export function createPinLayer({ map }) {
       context.stroke();
     }
     context.globalAlpha = 1;
+    return pulseOnScreen;
   }
 
   function tick(now) {
     frame = 0;
     const elapsed = lastFrame ? Math.min(64, now - lastFrame) : 16;
     lastFrame = now;
+    let pulseOnScreen = false;
     // With no pins, the canvases are cleared once and then left alone while the map moves.
     if (!zooming && !(blank && !pins.length)) {
       blank = !pins.length;
-      if (viewDirty) {
-        for (const pin of pins) pin.point = map.latLngToContainerPoint(pin.latlng);
-        viewDirty = false;
-        baseDirty = true;
-      }
       // One extra frame past the reveal settles every pin at full size.
       if (baseDirty || now - revealStart < revealTotal + 40) drawBase(now);
       baseDirty = false;
-      drawFx(now, elapsed);
+      pulseOnScreen = drawFx(now, elapsed);
     }
     const settling = now - revealStart < revealTotal + 40 || hoverMix !== (hoverPin ? 1 : 0);
-    const pulsing = selectedKey != null && pinsByKey.has(selectedKey) && !motionReduced();
-    if (!zooming && (settling || pulsing)) frame = requestAnimationFrame(tick);
+    if (wantsFrame({ zooming, hidden: document.hidden, settling, pulseOnScreen, reduced: motionReduced() })) frame = requestAnimationFrame(tick);
     else lastFrame = 0;
   }
 
@@ -272,7 +285,7 @@ export function createPinLayer({ map }) {
   }
 
   function viewChanged() {
-    viewDirty = true;
+    baseDirty = true;
     request();
   }
 
@@ -283,15 +296,26 @@ export function createPinLayer({ map }) {
     viewChanged();
   });
   map.on('popupopen', () => map.closeTooltip(tip));
-  // The heatmap toggle dims the pins.
+  // The heatmap toggle dims the pins. A click-placing tool makes the results canvas ignore the pointer, so
+  // its mouseout never comes: drop the hover when one turns on.
   let heatOn = container.classList.contains('heat-on');
+  let toolOn = clickToolClasses.some(name => container.classList.contains(name));
   new MutationObserver(() => {
+    const tool = clickToolClasses.some(name => container.classList.contains(name));
+    if (tool !== toolOn) {
+      toolOn = tool;
+      if (tool && hoverKey != null) setHover(null);
+    }
     if (container.classList.contains('heat-on') === heatOn) return;
     heatOn = !heatOn;
     baseDirty = true;
     request();
   }).observe(container, { attributes: true, attributeFilter: ['class'] });
   window.matchMedia?.('(prefers-reduced-motion: reduce)').addEventListener?.('change', request);
+  // The loop stops while the tab is hidden; redraw and pick the pulse back up when it shows again.
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) viewChanged();
+  });
 
   function showTip(latlng, label, color) {
     if (!label?.title) return;
@@ -336,11 +360,9 @@ export function createPinLayer({ map }) {
         const pin = {
           key,
           layer,
-          latlng: layer.getLatLng(),
           base: pinStyle(look),
           hover: pinStyle(look, 'hover'),
-          timing: { delay: 0, duration: 0 },
-          point: { x: -1e6, y: -1e6 }
+          timing: { delay: 0, duration: 0 }
         };
         // GeoJSON applies the line style to every layer it makes, so turn the hit circle invisible again.
         layer.setStyle({ stroke: false, fill: false });
@@ -348,9 +370,17 @@ export function createPinLayer({ map }) {
         pinsByKey.set(key, [...(pinsByKey.get(key) ?? []), pin]);
         layer.on('mouseover', () => {
           setHover(key, pin);
-          showTip(pin.latlng, label, pin.base.color);
+          showTip(layer.getLatLng(), label, pin.base.color);
         });
         layer.on('mouseout', () => setHover(null));
+        // Redraw when the hit layer joins, leaves or moves on the map; the tooltip follows it or closes with it.
+        layer.on('add remove move', event => {
+          if (hoverPin === pin) {
+            if (event.type === 'remove') setHover(null);
+            else tip.setLatLng(layer.getLatLng());
+          }
+          viewChanged();
+        });
       } else if (layer.setStyle && layer.getLatLngs) {
         shapes.set(key, [...(shapes.get(key) ?? []), { layer, look }]);
         layer.on('mouseover', event => {
@@ -448,14 +478,13 @@ export function createPinLayer({ map }) {
       const size = map.getSize();
       const center = size.divideBy(2);
       const distances = pins.map(pin => {
-        pin.point = map.latLngToContainerPoint(pin.latlng);
-        return visible(pin.point, size, 0) ? pin.point.distanceTo(center) : Infinity;
+        const point = livePoint(map, pin.layer);
+        return point && visible(point, size, 0) ? point.distanceTo(center) : Infinity;
       });
       const schedule = staggerSchedule(distances, { reduced: motionReduced() });
       pins.forEach((pin, index) => { pin.timing = schedule[index]; });
       revealTotal = revealLength(schedule);
       revealStart = performance.now();
-      viewDirty = false;
       baseDirty = true;
       renderLegend(legendEntries({ changes: [...looks.values()].map(look => look.change), ranked: [...looks.values()].some(look => look.ranked) }));
       request();

@@ -160,6 +160,11 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 .atlas-pin-tip-dot{width:8px;height:8px;border-radius:50%}
 .atlas-pin-tip-name{max-width:260px;overflow:hidden;text-overflow:ellipsis;font-weight:650}
 .atlas-pin-tip-tag{grid-column:2;max-width:260px;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font:.7rem var(--mono)}
+/* While measure, sun or line of sight places points with map clicks, the results canvas lets clicks through to the tool, as the tools expect of result shapes. */
+#map.measure-active .leaflet-atlas-results-pane canvas,#map.sun-active .leaflet-atlas-results-pane canvas,#map.sight-active .leaflet-atlas-results-pane canvas{pointer-events:none}
+/* The legend sits left of the .map-controls column (right 16px + 36px wide, 12px + 36px on phones), which runs the full map height on phones. */
+#map .leaflet-right .pin-legend{margin-right:60px}
+@media(max-width:700px){#map .leaflet-right .pin-legend{margin-right:56px}}
 .pin-legend{min-width:150px;padding:5px 9px 6px;border:1px solid #44535b;border-radius:7px;background:#152028e6;color:#dae5ed;font-size:.72rem;box-shadow:0 0 14px #5ce4c81f,0 2px 10px #05090b40}
 .pin-legend-toggle{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;min-height:24px;padding:0;border:0;background:none;color:inherit;font:inherit;font-weight:620;cursor:pointer}
 .pin-legend-toggle::after{content:'';width:6px;height:6px;border-right:1.5px solid currentColor;border-bottom:1.5px solid currentColor;transform:translateY(-2px) rotate(45deg);transition:transform .25s cubic-bezier(.2,.8,.2,1)}
