@@ -248,6 +248,16 @@ th{color:#a5b7c5;background:#151e27;font-weight:590;font-size:.74rem}
 th,td{padding:7px 11px;border-bottom:1px solid #222e39;white-space:nowrap}
 th:first-child,td:first-child{padding-left:21px}
 th:last-child,td:last-child{padding-right:21px}
+.table-wrap{max-height:min(62dvh,560px);overflow:auto}
+thead th{position:sticky;top:0;z-index:1;box-shadow:inset 0 -1px #222e39}
+.sort-button{display:inline-flex;align-items:center;gap:4px;border:0;background:transparent;color:inherit;font:inherit;padding:2px 0;cursor:pointer}
+.sort-button:hover,th[aria-sort] .sort-button{color:var(--text)}
+.sort-button:focus-visible{outline:2px solid var(--accent);outline-offset:2px;border-radius:2px}
+.sort-arrow{display:inline-block;width:.9em;font-size:.68rem;color:var(--accent)}
+.sort-button:hover .sort-arrow::after,.sort-button:focus-visible .sort-arrow::after{content:"\2195";color:#7e93a3}
+th[aria-sort=ascending] .sort-button .sort-arrow::after{content:"\25B2";color:var(--accent)}
+th[aria-sort=descending] .sort-button .sort-arrow::after{content:"\25BC";color:var(--accent)}
+.filter-count{font-size:.72rem;color:var(--muted);white-space:nowrap}
 td:first-child{width:38%}
 td:last-child{font-family:var(--mono);font-size:.775rem;color:#a7b9c8}
 tr.is-selected td,tr:has(.row-name:hover) td{background:#203632}
