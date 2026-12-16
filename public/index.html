@@ -34,6 +34,7 @@
     <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 3 9 5-9 5-9-5 9-5Zm-9 9 9 5 9-5m-18 4 9 5 9-5"/></symbol>
     <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3"/></symbol>
     <symbol id="i-locate" viewBox="0 0 24 24"><path d="M21 3 3 10.5l7.5 3L13.5 21 21 3Z"/></symbol>
+    <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-3 5-3 8a6 6 0 0 0 6 6Zm0 0a2.5 2.5 0 0 0 2.5-2.5c0-1.5-1-2.5-2.5-4-1.5 1.5-2.5 2.5-2.5 4A2.5 2.5 0 0 0 12 21Z"/></symbol>
     <symbol id="i-heat" viewBox="0 0 24 24"><path d="M12 22a7 7 0 0 0 7-7c0-4-3-6.5-4.5-10-1.8 2.2-2.3 4-2 6-1.6-.8-2.7-2.3-3-4C7.2 9.4 5 12 5 15a7 7 0 0 0 7 7Z"/><path d="M12 22a3 3 0 0 0 3-3c0-1.8-1.4-2.8-2-4.3-.9 1-2.2 1.6-3.4 2.8A3 3 0 0 0 12 22Z"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
@@ -157,6 +158,7 @@
               <button type="button" data-basemap="daily" aria-pressed="false" title="NASA GIBS: coarse daily satellite imagery of the whole Earth from 2000 to yesterday">Daily satellite</button>
             </div>
           </details>
+          <div class="map-group"><button id="fire-toggle" type="button" title="Fire hotspots (NASA FIRMS)" aria-label="Fire hotspots" aria-pressed="false" aria-controls="fire-bar"><svg><use href="#i-flame"/></svg></button></div>
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
         </div>
         <section class="sight-panel" id="sight-panel" aria-labelledby="sight-heading" hidden>
@@ -184,6 +186,11 @@
         <div class="wayback-bar" id="wayback-bar" hidden>
           <label for="wayback-release">Imagery release</label>
           <select id="wayback-release" disabled><option value="auto">Follow time machine</option></select>
+        </div>
+        <div class="fire-bar" id="fire-bar" hidden>
+          <label>Fire hotspots<select data-fire="sensor" aria-label="Fire sensor"></select></label>
+          <select data-fire="day" aria-label="Fire day"><option value="follow">Follow time machine</option><option value="yesterday">Yesterday (UTC)</option><option value="today">Today (UTC, partial)</option></select>
+          <p data-fire="status" role="status"></p>
         </div>
         <div class="wayback-bar gibs-bar" id="gibs-bar" hidden>
           <label for="gibs-layer">Daily imagery</label>

@@ -20,6 +20,7 @@ import { emptyState, searchesMapView } from './empty-state.js';
 import { createCommandPalette } from './command-palette.js';
 import { home, isNearHome } from './home.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
+import { createFireOverlay } from './fire-overlay.js';
 import { gibsAttribution, gibsDay, gibsLayer, gibsLayers, gibsTileUrl, latestDay } from './gibs.js';
 import { createResultsHeat } from './heat-layer.js';
 
@@ -92,6 +93,7 @@ createCoordinateHud({ map, element: byId('coord-hud') });
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
+const fireOverlay = createFireOverlay({ map, toggle: byId('fire-toggle'), bar: byId('fire-bar'), timeMachineDay: () => timeMachineDay(), formatDay });
 const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => elements.filter(item => item.id != null).map(coordinates).filter(Boolean), notify: toast });
 
 function showBasemapStatus(message = '') {
@@ -829,6 +831,7 @@ function updateTimeMachine() {
   historyDate.hidden = !on;
   byId('time-machine').classList.toggle('active', on);
   showWaybackRelease();
+  fireOverlay.refresh();
   showGibsDay();
   showMessage('run-message', on && historyDate.value
     ? historyMode.value === 'asof'
