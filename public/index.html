@@ -73,9 +73,15 @@
           <input type="file" id="photo-file" accept="image/*,.heic,.heif" hidden>
           <button class="photo-drop" id="photo-drop" type="button"><svg><use href="#i-image"/></svg><span><strong>Add a photo</strong><small>Choose, drop, or paste a JPEG, PNG, or WebP image.</small></span></button>
           <figure class="photo-preview" id="photo-preview" hidden>
-            <img id="photo-thumb" alt="Photo to analyze">
+            <div class="photo-frame"><img id="photo-thumb" alt="Photo to analyze"><span class="photo-hud" aria-hidden="true"><span class="photo-scan"></span></span></div>
             <figcaption><span id="photo-name"></span><button class="btn icon-btn" id="photo-remove" type="button" aria-label="Remove photo" title="Remove photo"><svg><use href="#i-close"/></svg></button></figcaption>
           </figure>
+          <div class="photo-console" id="photo-console" hidden>
+            <div class="photo-console-head"><span>Analysis</span><button class="photo-fx" id="photo-fx" type="button" aria-pressed="true" title="Scan line and card animations">Effects</button></div>
+            <ol class="photo-stages" id="photo-stages" aria-label="Analysis stages"></ol>
+            <p class="photo-console-status" id="photo-console-status" role="status"></p>
+            <div class="photo-console-error" id="photo-console-error" role="alert" hidden></div>
+          </div>
           <div class="photo-meta" id="photo-meta" hidden>
             <p class="photo-meta-head">From the photo’s own metadata</p>
             <dl>
@@ -105,12 +111,16 @@
         <div class="section-line"><h2 id="clues-heading"><svg><use href="#i-target"/></svg> Clues</h2></div>
         <p class="clue-note">Use this mode for your own photos or published media. Do not use it to locate people.</p>
         <div class="region-guess" id="region-guess" hidden>
-          <div class="region-head"><span>Estimated region</span><span class="confidence" id="region-confidence"></span></div>
-          <p class="region-name" id="region-name"></p>
-          <p class="region-detail" id="region-detail"></p>
+          <div class="region-card">
+            <div class="region-head"><span>Estimated region</span><span class="confidence" id="region-confidence"></span></div>
+            <p class="region-name" id="region-name"></p>
+            <span class="region-meter" id="region-meter" aria-hidden="true" hidden></span>
+            <p class="region-detail" id="region-detail"></p>
+            <button class="btn" id="region-show" type="button"><svg><use href="#i-map"/></svg> Show on map</button>
+          </div>
+          <p class="region-label" id="region-evidence-head">Evidence</p>
           <ul class="region-evidence" id="region-evidence"></ul>
           <div class="region-alternatives" id="region-alternatives"></div>
-          <button class="btn" id="region-show" type="button"><svg><use href="#i-map"/></svg> Show on map</button>
         </div>
         <div class="clue-scope" role="group" aria-label="Where to search">
           <span>Search</span>
