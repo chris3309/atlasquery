@@ -145,7 +145,7 @@
         <p class="message" id="clue-message" role="status" hidden></p>
       </section>
       <section class="query" aria-labelledby="query-heading">
-        <div class="section-line"><h2 id="query-heading"><svg><use href="#i-code"/></svg> <span id="query-language">Overpass QL</span></h2><div class="query-actions"><button class="btn icon-btn" id="copy-link" title="Copy a link to this query and map view" aria-label="Copy link to query"><svg><use href="#i-link"/></svg></button><button class="btn icon-btn" id="copy-query" title="Copy query" aria-label="Copy query"><svg><use href="#i-copy"/></svg></button></div></div>
+        <div class="section-line"><h2 id="query-heading"><svg><use href="#i-code"/></svg> <span id="query-language">Overpass QL</span></h2><div class="query-actions"><button class="btn icon-btn" id="copy-link" title="Copy a link to this query and view" aria-label="Copy link to query"><svg><use href="#i-link"/></svg></button><button class="btn icon-btn" id="copy-query" title="Copy query" aria-label="Copy query"><svg><use href="#i-copy"/></svg></button></div></div>
         <div class="editor"><pre id="line-numbers" aria-hidden="true"></pre><div class="editor-content"><pre id="highlight" aria-hidden="true"></pre><textarea id="query-text" aria-label="Overpass query" spellcheck="false" wrap="off"></textarea></div></div>
         <p class="scope"><svg><use href="#i-target"/></svg><span id="scope-view-text"><code>{{bbox}}</code> uses the current map area.</span><span id="scope-world-text" hidden>Whole world search covers the planet and ignores the map view.</span></p>
         <div class="time-machine" id="time-machine">
@@ -169,6 +169,7 @@
         <div class="map-label"><svg><use href="#i-map"/></svg><span id="map-label">St. Louis, MO</span></div>
         <div class="map-controls">
           <div class="map-group"><button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button><button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button></div>
+          <div class="map-group"><button id="goto-toggle" type="button" title="Go to coordinates (G)" aria-label="Go to coordinates" aria-expanded="false" aria-controls="goto-box" aria-keyshortcuts="g"><svg><use href="#i-search"/></svg></button></div>
           <div class="map-group"><button id="fit-map" title="Fit results on map" aria-label="Fit results on map"><svg><use href="#i-target"/></svg></button><button id="locate-me" title="Show my location" aria-label="Show my location"><svg><use href="#i-locate"/></svg></button><button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg></button></div>
           <details class="map-group map-layer-picker" id="map-layer-picker">
             <summary id="map-style" title="Basemap: Dark" aria-label="Basemap: Dark"><svg><use href="#i-layers"/></svg></summary>
@@ -184,6 +185,15 @@
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
           <div class="map-group"><button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg></button></div>
           <div class="map-group"><button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg></button></div>
+        </div>
+        <div class="goto-box" id="goto-box" hidden>
+          <form class="goto-form" data-goto="form" role="search" aria-label="Go to a location">
+            <svg aria-hidden="true"><use href="#i-search"/></svg>
+            <input type="text" data-goto="input" placeholder="Coordinates, MGRS, plus code or map link" aria-label="Location to go to" aria-describedby="goto-status" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="go">
+            <button class="btn" type="submit">Go</button>
+            <button class="btn icon-btn" type="button" data-goto="close" aria-label="Close go to" title="Close (Esc)"><svg><use href="#i-close"/></svg></button>
+          </form>
+          <p class="goto-status" id="goto-status" data-goto="status" aria-live="polite"></p>
         </div>
         <section class="sight-panel" id="sight-panel" aria-labelledby="sight-heading" hidden>
           <div class="sight-head"><h2 id="sight-heading"><svg><use href="#i-eye"/></svg> Line of sight</h2><button class="btn icon-btn" type="button" data-sight="close" aria-label="Close line of sight" title="Close"><svg><use href="#i-close"/></svg></button></div>
@@ -292,10 +302,10 @@
         <div class="results-tabs" role="tablist" aria-label="Results view">
           <button id="tab-table" role="tab" aria-controls="table-panel" aria-selected="true"><svg><use href="#i-list"/></svg> Table</button>
           <button id="tab-json" role="tab" aria-controls="json-panel" aria-selected="false" tabindex="-1"><svg><use href="#i-json"/></svg> Raw JSON</button>
-          <label class="results-search"><svg><use href="#i-search"/></svg><input id="filter-results" type="search" placeholder="Filter names or tags" aria-label="Filter results by name or tag" title="Every word must match a name or tag. Use key=text for one tag, such as cuisine=coffee, key=* for any value, and quotes for a phrase."></label>
+          <label class="results-search"><svg><use href="#i-search"/></svg><input id="filter-results" type="search" placeholder="Filter names or tags" aria-label="Filter results by name or tag" title="Every word must match a name or tag. Use key=text for one tag, such as cuisine=coffee, key=* for any value, and quotes for a phrase."><span id="filter-count" class="filter-count" role="status" hidden></span></label>
         </div>
         <div id="table-panel" role="tabpanel" aria-labelledby="tab-table">
-          <div class="table-wrap"><table><thead><tr><th scope="col">Name</th><th scope="col">OSM tag</th><th scope="col">Element</th><th scope="col" id="change-heading" title="How each result differs from the time machine date" hidden>Change</th><th scope="col" id="clue-score-heading" title="Relative proximity to the near clues" hidden>Clue fit</th><th scope="col" id="sight-heading-column" title="Visible from the line-of-sight observer" hidden>In view</th><th scope="col">Coordinates</th></tr></thead><tbody id="result-rows"></tbody></table></div>
+          <div class="table-wrap"><table><thead id="result-head"><tr><th scope="col"><button type="button" class="sort-button" data-sort="name">Name<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="sort-button" data-sort="tag">OSM tag<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="sort-button" data-sort="element">Element<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col" id="change-heading" title="How each result differs from the time machine date" hidden><button type="button" class="sort-button" data-sort="change">Change<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col" id="clue-score-heading" title="Relative proximity to the near clues" hidden><button type="button" class="sort-button" data-sort="score">Clue fit<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col" id="sight-heading-column" title="Visible from the line-of-sight observer" hidden><button type="button" class="sort-button" data-sort="sight">In view<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="sort-button" data-sort="coordinates">Coordinates<span class="sort-arrow" aria-hidden="true"></span></button></th></tr></thead><tbody id="result-rows"></tbody></table></div>
           <div class="pagination"><span id="page-info"></span><div><button class="btn icon-btn" id="previous" aria-label="Previous results page"><svg><use href="#i-chevron-left"/></svg></button><button class="btn icon-btn" id="next" aria-label="Next results page"><svg><use href="#i-chevron-right"/></svg></button></div></div>
         </div>
         <div id="json-panel" role="tabpanel" aria-labelledby="tab-json" hidden><pre id="raw-json" tabindex="0"></pre></div>
