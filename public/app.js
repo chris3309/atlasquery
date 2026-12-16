@@ -18,6 +18,7 @@ import { readGenerateResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { home, isNearHome } from './home.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
+import { gibsAttribution, gibsDay, gibsLayer, gibsLayers, gibsTileUrl, latestDay } from './gibs.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -56,6 +57,7 @@ let waybackReleases = null;
 let waybackLoading = null;
 let waybackLayer = null;
 let waybackChoice = 'auto';
+let gibsTiles = null;
 const imageryHistories = new Map();
 const layers = new Map();
 const clueEditor = createClueEditor(byId('clue-panel'), updateCluePreview);
@@ -152,13 +154,16 @@ function showStreetBasemap() {
   }
 }
 
-const isImagery = name => name === 'satellite' || name === 'wayback';
+const isImagery = name => name === 'satellite' || name === 'wayback' || name === 'daily';
 
 function hideImagery() {
   map.removeLayer(satellite);
   if (waybackLayer) map.removeLayer(waybackLayer);
   waybackLayer = null;
   byId('wayback-bar').hidden = true;
+  if (gibsTiles) map.removeLayer(gibsTiles);
+  gibsTiles = null;
+  byId('gibs-bar').hidden = true;
 }
 
 function setBasemap(next) {
@@ -174,8 +179,11 @@ function setBasemap(next) {
     if (basemap === 'satellite') {
       showBasemapStatus('Loading satellite imagery…');
       satellite.addTo(map);
-    } else {
+    } else if (basemap === 'wayback') {
       showWayback();
+    } else {
+      byId('gibs-bar').hidden = false;
+      showGibsDay();
     }
   } else {
     if (fromImagery) {
@@ -249,6 +257,38 @@ function showWaybackAt(release) {
   byId('wayback-release').value = waybackChoice;
   if (basemap === 'wayback') showWaybackRelease();
   else selectBasemap('wayback');
+}
+
+// NASA GIBS daily imagery. With "Follow time machine" it shows the time machine date, or yesterday when the
+// time machine is off; otherwise the picked day. Days are kept between the layer's first day and yesterday.
+const gibsLayerPicker = byId('gibs-layer');
+const gibsDateInput = byId('gibs-date');
+const gibsFollow = byId('gibs-follow');
+for (const layer of gibsLayers) gibsLayerPicker.append(new Option(layer.label, layer.id));
+
+function showGibsDay() {
+  const layer = gibsLayer(gibsLayerPicker.value);
+  const { day, clamped } = gibsDay(layer, { follow: gibsFollow.checked, timeMachineDay: timeMachineDay(), pickedDay: gibsDateInput.value });
+  gibsDateInput.min = layer.start;
+  gibsDateInput.max = latestDay();
+  gibsDateInput.value = day;
+  gibsDateInput.title = clamped === 'start' ? `${layer.label} imagery starts on ${formatDay(layer.start)}`
+    : clamped === 'end' ? 'The newest complete day is yesterday (UTC)' : '';
+  if (basemap !== 'daily') return;
+  const url = gibsTileUrl(layer, day);
+  if (gibsTiles?.options.gibsUrl === url) return;
+  if (gibsTiles) map.removeLayer(gibsTiles);
+  gibsTiles = L.tileLayer(url, {
+    className: 'atlas-satellite-tiles',
+    maxNativeZoom: layer.maxNativeZoom,
+    maxZoom: 19,
+    gibsUrl: url,
+    attribution: `${gibsAttribution} (${layer.label}, ${day})`
+  });
+  gibsTiles.on('tileerror', () => showBasemapStatus('NASA daily imagery temporarily unavailable'));
+  gibsTiles.on('tileload', () => showBasemapStatus());
+  showBasemapStatus(`Loading ${layer.label} imagery for ${formatDay(day)}…`);
+  gibsTiles.addTo(map);
 }
 
 showStreetBasemap();
@@ -782,6 +822,7 @@ function updateTimeMachine() {
   historyDate.hidden = !on;
   byId('time-machine').classList.toggle('active', on);
   showWaybackRelease();
+  showGibsDay();
   showMessage('run-message', on && historyDate.value
     ? historyMode.value === 'asof'
       ? `Run query searches OpenStreetMap as it was on ${formatDay(historyDate.value)}.`
@@ -1440,6 +1481,12 @@ for (const button of layerOptions) {
 byId('wayback-release').addEventListener('change', event => {
   waybackChoice = event.target.value;
   showWaybackRelease();
+});
+gibsLayerPicker.addEventListener('change', showGibsDay);
+gibsFollow.addEventListener('change', showGibsDay);
+gibsDateInput.addEventListener('change', () => {
+  gibsFollow.checked = false;
+  showGibsDay();
 });
 document.addEventListener('pointerdown', event => {
   if (layerPicker.open && !layerPicker.contains(event.target)) layerPicker.open = false;
