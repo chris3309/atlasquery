@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { churchClueExample } from '../public/query-plan.js';
-import { readWorldResults } from '../public/world-search.js';
+import { applyWorldTags, readWorldResults } from '../public/world-search.js';
 import { handleRequest, worldSearch } from '../worker/index.js';
 import { createDevHandler } from '../scripts/dev-server.mjs';
 
@@ -55,6 +55,32 @@ test('a QLever answer the server cannot read is a gateway error, not a bad reque
   assert.throws(() => readWorldResults({}, { limit: 3 }), { status: 502 });
 });
 
+test('a malformed entry in QLever bindings is a gateway error, not a bad request with a raw TypeError', async () => {
+  const osm = { type: 'uri', value: 'https://www.openstreetmap.org/node/10' };
+  const malformed = [
+    [null], [5], ['row'], [[]], [{ osm, centroid: null }], [{ osm: 'https://www.openstreetmap.org/node/10' }],
+    [{ osm: { type: 'uri', value: 10 } }], [{ osm: { type: 'uri' } }], [{ osm }, null]
+  ];
+  for (const bindings of malformed) {
+    const response = await worldSearch(worldRequest({ plan: churchClueExample }), {
+      fetchImpl: async () => sparql({ results: { bindings } }), limiter: () => 0
+    });
+    assert.equal(response.status, 502, JSON.stringify(bindings));
+    const { error } = await response.json();
+    assert.match(error, /unexpected response/);
+    assert.doesNotMatch(error, /Cannot read|TypeError/);
+    assert.throws(() => readWorldResults({ results: { bindings } }, { limit: 3 }), { status: 502 });
+    assert.throws(() => applyWorldTags([], { results: { bindings } }), { status: 502 });
+  }
+  // A malformed tag reply keeps the matches and reports the tags as missing, as any failed tag lookup does.
+  const replies = [sparql({ results: { bindings: [{ osm }] } }), sparql({ results: { bindings: [null] } })];
+  const response = await worldSearch(worldRequest({ plan: churchClueExample }), { fetchImpl: async () => replies.shift(), limiter: () => 0 });
+  assert.equal(response.status, 200);
+  const data = await response.json();
+  assert.equal(data.tagsMissing, true);
+  assert.deepEqual(data.elements.map(item => `${item.type}/${item.id}`), ['node/10']);
+});
+
 test('a byte range that starts past the end of a DEM file is reported as unsatisfiable', async t => {
   const name = 'Copernicus_DSM_COG_10_N38_00_W091_00_DEM';
   t.mock.method(globalThis, 'fetch', async () => new Response('<Error>InvalidRange</Error>', {
@@ -66,4 +92,20 @@ test('a byte range that starts past the end of a DEM file is reported as unsatis
   assert.equal(response.status, 416);
   assert.equal(response.headers.get('Content-Range'), 'bytes */45284260');
   assert.equal(response.headers.get('Cache-Control'), 'no-store');
+});
+
+test('a DEM 416 with a missing or malformed upstream Content-Range passes no Content-Range on', async t => {
+  const name = 'Copernicus_DSM_COG_10_N38_00_W091_00_DEM';
+  for (const upstreamHeaders of [{ 'Content-Range': 'bytes */abc' }, { 'Content-Range': 'bytes 0-1/45284260' }, {}]) {
+    const mock = t.mock.method(globalThis, 'fetch', async () => new Response('<Error>InvalidRange</Error>', {
+      status: 416, headers: upstreamHeaders
+    }));
+    const response = await handleRequest(new Request(`http://atlas.test/api/dem/${name}.tif`, {
+      headers: { Range: 'bytes=50000000-50000099', 'Sec-Fetch-Site': 'same-origin' }
+    }), {}, () => new Response('asset'));
+    mock.mock.restore();
+    assert.equal(response.status, 416, JSON.stringify(upstreamHeaders));
+    assert.equal(response.headers.get('Content-Range'), null);
+    assert.equal(response.headers.get('Cache-Control'), 'no-store');
+  }
 });

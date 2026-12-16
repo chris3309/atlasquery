@@ -173,10 +173,15 @@ export function readWktPoint(text) {
   return Math.abs(lat) <= 90 && Math.abs(lon) <= 180 ? { lat, lon } : null;
 }
 
+const isPlainObject = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+// A SPARQL JSON binding maps each variable to an object with a string value.
+const isBinding = entry => isPlainObject(entry) &&
+  Object.values(entry).every(term => isPlainObject(term) && typeof term.value === 'string');
+
 function bindingsOf(response) {
   const bindings = response?.results?.bindings;
   // A reply that can't be read is QLever's fault, not the search's, so it reports as a gateway error.
-  if (!Array.isArray(bindings)) throw new QleverError('QLever returned an unexpected response.', 502);
+  if (!Array.isArray(bindings) || !bindings.every(isBinding)) throw new QleverError('QLever returned an unexpected response.', 502);
   return bindings;
 }
 
