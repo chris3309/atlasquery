@@ -45,7 +45,7 @@ export function templateQuery(input) {
   const matches = templates.filter(template => template.words.test(prompt));
   const features = prompt.replace(/[.!?]+$/, '').replace(/^(find|show(?: me)?|map|display|look for|where are)\s+/i, '').replace(/^all\s+/i, '')
     .replace(/\s+(?:nearby|near here|on (?:this|the) map|in (?:this|the) (?:current )?(?:map(?: area| view)?|viewport|area))$/i, '')
-    .split(/\s+and\s+|\s*,\s*/i);
+    .split(/\s*,\s*(?:and\s+)?|\s+and\s+/i);
   const supported = features.every(feature => templates.some(({ words }) => {
     const match = feature.match(words);
     return match && match[0].length === feature.length;

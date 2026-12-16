@@ -14,7 +14,7 @@ import { isOsmRecord, resultsToCsv } from './csv-export.js';
 import { createSightTool } from './sight.js';
 import { matchesResultFilter, parseResultFilter } from './result-filter.js';
 import { anySignal } from './signals.js';
-import { readGenerateResponse } from './api-response.js';
+import { readGenerateResponse, readPhotoResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { home, isNearHome } from './home.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
@@ -512,12 +512,8 @@ async function analyzePhoto() {
       body: JSON.stringify({ image: photo.dataUrl, notes }),
       signal: AbortSignal.timeout(65000)
     });
-    const result = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      throw new Error([400, 403, 422].includes(response.status) && result.error ? result.error : 'The AI provider is unavailable. Try again shortly.');
-    }
+    const analysis = await readPhotoResponse(response);
     if (!current()) return;
-    const { analysis } = result;
     if (analysis.status !== 'analyzed') {
       showMessage('generate-message', analysis.message, true);
       return;

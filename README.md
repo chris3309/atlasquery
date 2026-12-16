@@ -10,7 +10,7 @@ Use Node.js 18 or later from this directory.
 npm run dev
 ```
 
-Open http://localhost:4173. The app uses the browser’s built-in language model on supported desktop Chrome devices. Other browsers can use the built-in query templates or run editable Overpass QL. To use OpenAI locally, set `OPENAI_API_KEY` in the project’s `.env` and restart `npm run dev`. `OPENAI_MODEL` and `PORT` default to `gpt-4.1-mini` and `4173`. Photo analysis uses `OPENAI_PHOTO_MODEL` when it is set, otherwise `OPENAI_MODEL`. It needs a model that accepts image input. Shell environment variables override `.env`. For a hosted Site, set the key as a private Sites runtime secret and keep the Site private when using its shared key. The OpenAI endpoints answer only requests sent by the workspace's own pages, and each visitor can make 20 generations and 6 photo analyses a minute. These checks slow down misuse but don't replace keeping the Site private and setting a spending limit on the key. The local dev server answers only at `localhost`, `127.0.0.1` or `[::1]`.
+Open http://localhost:4173. The app uses the browser’s built-in language model on supported desktop Chrome devices. Other browsers can use the built-in query templates or run editable Overpass QL. To use OpenAI locally, set `OPENAI_API_KEY` in the project’s `.env` and restart `npm run dev`. `OPENAI_MODEL` and `PORT` default to `gpt-4.1-mini` and `4173`. Photo analysis uses `OPENAI_PHOTO_MODEL` when it is set, otherwise `OPENAI_MODEL`. It needs a model that accepts image input. Shell environment variables override `.env`. For a hosted Site, set the key as a private Sites runtime secret and keep the Site private when using its shared key. The OpenAI endpoints answer only requests sent by the workspace's own pages, and each visitor can make 20 generations and 6 photo analyses a minute; past that, the app says how long to wait. These checks slow down misuse but don't replace keeping the Site private and setting a spending limit on the key. The local dev server answers only at `localhost`, `127.0.0.1` or `[::1]`.
 
 ## Query behavior
 
@@ -41,7 +41,7 @@ Before resizing, Atlas Query reads the photo's own metadata in the browser with 
 
 Metadata is read from JPEG and HEIC files. Photos saved from social media and messaging apps usually have it removed, and a camera's clock or GPS can be wrong, so treat it as a lead. A HEIC photo that the browser can't display still gives its metadata, but it can't be analyzed until it is saved as JPEG.
 
-Without a photo, describe the candidate and surrounding features, then select **Interpret clues**. You can also enter the candidate and clues by hand or load the **Church example**. Feature fields accept presets or OpenStreetMap tags such as `waterway=river`.
+Without a photo, describe the candidate and surrounding features, then select **Interpret clues**. You can also enter the candidate and clues by hand or load the **Church example**. Feature fields accept presets or OpenStreetMap tags such as `waterway=river`, and `or` between tags for alternatives, such as `amenity=cafe or amenity=restaurant`.
 
 Review up to six clues before running the search. **Near** requires a mapped feature within the radius and **Far** rules it out within that radius. Every clue applies to the same candidate. Distances run from 1 meter to 25 kilometers. Named area lookups and the Overpass search start when you select **Run query**. Clue history stores the search plan.
 
