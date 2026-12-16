@@ -237,6 +237,30 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 @keyframes atlas-heat-in{from{opacity:0}to{opacity:1}}
 @keyframes atlas-heat-breathe{from{opacity:1}to{opacity:.8}}
 @media(prefers-reduced-motion:reduce){.atlas-heat{animation:none}}
+/* Result clusters: round glass badges sized by count, with a teal arc for the best-fit or Added share */
+#cluster-toggle[aria-pressed=true] svg{filter:drop-shadow(0 0 4px #5ce4c899)}
+.cluster-icon{background:none;border:0;border-radius:50%}
+.cluster-badge{--size:36px;position:relative;width:var(--size);height:var(--size);border-radius:50%;display:grid;place-items:center;color:var(--text);font-weight:720;font-size:max(.72rem,calc(var(--size) * .29));letter-spacing:-.02em;font-variant-numeric:tabular-nums;cursor:pointer;background:radial-gradient(circle at 34% 28%,#5ce4c833,#151d25c2 58%,#0f1419e0);-webkit-backdrop-filter:blur(6px) saturate(150%);backdrop-filter:blur(6px) saturate(150%);box-shadow:inset 0 1px 0 #ffffff1f,0 4px 14px #05090b8c,0 0 16px #5ce4c838;text-shadow:0 1px 2px #05090bcc;transition:transform .18s cubic-bezier(.2,.8,.2,1),box-shadow .18s cubic-bezier(.2,.8,.2,1),opacity .18s}
+.cluster-ring{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}
+.cluster-ring circle{fill:none;stroke-width:3}
+.cluster-ring-track{stroke:#5ce4c83d}
+.cluster-badge.is-plain .cluster-ring-track{stroke:#5ce4c8b3}
+.cluster-ring-arc{stroke:var(--accent);stroke-linecap:round;stroke-dasharray:var(--arc) var(--circ);filter:drop-shadow(0 0 3px #5ce4c8b3)}
+.cluster-count{position:relative}
+.cluster-icon:hover .cluster-badge,.cluster-icon:focus-visible .cluster-badge{transform:scale(1.1);box-shadow:inset 0 1px 0 #ffffff26,0 6px 18px #05090b99,0 0 24px #5ce4c866}
+.heat-on .cluster-badge{opacity:.8}
+.cluster-badge.is-entering{animation:cluster-enter .42s cubic-bezier(.2,.8,.2,1) both}
+.cluster-badge.is-entering .cluster-ring-arc{animation:cluster-arc .6s cubic-bezier(.2,.8,.2,1) .12s both}
+.cluster-badge.is-leaving{animation:cluster-leave .42s cubic-bezier(.2,.8,.2,1) forwards;pointer-events:none}
+.cluster-badge.is-spidered{transform:scale(.72);opacity:.5}
+.cluster-leg{stroke-dasharray:1;animation:cluster-leg .42s cubic-bezier(.2,.8,.2,1) both;filter:drop-shadow(0 0 3px #5ce4c880)}
+.cluster-fade-in{animation:cluster-fade .42s cubic-bezier(.2,.8,.2,1) both}
+@keyframes cluster-enter{from{opacity:0;transform:translate(var(--from-x,0px),var(--from-y,0px)) scale(.45)}to{opacity:1;transform:none}}
+@keyframes cluster-leave{to{opacity:0;transform:translate(var(--to-x,0px),var(--to-y,0px)) scale(.45)}}
+@keyframes cluster-arc{from{stroke-dasharray:0 var(--circ)}}
+@keyframes cluster-leg{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
+@keyframes cluster-fade{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.cluster-badge,.cluster-badge.is-entering,.cluster-badge.is-entering .cluster-ring-arc,.cluster-badge.is-leaving,.cluster-leg,.cluster-fade-in{animation:none;transition:none}}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#17232c;color:var(--text)}
 .leaflet-popup-content{max-height:250px;overflow:auto;font: .85rem/1.45 Inter,system-ui,sans-serif}
 .leaflet-popup-content h3{margin:0 0 7px;font-size:1rem}

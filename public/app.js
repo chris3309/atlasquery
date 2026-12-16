@@ -37,6 +37,7 @@ import { createFireOverlay } from './fire-overlay.js';
 import { createCompareTool } from './compare-tool.js';
 import { gibsAttribution, gibsDay, gibsLayer, gibsLayers, gibsTileUrl, latestDay } from './gibs.js';
 import { createResultsHeat } from './heat-layer.js';
+import { createMarkerClusters } from './marker-clusters.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -136,6 +137,7 @@ const compare = createCompareTool({
   timeMachineDay: () => timeMachineDay(), notify: content => toast(content)
 });
 const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean), notify: toast });
+const clusters = createMarkerClusters({ map, overlay, layers, toggle: byId('cluster-toggle'), scores: () => clueScores, changes: () => changeMarks, notify: toast });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -1186,6 +1188,7 @@ function selectResult(key, move) {
   renderRows();
   const layer = layers.get(key);
   if (move && layer) {
+    if (clusters.reveal(key)) return;
     const center = layer.getLatLng ? layer.getLatLng() : layer.getBounds().getCenter();
     if (!map.getBounds().pad(-0.1).contains(center)) map.panTo(center);
     layer.openPopup();
@@ -1266,6 +1269,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   byId('export-kml').disabled = byId('export-gpx').disabled = !features.length;
   if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
   heat.refresh();
+  clusters.refresh();
   sightChanged();
 }
 
