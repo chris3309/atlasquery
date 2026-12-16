@@ -154,6 +154,7 @@
               <button type="button" data-basemap="light" aria-pressed="false">Light</button>
               <button type="button" data-basemap="satellite" aria-pressed="false">Satellite</button>
               <button type="button" data-basemap="wayback" aria-pressed="false" title="Esri World Imagery Wayback: dated satellite imagery from 2014 to now">Wayback</button>
+              <button type="button" data-basemap="daily" aria-pressed="false" title="NASA GIBS: coarse daily satellite imagery of the whole Earth from 2000 to yesterday">Daily satellite</button>
             </div>
           </details>
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
@@ -183,6 +184,12 @@
         <div class="wayback-bar" id="wayback-bar" hidden>
           <label for="wayback-release">Imagery release</label>
           <select id="wayback-release" disabled><option value="auto">Follow time machine</option></select>
+        </div>
+        <div class="wayback-bar gibs-bar" id="gibs-bar" hidden>
+          <label for="gibs-layer">Daily imagery</label>
+          <select id="gibs-layer"></select>
+          <input type="date" id="gibs-date" aria-label="Imagery day">
+          <label class="gibs-follow"><input type="checkbox" id="gibs-follow" checked> Follow time machine</label>
         </div>
         <button class="view-button" id="view-search"><svg><use href="#i-search"/></svg> Search this map area</button>
         <div class="map-coords" id="map-coords"></div>
