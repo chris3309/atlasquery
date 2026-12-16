@@ -1,8 +1,7 @@
 import http from 'node:http';
-import { Readable } from 'node:stream';
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { isLocalHost } from './local-host.mjs';
+import { createDevHandler } from './dev-server.mjs';
 
 function readLocalConfig() {
   let source;
@@ -29,26 +28,6 @@ if (build.status !== 0) process.exit(build.status ?? 1);
 const { default: worker } = await import('../dist/server/index.js');
 
 const port = Number(PORT || 4173);
-const server = http.createServer(async (req, res) => {
-  if (!isLocalHost(req.headers.host)) {
-    res.writeHead(421, { 'Content-Type': 'text/plain' }).end('Open Atlas Query at http://localhost:' + port);
-    return;
-  }
-  try {
-    const body = ['GET', 'HEAD'].includes(req.method) ? null : Readable.toWeb(req);
-    const request = new Request(new URL(req.url, `http://${req.headers.host}`), {
-      method: req.method,
-      headers: req.headers,
-      body,
-      duplex: body ? 'half' : undefined
-    });
-    const response = await worker.fetch(request, workerEnv);
-    res.writeHead(response.status, Object.fromEntries(response.headers));
-    if (response.body) Readable.fromWeb(response.body).pipe(res);
-    else res.end();
-  } catch {
-    res.writeHead(500).end('Local server error');
-  }
-});
+const server = http.createServer(createDevHandler(worker, workerEnv, port));
 
 server.listen(port, '127.0.0.1', () => console.log(`Atlas Query at http://localhost:${port}`));

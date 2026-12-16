@@ -14,14 +14,21 @@ function isoDay(date) {
   return date.toISOString().slice(0, 10);
 }
 
+// The viewer's own calendar day, which is the latest day the date picker offers and how a photo's capture
+// day is read. East of UTC it starts hours before the UTC day does.
+function localDay(date) {
+  return [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+}
+
 // Reads a YYYY-MM-DD date from a date input and returns the Overpass timestamp for midnight UTC.
+// The viewer's today is accepted even while its midnight UTC is still a few hours ahead, as the date picker offers it.
 export function historyTimestamp(text, today = new Date()) {
   const match = datePattern.exec(String(text ?? '').trim());
   if (!match) throw new Error('Choose a date for the time machine.');
   const date = new Date(Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3])));
   if (isoDay(date) !== match[0]) throw new Error('Choose a real calendar date for the time machine.');
   if (match[0] < firstHistoryDate) throw new Error('OpenStreetMap history in Overpass starts on September 13, 2012. Choose a later date.');
-  if (match[0] > isoDay(today)) throw new Error('Choose a date in the past for the time machine.');
+  if (match[0] > localDay(today)) throw new Error('Choose a date in the past for the time machine.');
   return `${match[0]}T00:00:00Z`;
 }
 
