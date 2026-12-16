@@ -114,6 +114,11 @@ export function compareResults(past, now, { limit = null } = {}) {
   return { countOnly: false, elements, changes, counts, truncated: Boolean(cutoff) };
 }
 
+// The elements that exist today: a comparison also lists gone ones, which a density map should not count.
+export function presentElements(elements, changes) {
+  return elements.filter(item => osmTypes.has(item?.type) && item.id != null && changes?.get(keyFor(item)) !== 'removed');
+}
+
 export const changeOrder = { added: 0, removed: 1, changed: 2, unchanged: 3 };
 export const changeLabels = { added: 'Added', removed: 'Gone', changed: 'Changed', unchanged: 'Same' };
 
