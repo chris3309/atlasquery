@@ -15,6 +15,7 @@ export const paletteActions = [
   { id: 'basemap-satellite', title: 'Basemap: Satellite', group: 'Basemap', icon: 'i-layers', target: '[data-basemap="satellite"]', keywords: 'map style layer imagery aerial' },
   { id: 'basemap-wayback', title: 'Basemap: Wayback', group: 'Basemap', icon: 'i-layers', target: '[data-basemap="wayback"]', keywords: 'map style layer esri imagery history dated' },
   { id: 'basemap-daily', title: 'Basemap: Daily satellite', group: 'Basemap', icon: 'i-layers', target: '[data-basemap="daily"]', keywords: 'map style layer nasa gibs modis viirs imagery day weather clouds snow smoke' },
+  { id: 'terrain-3d', title: 'Open 3D terrain view', group: 'Map', icon: 'i-layers', target: '#terrain-3d-toggle', keywords: 'tilt pitch elevation relief mountains orbit' },
   { id: 'sight', title: 'Toggle line of sight', group: 'Map', icon: 'i-eye', target: '#sight-toggle', keywords: 'viewshed visibility terrain eye observer' },
   { id: 'goto', title: 'Go to coordinates', group: 'Map', icon: 'i-search', target: '#goto-toggle', keywords: 'jump navigate latitude longitude lat lng dms mgrs utm plus code google maps openstreetmap link paste' },
   { id: 'fire', title: 'Fire hotspots', group: 'Map', icon: 'i-flame', target: '#fire-toggle', keywords: 'wildfire burning nasa firms viirs modis thermal anomaly overlay' },

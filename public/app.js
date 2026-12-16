@@ -39,6 +39,7 @@ import { gibsAttribution, gibsDay, gibsLayer, gibsLayers, gibsTileUrl, latestDay
 import { createResultsHeat } from './heat-layer.js';
 import { createMarkerClusters } from './marker-clusters.js';
 import { createMinimap } from './minimap-view.js';
+import { createTerrain3d } from './terrain-3d.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -140,6 +141,8 @@ const compare = createCompareTool({
 const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean), notify: toast });
 const clusters = createMarkerClusters({ map, overlay, layers, toggle: byId('cluster-toggle'), scores: () => clueScores, changes: () => changeMarks, notify: toast });
 const minimap = createMinimap({ map, element: byId('minimap'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean) });
+const terrain3d = createTerrain3d({ map, toggle: byId('terrain-3d-toggle'), container: mapPanel, features: () => features,
+  basemap: () => ({ name: basemap, tiles: [waybackLayer, gibsTiles, satellite, raster].find(layer => layer && map.hasLayer(layer)) ?? null }) });
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -1273,6 +1276,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   heat.refresh();
   clusters.refresh();
   minimap.refresh();
+  terrain3d.refresh();
   sightChanged();
 }
 

@@ -210,6 +210,7 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 .goto-box.is-error .goto-status{color:#ff9d91}
 .goto-box.is-error input{border-color:#ff7a6b}
 @media(max-width:700px){.goto-box{top:12px;right:58px;width:calc(100% - 82px)}}
+@media(max-width:700px){.map-controls{display:flex;flex-direction:column;flex-wrap:wrap-reverse;align-content:flex-start;align-items:flex-end;max-height:calc(100% - 24px);width:calc(100% - 24px);pointer-events:none}.map-controls>*{pointer-events:auto}.map-controls .map-layer-options{top:auto;right:calc(100% + 7px);bottom:0}.map-panel .wayback-bar{max-width:calc(100% - 112px)}.wayback-bar label{flex:none}.wayback-bar select{min-width:0}}
 .map-layer-picker{position:relative;overflow:visible}
 .map-layer-picker summary{cursor:pointer;list-style:none;border-radius:6px}
 .map-layer-picker summary::-webkit-details-marker{display:none}
@@ -296,6 +297,53 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 @keyframes cluster-leg{from{stroke-dashoffset:1}to{stroke-dashoffset:0}}
 @keyframes cluster-fade{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){.cluster-badge,.cluster-badge.is-entering,.cluster-badge.is-entering .cluster-ring-arc,.cluster-badge.is-leaving,.cluster-leg,.cluster-fade-in{animation:none;transition:none}}
+/* 3D terrain view: a MapLibre stage that opens over the map with a radial reveal and a glass control bar */
+.terrain-3d-toggle{font-size:.74rem;font-weight:800;letter-spacing:.02em;font-family:var(--mono)}
+.map-controls .terrain-3d-toggle:hover{color:var(--accent);text-shadow:0 0 8px #5ce4c899}
+.map-controls .terrain-3d-toggle[aria-pressed=true]{background:radial-gradient(circle at 50% 60%,#5ce4c838,transparent 70%);text-shadow:0 0 8px #5ce4c8b3}
+.terrain-3d{position:absolute;inset:0;z-index:4;overflow:hidden;background:radial-gradient(130% 90% at 50% 110%,#16302c,#0b1116 60%);animation:terrain-3d-reveal .6s cubic-bezier(.2,.8,.2,1)}
+.terrain-3d-stage{position:absolute;inset:0}
+.terrain-3d-stage canvas:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+.terrain-3d-veil{position:absolute;inset:0;pointer-events:none;background:radial-gradient(120% 60% at 50% -10%,#5ce4c81a,transparent 60%),radial-gradient(ellipse at center,transparent 58%,#05090ba6 100%),repeating-linear-gradient(180deg,#5ce4c805 0 1px,transparent 1px 3px)}
+.terrain-3d-veil::after{content:'';position:absolute;left:0;right:0;top:0;height:2px;background:linear-gradient(90deg,transparent,var(--accent),transparent);box-shadow:0 0 18px 2px #5ce4c866;opacity:0}
+.terrain-3d:not(.is-ready):not(.is-fallback) .terrain-3d-veil::after{animation:terrain-3d-scan 1.6s cubic-bezier(.2,.8,.2,1) infinite}
+.terrain-3d-loading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:10px;padding:10px 16px;border:1px solid #2f6a60;border-radius:999px;background:#0c161bd9;color:#cdfcf0;font-size:.85rem;font-weight:600;box-shadow:0 0 24px #5ce4c826}
+.terrain-3d-loading::before{content:'';width:12px;height:12px;border-radius:50%;background:var(--accent);box-shadow:0 0 12px var(--accent);animation:terrain-3d-pulse 1.2s ease-in-out infinite alternate}
+.terrain-3d-bar{position:absolute;z-index:2;left:50%;bottom:18px;transform:translateX(-50%);display:flex;align-items:center;gap:10px;padding:8px 8px 8px 10px;max-width:calc(100% - 24px);border:1px solid #2f6a60;border-radius:12px;background:#0c161bd1;backdrop-filter:blur(10px) saturate(1.2);-webkit-backdrop-filter:blur(10px) saturate(1.2);color:var(--text);box-shadow:inset 0 0 0 1px #5ce4c80f,0 0 26px #5ce4c81f,0 10px 30px #05090b80;animation:terrain-3d-rise .45s cubic-bezier(.2,.8,.2,1) .12s both}
+.terrain-3d-title{display:flex;align-items:center;gap:9px;padding-right:4px;min-width:0}
+.terrain-3d-badge{display:grid;place-items:center;width:34px;height:34px;border-radius:9px;background:linear-gradient(150deg,#5ce4c8,#2aa58f);color:#06231e;font:800 .8rem/1 var(--mono);box-shadow:0 0 16px #5ce4c866}
+.terrain-3d-title-text h2{font-size:.86rem;font-weight:700;letter-spacing:-.01em}
+.terrain-3d-count{color:#a6c8c1;font-size:.72rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:220px}
+.terrain-3d-slider{display:flex;align-items:center;gap:8px;padding:0 6px;color:#b9c7d1;font-size:.75rem;font-weight:600}
+.terrain-3d-slider input{width:110px;accent-color:var(--accent)}
+.terrain-3d-value{min-width:2.6em;color:var(--accent);font:600 .75rem var(--mono);text-shadow:0 0 6px #5ce4c866}
+.terrain-3d-button{display:inline-flex;align-items:center;justify-content:center;gap:7px;min-height:34px;padding:0 11px;border:1px solid #35524e;border-radius:8px;background:#132027;color:#d0dfe9;font-size:.8rem;font-weight:620;white-space:nowrap;transition:border-color .15s,color .15s,box-shadow .15s,background .15s}
+.terrain-3d-button:hover:not(:disabled){border-color:#5e9c8e;color:var(--text);box-shadow:0 0 12px #5ce4c826}
+.terrain-3d-button[aria-pressed=true]{color:var(--accent);border-color:#4e8f82;background:#173430;box-shadow:0 0 14px #5ce4c833}
+.terrain-3d-orbit::before{content:'';width:10px;height:10px;border-radius:50%;border:1.5px dashed currentColor}
+.terrain-3d.is-orbiting .terrain-3d-orbit::before{animation:terrain-3d-spin 3s linear infinite}
+.terrain-3d-compass{width:34px;padding:0}
+.terrain-3d-compass svg{width:20px;height:20px;transition:transform .15s}
+.terrain-3d-needle-north{fill:var(--accent);filter:drop-shadow(0 0 3px #5ce4c8b3)}
+.terrain-3d-needle-south{fill:#6f8492}
+.terrain-3d-close{background:#21443f;border-color:#35645a;color:#9df5e2}
+.terrain-3d-close:hover:not(:disabled){background:#2c574f}
+.terrain-3d-hint,.terrain-3d-status{position:absolute;z-index:2;top:14px;left:14px;max-width:min(360px,calc(100% - 90px));padding:7px 10px;border:1px solid #2f6a60;border-radius:7px;background:#0c161bcc;color:#b9d6cf;font-size:.75rem}
+.terrain-3d-status{top:52px;border-color:#6a5530;background:#1f1a12e6;color:#ffe1b2}
+.terrain-3d-fallback{position:absolute;top:50%;left:50%;transform:translate(-50%,-60%);width:min(360px,calc(100% - 32px));display:grid;gap:6px;padding:16px 18px;border:1px solid #6a5530;border-radius:11px;background:#151d25f2;color:#e9eff4;font-size:.85rem;line-height:1.45;box-shadow:0 8px 30px #05090b80}
+.terrain-3d-fallback strong{color:#ffe1b2}
+.terrain-3d.is-fallback .terrain-3d-slider,.terrain-3d.is-fallback .terrain-3d-orbit,.terrain-3d.is-fallback .terrain-3d-compass,.terrain-3d.is-fallback .terrain-3d-hint,.terrain-3d.is-fallback .terrain-3d-count{display:none}
+.terrain-3d .maplibregl-ctrl-attrib{background:#152028e6;color:#c8d6df;font-size:.7rem}
+.terrain-3d .maplibregl-ctrl-attrib a{color:var(--accent)}
+.terrain-3d .maplibregl-ctrl-attrib-button{filter:invert(1) hue-rotate(180deg)}
+@keyframes terrain-3d-reveal{from{clip-path:circle(0 at calc(100% - 33px) 260px);opacity:.4}to{clip-path:circle(150% at calc(100% - 33px) 260px);opacity:1}}
+@keyframes terrain-3d-rise{from{opacity:0;transform:translate(-50%,14px)}to{opacity:1;transform:translate(-50%,0)}}
+@keyframes terrain-3d-scan{0%{top:0;opacity:0}15%{opacity:1}85%{opacity:1}100%{top:100%;opacity:0}}
+@keyframes terrain-3d-pulse{from{opacity:.45;transform:scale(.8)}to{opacity:1;transform:scale(1)}}
+@keyframes terrain-3d-spin{to{transform:rotate(360deg)}}
+@media(max-width:700px){.terrain-3d-bar{left:10px;right:10px;bottom:10px;transform:none;flex-wrap:wrap;justify-content:center;animation-name:terrain-3d-fade}.terrain-3d-title{flex-basis:100%;justify-content:center}.terrain-3d-hint{display:none}.terrain-3d-status{top:14px}}
+@keyframes terrain-3d-fade{from{opacity:0}to{opacity:1}}
+@media(prefers-reduced-motion:reduce){.terrain-3d,.terrain-3d-bar,.terrain-3d-loading::before,.terrain-3d.is-orbiting .terrain-3d-orbit::before{animation:none}.terrain-3d:not(.is-ready):not(.is-fallback) .terrain-3d-veil::after{animation:none}.terrain-3d-button,.terrain-3d-compass svg{transition:none}}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#17232c;color:var(--text)}
 .leaflet-popup-content{max-height:250px;overflow:auto;font: .85rem/1.45 Inter,system-ui,sans-serif}
 .leaflet-popup-content h3{margin:0 0 7px;font-size:1rem}
