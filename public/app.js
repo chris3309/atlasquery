@@ -25,6 +25,7 @@ import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttributio
 import { compileWorldQuery } from './world-search.js';
 import { describeWorldRun, readWorldReply } from './world-client.js';
 import { createFireOverlay } from './fire-overlay.js';
+import { createCompareTool } from './compare-tool.js';
 import { gibsAttribution, gibsDay, gibsLayer, gibsLayers, gibsTileUrl, latestDay } from './gibs.js';
 import { createResultsHeat } from './heat-layer.js';
 
@@ -111,6 +112,12 @@ byId('sight-toggle').addEventListener('click', () => {
   if (sight.active) measure.setActive(false);
 });
 const fireOverlay = createFireOverlay({ map, toggle: byId('fire-toggle'), bar: byId('fire-bar'), timeMachineDay: () => timeMachineDay(), formatDay });
+// Compare draws two imagery layers in its own panes above the basemap, which it leaves untouched.
+const compare = createCompareTool({
+  map, toggle: byId('compare-toggle'), root: byId('compare'), panel: mapPanel, loadReleases: () => loadWayback(),
+  satellite: { url: satellite._url, maxNativeZoom: satellite.options.maxNativeZoom, attribution: satellite.options.attribution },
+  timeMachineDay: () => timeMachineDay(), notify: content => toast(content)
+});
 const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => elements.filter(item => item.id != null).map(coordinates).filter(Boolean), notify: toast });
 
 function showBasemapStatus(message = '') {
@@ -277,6 +284,8 @@ function showWaybackRelease() {
 }
 
 function showWaybackAt(release) {
+  // A release picked from a popup shows as the basemap, which Compare would cover.
+  compare.close();
   waybackChoice = String(release);
   byId('wayback-release').value = waybackChoice;
   if (basemap === 'wayback') showWaybackRelease();

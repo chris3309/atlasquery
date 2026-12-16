@@ -49,6 +49,8 @@
     <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Zm3.5-3.5 2 2M10 10l3 3m.5-6.5 2 2"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5m0 15V22M2 12h2.5m15 0H22M4.9 4.9l1.8 1.8m10.6 10.6 1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
+    <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20M8.5 9.5 6 12l2.5 2.5m7-5L18 12l-2.5 2.5"/></symbol>
+    <symbol id="i-swipe" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
   </svg>
   <header class="topbar">
@@ -166,6 +168,7 @@
               <button type="button" data-basemap="daily" aria-pressed="false" title="NASA GIBS: coarse daily satellite imagery of the whole Earth from 2000 to yesterday">Daily satellite</button>
             </div>
           </details>
+          <div class="map-group"><button id="compare-toggle" type="button" title="Compare imagery side by side" aria-label="Compare imagery" aria-pressed="false" aria-controls="compare"><svg><use href="#i-compare"/></svg></button></div>
           <div class="map-group"><button id="fire-toggle" type="button" title="Fire hotspots (NASA FIRMS)" aria-label="Fire hotspots" aria-pressed="false" aria-controls="fire-bar"><svg><use href="#i-flame"/></svg></button></div>
           <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
           <div class="map-group"><button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg></button></div>
@@ -257,6 +260,18 @@
           <select id="gibs-layer"></select>
           <input type="date" id="gibs-date" aria-label="Imagery day">
           <label class="gibs-follow"><input type="checkbox" id="gibs-follow" checked> Follow time machine</label>
+        </div>
+        <div class="compare" id="compare" hidden>
+          <p class="compare-label" data-compare="left-label"></p>
+          <p class="compare-label" data-compare="right-label"></p>
+          <div class="compare-divider" data-compare="divider"><button class="compare-handle" type="button" data-compare="handle" role="slider" aria-label="Compare divider" aria-orientation="horizontal" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50" title="Drag, or use the arrow keys, to move the divider"><svg><use href="#i-swipe"/></svg></button></div>
+          <div class="wayback-bar gibs-bar compare-bar" role="group" aria-label="Compare imagery">
+            <label>Left<select data-compare="left" aria-label="Left imagery"></select></label>
+            <input type="date" data-compare="left-day" aria-label="Left imagery day" hidden>
+            <label>Right<select data-compare="right" aria-label="Right imagery"></select></label>
+            <input type="date" data-compare="right-day" aria-label="Right imagery day" hidden>
+            <button class="btn icon-btn" type="button" data-compare="close" title="Close Compare (Escape)" aria-label="Close Compare"><svg><use href="#i-close"/></svg></button>
+          </div>
         </div>
         <button class="view-button" id="view-search"><svg><use href="#i-search"/></svg> Search this map area</button>
         <div class="map-coords" id="map-coords"></div>
