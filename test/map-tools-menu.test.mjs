@@ -101,6 +101,10 @@ test('the menu opens beside the button column and scrolls when the map is short'
   assert.match(css, /\.map-tools-menu\{[^}]*right:calc\(100% \+ 8px\)/);
   assert.match(css, /\.map-tools-menu\{[^}]*overflow:auto/);
   assert.match(css, /\.export-menu summary\[aria-disabled=true\]/);
+  const raised = Number(css.match(/\.map-controls:has\(details\[open\]\)\{z-index:(\d+)\}/)?.[1]);
+  const highest = Math.max(...['sight-panel', 'timeline', 'goto-box', 'map-bars', 'compare']
+    .map(name => Number(css.match(new RegExp(`\\.${name}\\{[^}]*z-index:(\\d+)`))?.[1] ?? 0)));
+  assert.ok(raised > highest, `an open menu (z-index ${raised}) draws over the map panels (up to ${highest})`);
 });
 
 // A minimal stand-in for the page, enough to drive one <details> menu.

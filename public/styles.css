@@ -248,6 +248,8 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 .map-layer-options button[aria-pressed=true]{font-weight:650;background:#213a36}
 /* Map tools: one button that opens every tool but zoom, fit and the basemap, grouped by what it is for. */
 .map-tools{position:relative;overflow:visible}
+/* An open menu (Map tools or layers) must draw over the panels, bars and timeline that share the map (z-index 2 to 4). */
+.map-controls:has(details[open]){z-index:5}
 .map-tools summary{position:relative;cursor:pointer;list-style:none;border-radius:6px}
 .map-tools summary::-webkit-details-marker{display:none}
 .map-tools summary:hover,.map-tools[open] summary,.map-tools summary.has-active{color:var(--accent);background:#23303a}
