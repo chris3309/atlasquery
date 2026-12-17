@@ -817,6 +817,13 @@ td.empty-cell{width:auto;padding:22px 21px;white-space:normal;font-family:inheri
 .leaflet-popup-content .popup-imagery-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
 .leaflet-popup-content .popup-imagery-list span{color:#a7bfcb;font-size:.78rem}
 .leaflet-popup-content .popup-imagery-date{padding:0;border:0;background:none;color:var(--accent);font:inherit;font-weight:620;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
+.leaflet-popup-content .popup-wikidata{margin:0 0 10px;padding:8px 0 0;border-top:1px solid #2c4350}
+.leaflet-popup-content .popup-wikidata-title{margin:0 0 4px;color:#a7bfcb;font-size:.72rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+.leaflet-popup-content .popup-wikidata-label{margin:0 0 2px;font-weight:620}
+.leaflet-popup-content .popup-wikidata-note{margin:0 0 6px;color:#cfe0e8}
+.leaflet-popup-content .popup-wikidata-image{display:block;margin:0 0 6px;line-height:0}
+.leaflet-popup-content .popup-wikidata-image img{max-width:100%;max-height:150px;width:auto;height:auto;border-radius:4px;background:#0f1419}
+.leaflet-popup-content .popup-wikidata dl{margin:0 0 6px}
 @media(max-width:700px){.map-bars{bottom:auto;top:56px;left:12px;right:60px;flex-direction:column}}
 /* Timeline scrubber: the time machine date on a track along the bottom of the map. Overlays anchored to the
    bottom of the map move up by --timeline-lift while it is open. */

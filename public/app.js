@@ -44,6 +44,7 @@ import { createMinimap } from './minimap-view.js';
 import { createTerrain3d } from './terrain-3d.js';
 import { createTimeline } from './timeline-scrubber.js';
 import { createPinLayer } from './pin-layer.js';
+import { createWikidataLoader, wikidataId } from './wikidata.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -90,6 +91,7 @@ let waybackLayer = null;
 let waybackChoice = 'auto';
 let gibsTiles = null;
 const imageryHistories = new Map();
+const wikidata = createWikidataLoader();
 const layers = new Map();
 const clueEditor = createClueEditor(byId('clue-panel'), updateCluePreview);
 const photoConsole = createPhotoConsole();
@@ -1183,6 +1185,8 @@ function popupFor(item, source) {
   if (inView != null) container.append(element('p', 'popup-sight', inView ? 'In view from the observer' : `Hidden from the observer by ${sight.blockedBy}`));
   const change = changeMarks.get(keyFor(item));
   if (change) container.append(element('p', `popup-change change-${change}`, changeNote(change)));
+  const facts = wikidataSection(item.tags?.wikidata, source);
+  if (facts) container.append(facts);
   const tags = element('dl');
   for (const [key, value] of Object.entries(item.tags || {}).slice(0, 30)) {
     tags.append(element('dt', null, key), element('dd', null, value));
@@ -1670,6 +1674,69 @@ function imageryHistorySection(lat, lon, source) {
     imageryHistories.get(key).then(show, fail);
   });
   return section;
+}
+
+// Wikidata facts for a result with a wikidata tag, loaded when its popup opens and kept for the session.
+function wikidataSection(tag, source) {
+  const id = wikidataId(tag);
+  if (!id) return null;
+  const section = element('div', 'popup-wikidata');
+  section.append(element('p', 'popup-wikidata-title', 'Wikidata'));
+  const note = element('p', 'popup-wikidata-note', 'Loading Wikidata…');
+  const draw = facts => {
+    note.remove();
+    section.append(wikidataFacts(facts));
+  };
+  const cached = wikidata.cached(id);
+  if (cached) {
+    draw(cached);
+    return section;
+  }
+  section.append(note);
+  source?.once?.('popupclose', () => wikidata.cancel(id));
+  wikidata.load(id).then(facts => {
+    if (section.isConnected) draw(facts);
+  }, () => {
+    if (section.isConnected) note.textContent = "Couldn't reach Wikidata";
+  });
+  return section;
+}
+
+function wikidataFacts(facts) {
+  const box = element('div');
+  const page = element('a', 'popup-wikidata-link', facts.missing ? `Wikidata has no item ${facts.id}` : `View ${facts.id} on Wikidata`);
+  page.href = facts.url;
+  page.target = '_blank';
+  page.rel = 'noopener noreferrer';
+  if (facts.missing) {
+    box.append(page);
+    return box;
+  }
+  if (facts.image) {
+    const link = element('a', 'popup-wikidata-image');
+    link.href = facts.image.page;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.title = 'Image from Wikimedia Commons. Select for its author and license.';
+    const image = element('img');
+    image.src = facts.image.url;
+    image.alt = facts.image.alt;
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.referrerPolicy = 'no-referrer';
+    image.addEventListener('error', () => link.remove());
+    link.append(image);
+    box.append(link);
+  }
+  if (facts.label) box.append(element('p', 'popup-wikidata-label', facts.label));
+  if (facts.description) box.append(element('p', 'popup-wikidata-note', facts.description));
+  const list = element('dl');
+  for (const [term, value] of [['Inception', facts.inception], ['Opened', facts.opened], ['Heritage', facts.heritage.join('; ')]]) {
+    if (value) list.append(element('dt', null, term), element('dd', null, value));
+  }
+  if (list.childElementCount) box.append(list);
+  box.append(page);
+  return box;
 }
 
 function imageryHistoryList(history) {

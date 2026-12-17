@@ -1,0 +1,6 @@
+{
+  "entities": {
+    "Q811165": { "type": "item", "id": "Q811165", "labels": { "en": { "language": "en", "value": "Example national landmark" } } },
+    "Q9259": { "type": "item", "id": "Q9259", "labels": {} }
+  }
+}

@@ -1,0 +1,66 @@
+{
+  "entities": {
+    "Q4242": {
+      "type": "item",
+      "id": "Q4242",
+      "labels": { "en": { "language": "en", "value": "Example Arch" } },
+      "descriptions": { "en": { "language": "en", "value": "monument in an example city" } },
+      "claims": {
+        "P18": [
+          {
+            "mainsnak": { "snaktype": "value", "property": "P18", "datavalue": { "value": "Old arch photo.jpg", "type": "string" }, "datatype": "commonsMedia" },
+            "type": "statement", "id": "Q4242$a", "rank": "deprecated"
+          },
+          {
+            "mainsnak": { "snaktype": "value", "property": "P18", "datavalue": { "value": "Arch at dusk.jpg", "type": "string" }, "datatype": "commonsMedia" },
+            "type": "statement", "id": "Q4242$b", "rank": "normal"
+          },
+          {
+            "mainsnak": { "snaktype": "value", "property": "P18", "datavalue": { "value": "Arche de Saint-Étienne – vue 2.jpg", "type": "string" }, "datatype": "commonsMedia" },
+            "type": "statement", "id": "Q4242$c", "rank": "preferred",
+            "qualifiers": {
+              "P2096": [
+                { "snaktype": "value", "property": "P2096", "datavalue": { "value": { "text": "L'arche vue du fleuve", "language": "fr" }, "type": "monolingualtext" } },
+                { "snaktype": "value", "property": "P2096", "datavalue": { "value": { "text": "The arch seen from the river", "language": "en" }, "type": "monolingualtext" } }
+              ]
+            }
+          }
+        ],
+        "P571": [
+          {
+            "mainsnak": { "snaktype": "somevalue", "property": "P571", "datatype": "time" },
+            "type": "statement", "id": "Q4242$d", "rank": "preferred"
+          },
+          {
+            "mainsnak": { "snaktype": "value", "property": "P571", "datavalue": { "value": { "time": "+1963-02-12T00:00:00Z", "timezone": 0, "before": 0, "after": 0, "precision": 11, "calendarmodel": "http://www.wikidata.org/entity/Q1985727" }, "type": "time" }, "datatype": "time" },
+            "type": "statement", "id": "Q4242$e", "rank": "normal"
+          }
+        ],
+        "P1619": [
+          {
+            "mainsnak": { "snaktype": "value", "property": "P1619", "datavalue": { "value": { "time": "+1967-06-00T00:00:00Z", "timezone": 0, "before": 0, "after": 0, "precision": 10, "calendarmodel": "http://www.wikidata.org/entity/Q1985727" }, "type": "time" }, "datatype": "time" },
+            "type": "statement", "id": "Q4242$f", "rank": "normal"
+          }
+        ],
+        "P1435": [
+          {
+            "mainsnak": { "snaktype": "value", "property": "P1435", "datavalue": { "value": { "entity-type": "item", "numeric-id": 9259, "id": "Q9259" }, "type": "wikibase-entityid" }, "datatype": "wikibase-item" },
+            "type": "statement", "id": "Q4242$g", "rank": "normal"
+          },
+          {
+            "mainsnak": { "snaktype": "value", "property": "P1435", "datavalue": { "value": { "entity-type": "item", "numeric-id": 1144, "id": "Q1144" }, "type": "wikibase-entityid" }, "datatype": "wikibase-item" },
+            "type": "statement", "id": "Q4242$h", "rank": "deprecated"
+          },
+          {
+            "mainsnak": { "snaktype": "novalue", "property": "P1435", "datatype": "wikibase-item" },
+            "type": "statement", "id": "Q4242$i", "rank": "normal"
+          },
+          {
+            "mainsnak": { "snaktype": "value", "property": "P1435", "datavalue": { "value": { "entity-type": "item", "numeric-id": 811165 }, "type": "wikibase-entityid" }, "datatype": "wikibase-item" },
+            "type": "statement", "id": "Q4242$j", "rank": "preferred"
+          }
+        ]
+      }
+    }
+  }
+}
