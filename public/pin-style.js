@@ -211,7 +211,7 @@ export function legendEntries({ changes = [], ranked = false } = {}) {
   return entries;
 }
 
-// The legend starts open; only a saved 'closed' keeps it folded.
+// The legend starts folded to its small toggle; only a saved 'open' opens it.
 export function legendOpen(saved) {
-  return saved !== 'closed';
+  return saved === 'open';
 }

@@ -4,8 +4,6 @@
 export const minimapStorageKey = 'atlas-query-minimap';
 // Screens this narrow use the phone layout, where the overview would cover the map tools.
 export const minimapNarrowQuery = '(max-width: 700px)';
-// Below this width the overview starts collapsed unless the user opened it before.
-export const minimapWideWidth = 1100;
 export const minimapZoomOffset = 5;
 // Web Mercator stops here; a target past it would send the main map off the edge of the world.
 export const maxMercatorLatitude = 85.0511287798;
@@ -18,11 +16,10 @@ export function minimapZoom(mainZoom, { offset = minimapZoomOffset, min = 0, max
   return Math.min(max, Math.max(min, Math.floor(mainZoom - offset)));
 }
 
-// Whether the overview is open: the stored choice when there is one, otherwise open on wide screens.
-export function minimapExpanded(stored, viewportWidth) {
-  if (stored === 'expanded') return true;
-  if (stored === 'collapsed') return false;
-  return !(viewportWidth < minimapWideWidth);
+// Whether the overview is open. It starts folded to its small toggle on every screen, to keep the map calm,
+// and opens only when this browser opened it before. The width argument is kept for callers and no longer matters.
+export function minimapExpanded(stored) {
+  return stored === 'expanded';
 }
 
 // The main map's view as a box on the overview, from the overview pixels of its north-west and

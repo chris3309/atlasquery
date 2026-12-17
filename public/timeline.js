@@ -132,17 +132,8 @@ export function timelineValueText(mode, day, formatDay = value => value) {
   return mode === 'since' ? `Changes since ${formatDay(day)}` : `As of ${formatDay(day)}`;
 }
 
-// Below these map sizes the timeline starts hidden unless the viewer chose otherwise: a narrower map
-// (every phone) leaves the track too short to aim at a day and needs the room for the map buttons, and a
-// shorter map would be mostly covered by the bar and the overlays it lifts.
-export const timelineMinOpenWidth = 560;
-export const timelineMinOpenHeight = 300;
-
-// Whether the timeline starts open. A saved 'open' or 'closed' choice always wins; otherwise it opens
-// when the map is at least the minimum size. An unmeasured map (zero or missing size) opens, as before.
-export function timelineStartsOpen(stored, { width, height } = {}) {
-  if (stored === 'open') return true;
-  if (stored === 'closed') return false;
-  const measured = Number.isFinite(width) && Number.isFinite(height) && width > 0 && height > 0;
-  return !measured || (width >= timelineMinOpenWidth && height >= timelineMinOpenHeight);
+// Whether the timeline starts open. It starts hidden, to keep the map calm (Map tools > Timeline opens it),
+// unless this browser left it open. The map size argument is kept for callers and no longer matters.
+export function timelineStartsOpen(stored) {
+  return stored === 'open';
 }

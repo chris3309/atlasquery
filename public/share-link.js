@@ -14,7 +14,13 @@ const maxQueryLength = 30000;
 const decimal = /^-?\d+(\.\d+)?$/;
 const maxPlanLength = 12000;
 
-export const shareBasemaps = ['dark', 'light', 'satellite', 'wayback', 'daily'];
+export const shareBasemaps = ['dark', 'light', 'wayback', 'daily'];
+
+// The plain Satellite basemap (EOxCloudless 2016) was retired for Wayback, which is sharper, dated and
+// follows the time machine. Links and anything else that still names it open Wayback instead.
+export function legacyBasemap(name) {
+  return name === 'satellite' ? 'wayback' : name;
+}
 // Short names for the Daily satellite layers, so links stay compact.
 const dailyCodes = { modis: gibsLayers[0].id, viirs: gibsLayers[1].id };
 const shareHistoryModes = ['asof', 'since'];
@@ -168,11 +174,13 @@ function readRelease(text) {
 // release); a key with a bad value is left out (undefined), so the app keeps its current setting for it.
 function readState(params, now) {
   const optional = (key, read, absent = null) => params.has(key) ? read(params.get(key)) : absent;
-  const basemap = params.get('b');
+  const named = params.get('b');
+  const basemap = legacyBasemap(named);
   const heat = params.get('h');
   const state = {
     basemap: shareBasemaps.includes(basemap) ? basemap : undefined,
-    wayback: optional('wb', readRelease, 'auto'),
+    // An old Satellite link has no release, so it opens the Wayback release that follows the time machine.
+    wayback: named === 'satellite' ? 'auto' : optional('wb', readRelease, 'auto'),
     daily: optional('d', readDaily),
     timeMachine: optional('tm', text => readTimeMachine(text, now)),
     fire: optional('f', readFire),

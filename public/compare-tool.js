@@ -7,7 +7,7 @@ import {
 } from './compare.js';
 import { latestDay } from './gibs.js';
 
-export function createCompareTool({ map, toggle, root, panel, satellite, loadReleases, timeMachineDay = () => null, notify = () => {} }) {
+export function createCompareTool({ map, toggle, root, panel, loadReleases, timeMachineDay = () => null, notify = () => {} }) {
   const byName = name => root.querySelector(`[data-compare="${name}"]`);
   // Above the basemap panes (tiles at 200) and under fire hotspots (350) and results (400). The panes ignore
   // the pointer so the map pans and zooms as usual between them.
@@ -72,7 +72,7 @@ export function createCompareTool({ map, toggle, root, panel, satellite, loadRel
     const day = dayChoice?.day ?? null;
     const text = sideLabel(value, { releases: releases ?? [], day });
     side.label.textContent = text;
-    const tiles = sideTiles(value, { releases: releases ?? [], day, satellite });
+    const tiles = sideTiles(value, { releases: releases ?? [], day });
     if (side.layer?.options.compareKey === tiles?.key) return;
     removeLayer(side);
     if (!tiles) return;
@@ -116,7 +116,7 @@ export function createCompareTool({ map, toggle, root, panel, satellite, loadRel
         list = await loadReleases();
       } catch {
         list = [];
-        notify('Wayback imagery list temporarily unavailable, so Compare offers Satellite and Daily satellite only');
+        notify('Wayback imagery list temporarily unavailable, so Compare offers Daily satellite only');
       }
     }
     if (!active || token !== opening) return;

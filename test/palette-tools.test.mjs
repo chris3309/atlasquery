@@ -25,7 +25,12 @@ test('the palette reaches every basemap and the newer map tools', () => {
 test('typing a tool name finds that tool first', () => {
   assert.equal(top('daily'), 'basemap-daily');
   assert.equal(top('gibs'), 'basemap-daily');
-  assert.equal(top('sat'), 'basemap-satellite');
+  assert.equal(top('sat'), 'basemap-wayback');
+  assert.equal(top('wayback'), 'basemap-wayback');
+  assert.equal(top('compare'), 'compare');
+  assert.equal(top('timeline'), 'timeline');
+  assert.equal(top('radar'), 'radar');
+  assert.equal(top('tools'), 'map-tools');
   assert.equal(top('fire'), 'fire');
   assert.equal(top('flame'), 'fire');
   assert.equal(top('fit'), 'fit');

@@ -209,8 +209,9 @@ test('legend adds a clue fit ramp and is empty when nothing is color coded', () 
   assert.deepEqual(both.map(entry => entry.key), ['changed', 'fit']);
 });
 
-test('the legend stays open unless it was folded', () => {
-  assert.equal(legendOpen(null), true);
+test('the legend starts folded unless it was opened', () => {
+  assert.equal(legendOpen(null), false);
+  assert.equal(legendOpen('junk'), false);
   assert.equal(legendOpen('open'), true);
   assert.equal(legendOpen('closed'), false);
 });

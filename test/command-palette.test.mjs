@@ -39,7 +39,7 @@ test('filter ranks the most direct action first', () => {
 });
 
 test('every word must match and keywords find actions their titles do not name', () => {
-  assert.deepEqual(titles('base sat'), ['Basemap: Satellite']);
+  assert.deepEqual(titles('base sat', 2), ['Basemap: Satellite (Wayback)', 'Basemap: Daily satellite']);
   assert.deepEqual(titles('bike'), ['Load example: Cycleways']);
   assert.deepEqual(titles('viewshed'), ['Toggle line of sight']);
   assert.deepEqual(titles('photo'), ['Switch to Where was this taken?']);
@@ -58,7 +58,7 @@ test('an empty query lists every action in order', () => {
 test('covers each workspace action with a distinct id and a target selector', () => {
   const ids = paletteActions.map(action => action.id);
   assert.equal(new Set(ids).size, ids.length);
-  for (const id of ['run', 'generate', 'example-cafes', 'example-parks', 'example-cycleways', 'mode-query', 'mode-clues', 'basemap-dark', 'basemap-light', 'basemap-satellite', 'basemap-wayback', 'sight', 'fit', 'locate', 'copy-link', 'copy-query', 'turbo', 'export-geojson', 'export-csv', 'export-kml', 'export-gpx', 'history', 'help']) {
+  for (const id of ['run', 'generate', 'example-cafes', 'example-parks', 'example-cycleways', 'mode-query', 'mode-clues', 'basemap-dark', 'basemap-light', 'basemap-wayback', 'basemap-daily', 'compare', 'timeline', 'clusters', 'cinema', 'radar', 'map-tools', 'sight', 'fit', 'locate', 'copy-link', 'copy-query', 'turbo', 'export-geojson', 'export-csv', 'export-kml', 'export-gpx', 'history', 'help']) {
     assert.ok(ids.includes(id), id);
   }
   for (const action of paletteActions) assert.match(action.target, /^(#[\w-]+|\[data-[\w-]+="[\w-]+"\])$/);

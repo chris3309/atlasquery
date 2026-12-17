@@ -13,13 +13,13 @@ test('overview zoom sits five levels out, on whole levels, within limits', () =>
   assert.equal(minimapZoom(3, { min: 1 }), 1);
 });
 
-test('stored choice wins, otherwise open only on wide screens', () => {
+test('the overview starts folded on every screen unless this browser opened it', () => {
   assert.equal(minimapStorageKey.startsWith('atlas-query-'), true);
   assert.equal(minimapExpanded('expanded', 800), true);
   assert.equal(minimapExpanded('collapsed', 1800), false);
-  assert.equal(minimapExpanded(null, 1440), true);
+  assert.equal(minimapExpanded(null, 1440), false);
   assert.equal(minimapExpanded(null, 1000), false);
-  assert.equal(minimapExpanded('junk', undefined), true);
+  assert.equal(minimapExpanded('junk', undefined), false);
 });
 
 test('viewport box follows the main bounds and keeps its true center', () => {

@@ -14,7 +14,7 @@ function readEffects() {
   try {
     return effectsPreference(localStorage.getItem(effectsKey));
   } catch {
-    return true;
+    return false;
   }
 }
 

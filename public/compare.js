@@ -5,15 +5,13 @@ import { releaseForDay, waybackAttribution } from './wayback.js';
 import { clampDay, gibsAttribution, gibsLayer, gibsLayers, gibsTileUrl } from './gibs.js';
 import { formatDay } from './time-machine.js';
 
-// A side's imagery is a string so it can be a <select> value: "wayback:<release>", "satellite" (the EOx
-// basemap) or "daily:<GIBS layer id>".
-export const satelliteSource = 'satellite';
+// A side's imagery is a string so it can be a <select> value: "wayback:<release>" or "daily:<GIBS layer id>".
+// The plain Satellite basemap (EOxCloudless 2016) was retired for Wayback, so "satellite" is no longer a source.
 export const waybackSource = release => `wayback:${release}`;
 export const dailySource = layerId => `daily:${layerId}`;
 
 export function parseSource(value) {
   const text = String(value ?? '');
-  if (text === satelliteSource) return { kind: 'satellite' };
   const wayback = /^wayback:(\d+)$/.exec(text);
   if (wayback) return { kind: 'wayback', release: Number(wayback[1]) };
   const daily = /^daily:(\w+)$/.exec(text);
@@ -21,7 +19,7 @@ export function parseSource(value) {
   return null;
 }
 
-// The pickers' choices: every Wayback release newest first, then the Satellite basemap and each daily layer.
+// The pickers' choices: every Wayback release newest first, then each daily layer.
 export function sourceGroups(releases = []) {
   const groups = [];
   if (releases.length) {
@@ -29,19 +27,16 @@ export function sourceGroups(releases = []) {
   }
   groups.push({
     label: 'Other imagery',
-    options: [
-      { value: satelliteSource, label: 'Satellite · EOxCloudless 2016' },
-      ...gibsLayers.map(layer => ({ value: dailySource(layer.id), label: `Daily satellite · ${layer.label}` }))
-    ]
+    options: gibsLayers.map(layer => ({ value: dailySource(layer.id), label: `Daily satellite · ${layer.label}` }))
   });
   return groups;
 }
 
 // The newest Wayback release on the right, and on the left the oldest release, or with the time machine on the
-// newest release on or before its date. Releases are sorted newest first. Without a release list, the Satellite
-// basemap on the left and yesterday's VIIRS daily imagery on the right.
+// newest release on or before its date. Releases are sorted newest first. Without a release list, the two daily
+// layers side by side: MODIS on the left and VIIRS on the right.
 export function defaultSides(releases = [], timeMachineDay = null) {
-  if (!releases?.length) return { left: satelliteSource, right: dailySource(gibsLayers[gibsLayers.length - 1].id) };
+  if (!releases?.length) return { left: dailySource(gibsLayers[0].id), right: dailySource(gibsLayers[gibsLayers.length - 1].id) };
   const left = timeMachineDay ? releaseForDay(releases, timeMachineDay) : releases[releases.length - 1];
   return { left: waybackSource(left.release), right: waybackSource(releases[0].release) };
 }
@@ -60,21 +55,16 @@ export function sideDay(value, { pickedDay = null, timeMachineDay = null, now = 
 export function sideLabel(value, { releases = [], day = null } = {}) {
   const source = parseSource(value);
   if (!source) return 'No imagery';
-  if (source.kind === 'satellite') return 'Satellite · EOxCloudless 2016';
   if (source.kind === 'daily') return `Daily · ${gibsLayer(source.layerId).label} · ${formatDay(day)} UTC`;
   const release = releases.find(item => item.release === source.release);
   return release ? `Wayback · released ${formatDay(release.day)}` : 'Wayback release unavailable';
 }
 
 // The tile layer for a side: its URL template, zoom limit and attribution, with a key that changes whenever
-// the tiles do. satellite holds the EOx basemap's url, maxNativeZoom and attribution. Null when nothing fits.
-export function sideTiles(value, { releases = [], day = null, satellite = null } = {}) {
+// the tiles do. Null when nothing fits.
+export function sideTiles(value, { releases = [], day = null } = {}) {
   const source = parseSource(value);
   if (!source) return null;
-  if (source.kind === 'satellite') {
-    if (!satellite?.url) return null;
-    return { key: satellite.url, url: satellite.url, maxNativeZoom: satellite.maxNativeZoom, attribution: satellite.attribution };
-  }
   if (source.kind === 'daily') {
     const layer = gibsLayer(source.layerId);
     const url = gibsTileUrl(layer, day);

@@ -7,9 +7,10 @@ import {
 
 const close = (actual, expected, tolerance = 1e-6) => assert.ok(Math.abs(actual - expected) <= tolerance, `${actual} ≈ ${expected}`);
 
-test('the sweep is on unless turned off, under an atlas-query key', () => {
+test('the sweep is opt-in: off unless turned on, under an atlas-query key', () => {
   assert.match(radarStorageKey, /^atlas-query-/);
-  assert.equal(radarPreference(null), true);
+  assert.equal(radarPreference(null), false);
+  assert.equal(radarPreference('junk'), false);
   assert.equal(radarPreference('on'), true);
   assert.equal(radarPreference('off'), false);
 });

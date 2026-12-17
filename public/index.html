@@ -59,6 +59,7 @@
     <symbol id="i-swipe" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+    <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M5 16v4h14v-4"/></symbol>
   </svg>
   <header class="topbar">
@@ -74,7 +75,7 @@
   </header>
   <main class="workspace">
     <aside class="sidebar" aria-label="Query workspace">
-      <div class="sidebar-intro"><h1>Query workspace</h1><p>Search the world’s open map data.</p></div>
+      <h1 class="sr-only">Query workspace</h1>
       <div class="workspace-modes" role="group" aria-label="Search mode">
         <button class="btn" id="mode-query" type="button" aria-pressed="true">Query</button>
         <button class="btn" id="mode-clues" type="button" aria-pressed="false" aria-controls="clue-panel">Where was this taken?</button>
@@ -177,29 +178,43 @@
         <div id="map"></div>
         <div class="map-label"><svg><use href="#i-map"/></svg><span id="map-label">St. Louis, MO</span></div>
         <div class="map-controls">
-          <div class="map-group"><button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button><button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button></div>
-          <div class="map-group"><button id="goto-toggle" type="button" title="Go to coordinates (G)" aria-label="Go to coordinates" aria-expanded="false" aria-controls="goto-box" aria-keyshortcuts="g"><svg><use href="#i-search"/></svg></button></div>
-          <div class="map-group"><button id="fit-map" title="Fit results on map" aria-label="Fit results on map"><svg><use href="#i-target"/></svg></button><button id="locate-me" title="Show my location" aria-label="Show my location"><svg><use href="#i-locate"/></svg></button><button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg></button></div>
-          <div class="map-group"><button id="cinema-toggle" type="button" title="Cinematic camera" aria-label="Cinematic camera" aria-pressed="true"><svg><use href="#i-film"/></svg></button></div>
-          <div class="map-group"><button id="cluster-toggle" type="button" title="Stop grouping pins into clusters" aria-label="Group nearby pins into clusters" aria-pressed="true"><svg><use href="#i-cluster"/></svg></button></div>
+          <div class="map-group" role="group" aria-label="Zoom"><button id="zoom-in" title="Zoom in" aria-label="Zoom in"><svg><use href="#i-plus"/></svg></button><button id="zoom-out" title="Zoom out" aria-label="Zoom out"><svg><use href="#i-minus"/></svg></button></div>
+          <div class="map-group"><button id="fit-map" title="Fit results on map" aria-label="Fit results on map"><svg><use href="#i-target"/></svg></button></div>
           <details class="map-group map-layer-picker" id="map-layer-picker">
             <summary id="map-style" title="Basemap: Dark" aria-label="Basemap: Dark"><svg><use href="#i-layers"/></svg></summary>
             <div class="map-layer-options" role="group" aria-label="Basemap">
               <button type="button" data-basemap="dark" aria-pressed="true">Dark</button>
               <button type="button" data-basemap="light" aria-pressed="false">Light</button>
-              <button type="button" data-basemap="satellite" aria-pressed="false">Satellite</button>
-              <button type="button" data-basemap="wayback" aria-pressed="false" title="Esri World Imagery Wayback: dated satellite imagery from 2014 to now">Wayback</button>
+              <button type="button" data-basemap="wayback" aria-pressed="false" title="Esri World Imagery Wayback: dated satellite imagery from 2014 to now">Satellite (Wayback)</button>
               <button type="button" data-basemap="daily" aria-pressed="false" title="NASA GIBS: coarse daily satellite imagery of the whole Earth from 2000 to yesterday">Daily satellite</button>
             </div>
           </details>
-          <div class="map-group"><button id="compare-toggle" type="button" title="Compare imagery side by side" aria-label="Compare imagery" aria-pressed="false" aria-controls="compare"><svg><use href="#i-compare"/></svg></button></div>
-          <div class="map-group"><button id="terrain-3d-toggle" class="terrain-3d-toggle" type="button" title="3D terrain view" aria-label="3D terrain view" aria-pressed="false" aria-controls="terrain-3d">3D</button></div>
-          <div class="map-group"><button id="fire-toggle" type="button" title="Fire hotspots (NASA FIRMS)" aria-label="Fire hotspots" aria-pressed="false" aria-controls="fire-bar"><svg><use href="#i-flame"/></svg></button></div>
-          <div class="map-group"><button id="radar-toggle" type="button" title="Turn off the radar sweep while searching" aria-label="Radar sweep while searching" aria-pressed="true"><svg><use href="#i-radar"/></svg></button></div>
-          <div class="map-group"><button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg></button></div>
-          <div class="map-group"><button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg></button></div>
-          <div class="map-group"><button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg></button></div>
-          <div class="map-group"><button id="timeline-toggle" type="button" title="Timeline" aria-label="Timeline" aria-pressed="false" aria-controls="timeline"><svg><use href="#i-history"/></svg></button></div>
+          <details class="map-group map-tools" id="map-tools">
+            <summary id="map-tools-toggle" title="Map tools" aria-label="Map tools"><svg><use href="#i-tools"/></svg><span class="map-tools-count" data-map-tools="count" aria-hidden="true" hidden></span></summary>
+            <div class="map-tools-menu" data-map-tools="menu" role="group" aria-label="Map tools">
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-navigate"><p class="map-tools-heading" id="map-tools-navigate">Navigate</p>
+                <button id="goto-toggle" type="button" title="Go to coordinates (G)" aria-label="Go to coordinates" aria-expanded="false" aria-controls="goto-box" aria-keyshortcuts="g"><svg><use href="#i-search"/></svg><span>Go to coordinates</span><kbd>G</kbd></button>
+                <button id="locate-me" type="button" title="Show my location" aria-label="Show my location"><svg><use href="#i-locate"/></svg><span>My location</span></button>
+              </div>
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-imagery"><p class="map-tools-heading" id="map-tools-imagery">Imagery and time</p>
+                <button id="compare-toggle" type="button" title="Compare imagery side by side" aria-label="Compare imagery" aria-pressed="false" aria-controls="compare"><svg><use href="#i-compare"/></svg><span>Compare imagery</span></button>
+                <button id="timeline-toggle" type="button" title="Timeline" aria-label="Timeline" aria-pressed="false" aria-controls="timeline"><svg><use href="#i-history"/></svg><span>Timeline</span></button>
+                <button id="terrain-3d-toggle" class="terrain-3d-toggle" type="button" title="3D terrain view" aria-label="3D terrain view" aria-pressed="false" aria-controls="terrain-3d"><span class="map-tools-glyph" aria-hidden="true">3D</span><span>3D terrain view</span></button>
+                <button id="fire-toggle" type="button" title="Fire hotspots (NASA FIRMS)" aria-label="Fire hotspots" aria-pressed="false" aria-controls="fire-bar"><svg><use href="#i-flame"/></svg><span>Fire hotspots</span></button>
+              </div>
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-analyze"><p class="map-tools-heading" id="map-tools-analyze">Analyze</p>
+                <button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg><span>Measure</span></button>
+                <button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg><span>Line of sight</span></button>
+                <button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg><span>Sun and shadows</span></button>
+                <button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg><span>Results heatmap</span></button>
+              </div>
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-display"><p class="map-tools-heading" id="map-tools-display">Display</p>
+                <button id="cluster-toggle" type="button" title="Stop grouping pins into clusters" aria-label="Group nearby pins into clusters" aria-pressed="true"><svg><use href="#i-cluster"/></svg><span>Group nearby pins</span></button>
+                <button id="cinema-toggle" type="button" title="Cinematic camera" aria-label="Cinematic camera" aria-pressed="false"><svg><use href="#i-film"/></svg><span>Cinematic camera</span></button>
+                <button id="radar-toggle" type="button" title="Show a radar sweep while searching" aria-label="Radar sweep while searching" aria-pressed="false"><svg><use href="#i-radar"/></svg><span>Radar sweep</span></button>
+              </div>
+            </div>
+          </details>
         </div>
         <div class="goto-box" id="goto-box" hidden>
           <form class="goto-form" data-goto="form" role="search" aria-label="Go to a location">
@@ -334,12 +349,15 @@
       <section class="results" aria-labelledby="results-heading">
         <div class="results-heading">
           <div class="results-title"><h2 id="results-heading">Results</h2><span id="result-count" class="count">0</span><span class="sample" id="source-label">Run a query to begin</span><span class="results-busy" id="results-busy" hidden><span class="spinner" aria-hidden="true"></span>Searching…</span></div>
-          <div class="export-actions">
-            <button class="btn export" id="export-csv" title="Download the results table as CSV"><svg><use href="#i-download"/></svg> CSV</button>
-            <button class="btn export export-small" id="export-kml" title="Download the results as KML for Google Earth">KML</button>
-            <button class="btn export export-small" id="export-gpx" title="Download the results as GPX waypoints for GPS apps">GPX</button>
-            <button class="btn export" id="export"><svg><use href="#i-download"/></svg> Export GeoJSON</button>
-          </div>
+          <details class="export-menu" id="export-menu">
+            <summary class="btn export" id="export-menu-toggle" title="Download the results"><svg><use href="#i-download"/></svg> Export</summary>
+            <div class="export-options" role="group" aria-label="Export results">
+              <button class="btn bare" id="export" title="Download features with map geometry as GeoJSON">GeoJSON</button>
+              <button class="btn bare" id="export-csv" title="Download the results table as CSV">CSV table</button>
+              <button class="btn bare" id="export-kml" title="Download the results as KML for Google Earth">KML (Google Earth)</button>
+              <button class="btn bare" id="export-gpx" title="Download the results as GPX waypoints for GPS apps">GPX waypoints</button>
+            </div>
+          </details>
         </div>
         <div class="results-tabs" role="tablist" aria-label="Results view">
           <button id="tab-table" role="tab" aria-controls="table-panel" aria-selected="true"><svg><use href="#i-list"/></svg> Table</button>
@@ -367,13 +385,13 @@
   <div class="toast" id="toast" role="status" hidden></div>
   <template id="help-content">
     <ol class="help-steps">
-      <li><strong>Choose an area.</strong> Pan and zoom the map to the place you want to search. Use the layers button to switch between Dark, Light, and Satellite views, or the arrow button to move to your own location.</li>
+      <li><strong>Choose an area.</strong> Pan and zoom the map to the place you want to search. Use the layers button to switch between Dark, Light, Satellite (Wayback) and Daily satellite views. Every other map tool, such as Go to coordinates, My location, Compare, Measure and Line of sight, is in the Map tools button under it, and in the command palette (Ctrl K).</li>
       <li><strong>Build a query.</strong> Describe features in the assistant, select an example, or edit the Overpass QL directly. <code>{{bbox}}</code> expands to the current map bounds. For a named area, include its state or country, such as St. Charles County, Missouri.</li>
       <li><strong>Share a search.</strong> The link button above the query editor copies a link with the query and map view. Opening it loads the query for review, and the search runs only when you select Run query.</li>
       <li><strong>Go back in time.</strong> Set Time machine under the query editor to search OpenStreetMap as it was on a past date since September 2012, or to compare that date with today. Results are marked Added, Gone, Changed, or Same, and gone features are drawn as they were.</li>
       <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks (a photo's own GPS position and capture date, when it has them, are read in the browser, pinned on the map and filled into the time machine), describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
-      <li><strong>Measure distance and area.</strong> Select the ruler button on the map and click to add points. Double-click or press Enter to finish, Backspace removes the last point, and Escape clears. Click the first point to close the shape and see its area.</li>
-      <li><strong>Check line of sight.</strong> Select the eye button on the map, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts. Switch Heights to Surface to count buildings and trees, using the Copernicus surface model (30 m cells, so single buildings are blurred).</li>
+      <li><strong>Measure distance and area.</strong> Choose Measure in Map tools and click to add points. Double-click or press Enter to finish, Backspace removes the last point, and Escape clears. Click the first point to close the shape and see its area.</li>
+      <li><strong>Check line of sight.</strong> Choose Line of sight in Map tools, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts. Switch Heights to Surface to count buildings and trees, using the Copernicus surface model (30 m cells, so single buildings are blurred).</li>
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, KML for Google Earth or GPX waypoints for GPS apps, or the results table as CSV for a spreadsheet.</li>
     </ol>
     <p>The assistant uses a configured OpenAI model, Chrome’s on-device model when available, or built-in templates for common OpenStreetMap features.</p>

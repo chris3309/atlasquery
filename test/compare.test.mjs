@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  clampFraction, clipPolygon, clipRect, dailySource, defaultSides, dividerX, fractionAt, parseSource, satelliteSource,
+  clampFraction, clipPolygon, clipRect, dailySource, defaultSides, dividerX, fractionAt, parseSource,
   sideDay, sideLabel, sideTiles, sourceGroups, stepFraction, waybackSource
 } from '../public/compare.js';
 import { parseReleases, waybackAttribution } from '../public/wayback.js';
@@ -23,13 +23,11 @@ const releases = parseReleases({
 const modis = dailySource('MODIS_Terra_CorrectedReflectance_TrueColor');
 const viirs = dailySource('VIIRS_SNPP_CorrectedReflectance_TrueColor');
 const now = new Date('2026-12-16T01:30:00Z');
-const satellite = { url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', maxNativeZoom: 14, attribution: 'EOx' };
 
 test('reads each kind of source and rejects anything else', () => {
   assert.deepEqual(parseSource('wayback:64776'), { kind: 'wayback', release: 64776 });
-  assert.deepEqual(parseSource(satelliteSource), { kind: 'satellite' });
   assert.deepEqual(parseSource(modis), { kind: 'daily', layerId: 'MODIS_Terra_CorrectedReflectance_TrueColor' });
-  for (const value of ['', null, 'wayback:', 'wayback:-3', 'wayback:3x', 'daily:Unknown_Layer', 'dark', 'Satellite']) {
+  for (const value of ['', null, 'wayback:', 'wayback:-3', 'wayback:3x', 'daily:Unknown_Layer', 'dark', 'Satellite', 'satellite']) {
     assert.equal(parseSource(value), null, String(value));
   }
   assert.equal(waybackSource(10), 'wayback:10');
@@ -47,31 +45,30 @@ test('with the time machine on, the left side shows the release for its date', (
   assert.deepEqual(defaultSides(releases, '2013-01-01'), { left: 'wayback:10', right: 'wayback:3692' });
 });
 
-test('without Wayback releases, compares the Satellite basemap with daily VIIRS imagery', () => {
-  assert.deepEqual(defaultSides([]), { left: 'satellite', right: viirs });
-  assert.deepEqual(defaultSides(null, '2024-05-01'), { left: 'satellite', right: viirs });
+test('without Wayback releases, compares daily MODIS imagery with daily VIIRS imagery', () => {
+  assert.deepEqual(defaultSides([]), { left: modis, right: viirs });
+  assert.deepEqual(defaultSides(null, '2024-05-01'), { left: modis, right: viirs });
 });
 
-test('lists every release newest first, then Satellite and the daily layers', () => {
+test('lists every release newest first, then the daily layers', () => {
   const groups = sourceGroups(releases);
   assert.deepEqual(groups.map(group => group.label), ['Wayback releases', 'Other imagery']);
   assert.deepEqual(groups[0].options.map(option => option.value), ['wayback:3692', 'wayback:43291', 'wayback:64776', 'wayback:10']);
   assert.equal(groups[0].options[3].label, `Wayback · ${formatDay('2014-02-20')}`);
-  assert.deepEqual(groups[1].options.map(option => option.value), ['satellite', modis, viirs]);
+  assert.deepEqual(groups[1].options.map(option => option.value), [modis, viirs]);
   assert.deepEqual(sourceGroups([]).map(group => group.label), ['Other imagery']);
 });
 
 test('labels each side with what it shows and its date', () => {
   assert.equal(sideLabel('wayback:10', { releases }), `Wayback · released ${formatDay('2014-02-20')}`);
   assert.equal(sideLabel('wayback:999', { releases }), 'Wayback release unavailable');
-  assert.equal(sideLabel(satelliteSource), 'Satellite · EOxCloudless 2016');
+  assert.equal(sideLabel('satellite'), 'No imagery', 'the retired Satellite basemap is no longer a source');
   assert.equal(sideLabel(viirs, { day: '2026-12-15' }), `Daily · VIIRS Suomi NPP · ${formatDay('2026-12-15')} UTC`);
   assert.equal(sideLabel('nothing'), 'No imagery');
 });
 
 test('a daily side shows the picked day, else the time machine date, else yesterday, within the layer', () => {
   assert.equal(sideDay('wayback:10', { now }), null);
-  assert.equal(sideDay(satelliteSource, { now }), null);
   assert.deepEqual(sideDay(modis, { now }), { day: '2026-12-15', clamped: null, start: '2000-02-24' });
   assert.deepEqual(sideDay(modis, { timeMachineDay: '2019-07-04', now }), { day: '2019-07-04', clamped: null, start: '2000-02-24' });
   assert.deepEqual(sideDay(modis, { pickedDay: '2010-01-02', timeMachineDay: '2019-07-04', now }), { day: '2010-01-02', clamped: null, start: '2000-02-24' });
@@ -79,7 +76,7 @@ test('a daily side shows the picked day, else the time machine date, else yester
   assert.deepEqual(sideDay(viirs, { pickedDay: '2026-12-16', now }), { day: '2026-12-15', clamped: 'end', start: '2015-11-24' });
 });
 
-test('builds tiles from the Wayback release, the EOx basemap and GIBS', () => {
+test('builds tiles from the Wayback release and GIBS', () => {
   const wayback = sideTiles('wayback:64776', { releases });
   assert.equal(wayback.url, 'https://wayback.maptiles.arcgis.com/arcgis/rest/services/World_Imagery/WMTS/1.0.0/default028mm/MapServer/tile/64776/{z}/{y}/{x}');
   assert.equal(wayback.key, wayback.url);
@@ -87,8 +84,7 @@ test('builds tiles from the Wayback release, the EOx basemap and GIBS', () => {
   assert.equal(wayback.maxNativeZoom, undefined);
   assert.equal(sideTiles('wayback:999', { releases }), null);
 
-  assert.deepEqual(sideTiles(satelliteSource, { satellite }), { key: satellite.url, url: satellite.url, maxNativeZoom: 14, attribution: 'EOx' });
-  assert.equal(sideTiles(satelliteSource), null);
+  assert.equal(sideTiles('satellite'), null);
 
   const daily = sideTiles(modis, { day: '2026-12-15' });
   assert.equal(daily.url, 'https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/MODIS_Terra_CorrectedReflectance_TrueColor/default/2026-12-15/GoogleMapsCompatible_Level9/{z}/{y}/{x}.jpg');

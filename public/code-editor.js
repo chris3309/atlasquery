@@ -18,9 +18,10 @@ function element(tag, className, text) {
 
 function readEffects() {
   try {
-    return localStorage.getItem(effectsKey) !== 'off';
+    // The glow is opt-in: off unless this browser turned it on with the Glow button.
+    return localStorage.getItem(effectsKey) === 'on';
   } catch {
-    return true;
+    return false;
   }
 }
 

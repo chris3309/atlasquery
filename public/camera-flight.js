@@ -8,9 +8,9 @@ const tileSize = 256;
 const earthRadiusKm = 6371.0088;
 const maxLatitude = 85.0511287798;
 
-// The toggle is on unless this browser turned it off.
+// The cinematic camera is opt-in (Map tools > Cinematic camera): off unless this browser turned it on.
 export function cinematicPreference(stored) {
-  return stored !== 'off';
+  return stored === 'on';
 }
 
 // Reduced motion always wins: the map jumps with no overlay. Far moves fly when the toggle is on, and
