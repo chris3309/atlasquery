@@ -28,7 +28,7 @@ import { anySignal } from './signals.js';
 import { readGenerateResponse, readPhotoResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { createCommandPalette } from './command-palette.js';
-import { createThemeToggle } from './theme.js';
+import { createThemePicker, preferredBasemap, readSavedTheme } from './theme.js';
 import { home, isNearHome } from './home.js';
 import { createCinematicCamera } from './cinematic-camera.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
@@ -44,6 +44,7 @@ import { createMinimap } from './minimap-view.js';
 import { createTerrain3d } from './terrain-3d.js';
 import { createTimeline } from './timeline-scrubber.js';
 import { createPinLayer } from './pin-layer.js';
+import { setPinPalette } from './pin-style.js';
 import { createDisclosureMenu, createMapToolsMenu } from './map-tools-menu.js';
 
 const byId = id => document.getElementById(id);
@@ -72,7 +73,8 @@ let controller = null;
 let aiMode = 'Templates';
 let toastTimer;
 let serverChoice = 'auto';
-let basemap = 'dark';
+// The street basemap starts in the tone of the saved color theme (light tiles for a light theme).
+let basemap = preferredBasemap(readSavedTheme(), 'dark');
 let vectorMap;
 let vectorLoadTimer;
 let useRasterStreets = false;
@@ -355,6 +357,7 @@ function showGibsDay() {
   gibsTiles.addTo(map);
 }
 
+mapElement.classList.toggle('light', basemap === 'light');
 showStreetBasemap();
 
 function showMessage(id, content = '', error = false) {
@@ -1875,7 +1878,32 @@ byId('result-head').addEventListener('click', event => {
 });
 byId('help-button').addEventListener('click', () => showDialog('Using Atlas Query', byId('help-content').content.cloneNode(true)));
 byId('history-button').addEventListener('click', showHistory);
-createThemeToggle({ button: byId('theme-toggle') });
+// Pins take the theme's colors from the variables in themes.css; Classic and Command keep the original palette.
+function applyPinTheme(theme) {
+  if (theme === 'classic' || theme === 'command') {
+    setPinPalette(null);
+    return;
+  }
+  const style = getComputedStyle(document.documentElement);
+  const read = name => style.getPropertyValue(`--${name}`);
+  setPinPalette({ pin: read('pin'), ok: read('ok'), danger: read('danger'), warn: read('warn'), muted: read('muted'), background: read('bg'), text: read('text') });
+}
+const themeMenu = byId('theme-menu');
+const themePicker = createThemePicker({
+  menu: themeMenu,
+  options: byId('theme-options'),
+  onChange: theme => {
+    applyPinTheme(theme);
+    pins.retheme();
+    // A street basemap follows the theme's tone; imagery stays as it is.
+    const next = preferredBasemap(theme, basemap);
+    if (next !== basemap) selectBasemap(next);
+  }
+});
+createDisclosureMenu({ details: themeMenu, items: themePicker.buttons });
+applyPinTheme(themePicker.theme);
+pins.retheme();
+selectBasemap(basemap);
 createCommandPalette({ dialog: byId('command-palette'), button: byId('palette-button'), isBlocked: () => byId('dialog').open });
 byId('server-button').addEventListener('click', () => {
   const content = element('div', 'server-options');

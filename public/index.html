@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explore OpenStreetMap with natural-language queries and an interactive map.">
   <meta name="theme-color" content="#10151a">
+  <script src="/theme-boot.js"></script>
   <title>Atlas Query — OpenStreetMap explorer</title>
   <link rel="preconnect" href="https://tiles.openfreemap.org" crossorigin>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
@@ -12,6 +13,7 @@
   <link rel="stylesheet" href="/vendor/maplibre.css">
   <link rel="stylesheet" href="/styles.css">
   <link rel="stylesheet" href="/theme-command.css">
+  <link rel="stylesheet" href="/themes.css">
   <script src="/vendor/leaflet.js" defer></script>
   <script src="/vendor/maplibre.js" defer></script>
   <script src="/vendor/maplibre-leaflet.js" defer></script>
@@ -69,7 +71,10 @@
     <nav aria-label="Workspace tools">
       <button class="btn bare palette-button" id="palette-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Command palette" title="Command palette"><svg><use href="#i-search"/></svg><kbd>⌘K</kbd></button>
       <button class="btn bare" id="history-button"><svg><use href="#i-history"/></svg><span>History</span></button>
-      <button class="btn bare theme-toggle" id="theme-toggle" type="button" aria-pressed="false" aria-label="Command center theme" title="Command center theme: off"><svg><use href="#i-hud"/></svg><span>Command</span></button>
+      <details class="theme-menu" id="theme-menu">
+        <summary class="btn bare" id="theme-menu-toggle" title="Theme" aria-label="Theme"><svg><use href="#i-hud"/></svg><span>Theme</span></summary>
+        <div class="theme-options" id="theme-options" role="group" aria-label="Theme"></div>
+      </details>
       <button class="btn bare" id="help-button"><svg><use href="#i-help"/></svg><span>Help</span></button>
     </nav>
   </header>

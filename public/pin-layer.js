@@ -490,6 +490,20 @@ export function createPinLayer({ map }) {
       request();
     },
 
+    // Redraws the tracked pins, lines, areas and legend in the current pinPalette, after a theme change.
+    retheme() {
+      sprites.clear();
+      for (const pin of pins) {
+        const look = looks.get(pin.key);
+        pin.base = pinStyle(look);
+        pin.hover = pinStyle(look, 'hover');
+      }
+      for (const key of shapes.keys()) restyle(key);
+      if (looks.size) renderLegend(legendEntries({ changes: [...looks.values()].map(look => look.change), ranked: [...looks.values()].some(look => look.ranked) }));
+      baseDirty = true;
+      request();
+    },
+
     select(key) {
       const previous = selectedKey;
       selectedKey = key;
