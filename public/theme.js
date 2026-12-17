@@ -116,7 +116,9 @@ export function createThemePicker({ menu, options, root = document.documentEleme
   });
   const render = () => {
     for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.theme === theme));
+    // The summary names the current theme, for its tooltip and for screen readers.
     summary?.setAttribute('title', `Theme: ${themeInfo(theme).label}`);
+    summary?.setAttribute('aria-label', `Theme: ${themeInfo(theme).label}`);
   };
   const set = next => {
     const previous = theme;
