@@ -127,6 +127,33 @@ test('the basemap list opens left of the layers button and stays on the map', ()
   }
 });
 
+test('the open basemap list is drawn above the other map overlays and below modal UI', () => {
+  const raised = px(rule('.map-controls:has(.map-layer-picker[open])'), /^z-index:(\d+)$/);
+  assert.equal(raised, 5);
+  assert.equal(px(rule('.map-controls'), /z-index:(\d+)/), 2, 'the closed column stays at its usual layer');
+  // Overlays later in the map panel at the same layer would paint over the list, so it has to beat every one of them.
+  for (const selector of ['.goto-box', '.map-bars', '.terrain-3d', '.sight-panel', '.timeline', '.flight-hud', '.compare', '.view-button', '.coord-hud', '.minimap']) {
+    const layer = px(rule(selector), /z-index:(\d+)/);
+    assert.ok(layer < raised, `${selector} (z-index ${layer}) stays under the open list`);
+  }
+  // The map panel is its own stacking context, and dialogs, the palette and toasts live outside it, so they stay on top.
+  assert.match(rule('.map-panel'), /isolation:isolate/);
+  const start = html.indexOf('<section class="map-panel"');
+  let depth = 0;
+  let end = -1;
+  for (const match of html.slice(start).matchAll(/<\/?section\b/g)) {
+    depth += match[0] === '<section' ? 1 : -1;
+    if (depth === 0) {
+      end = start + match.index;
+      break;
+    }
+  }
+  assert.ok(end > start, 'the map panel closes');
+  const panel = html.slice(start, end);
+  assert.ok(panel.includes('class="map-controls"') && panel.includes('id="sun-panel"'), 'the whole map panel is read');
+  for (const part of ['<dialog', 'id="toast"', 'id="command-palette"']) assert.ok(!panel.includes(part), `${part} is outside the map panel`);
+});
+
 test('the column wraps leftward and lets map clicks through between its boxes', () => {
   const column = rule('.map-controls');
   for (const part of ['position:absolute', 'top:var(--map-tools-edge)', 'right:var(--map-tools-edge)', 'display:flex', 'flex-direction:column', 'flex-wrap:wrap-reverse', 'align-content:flex-start', 'width:calc(100% - 2 * var(--map-tools-edge))', 'pointer-events:none']) {

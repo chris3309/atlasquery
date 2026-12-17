@@ -231,6 +231,10 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
    attribution. */
 .map-controls{position:absolute;top:var(--map-tools-edge);right:var(--map-tools-edge);z-index:2;display:flex;flex-direction:column;flex-wrap:wrap-reverse;align-content:flex-start;align-items:flex-end;gap:8px;width:calc(100% - 2 * var(--map-tools-edge));max-height:calc(100% - var(--map-tools-edge) - 24px);pointer-events:none}
 .map-controls>*{flex:none;pointer-events:auto}
+/* While the basemap list is open, the column rises above the map's other overlays (the go to box and the 3D view at 4,
+   the bars, panels and timeline at 2 to 3), so no part of the list is covered or loses clicks. The map panel isolates its
+   layers, so dialogs, the command palette and toasts, which sit outside it, stay on top. */
+.map-controls:has(.map-layer-picker[open]){z-index:5}
 .map-group{border:1px solid #44535b;border-radius:7px;background:#152028f1;box-shadow:0 2px 10px #05090b40;overflow:hidden}
 .map-controls button,.map-layer-picker summary{display:grid;place-items:center;width:34px;height:34px;border:0;color:#d0dfe9;background:transparent}
 .map-controls button+button{border-top:1px solid #44535b}
