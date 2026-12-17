@@ -23,8 +23,10 @@ export function wikidataPage(id) {
   return `https://www.wikidata.org/wiki/${id}`;
 }
 
+// languagefallback lets an item with only a language-neutral `mul` label answer under labels.en (with
+// language "mul"), which is how many items now carry their name.
 function apiUrl(params) {
-  const search = new URLSearchParams({ action: 'wbgetentities', format: 'json', origin: '*', languages: 'en', ...params });
+  const search = new URLSearchParams({ action: 'wbgetentities', format: 'json', origin: '*', languages: 'en', languagefallback: '1', ...params });
   return `${api}?${search}`;
 }
 
@@ -116,6 +118,12 @@ export function commonsFile(name, width = 240) {
   };
 }
 
+// A statement with an end time (P582) that has a value no longer holds, such as a revoked heritage listing.
+function ended(statement) {
+  const ends = statement?.qualifiers?.P582;
+  return Array.isArray(ends) && ends.some(snak => snak?.snaktype === 'value');
+}
+
 function itemId(value) {
   const id = typeof value?.id === 'string' ? value.id : Number.isInteger(value?.['numeric-id']) ? `Q${value['numeric-id']}` : null;
   return id && idPattern.test(id) ? id : null;
@@ -147,7 +155,9 @@ export function parseEntity(json, id) {
     image.alt = legend?.text.trim() || label || image.file.replace(/\.[^.]+$/, '');
     break;
   }
-  const heritage = [...new Set(values(claims, 'P1435').map(({ value }) => itemId(value)).filter(Boolean))].slice(0, maxHeritage);
+  // Former designations, those with an end time, are left out.
+  const current = values(claims, 'P1435').filter(({ statement }) => !ended(statement));
+  const heritage = [...new Set(current.map(({ value }) => itemId(value)).filter(Boolean))].slice(0, maxHeritage);
   return {
     id: itemIdText,
     url: wikidataPage(itemIdText),

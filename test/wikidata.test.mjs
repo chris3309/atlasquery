@@ -8,6 +8,7 @@ import {
 
 const entityJson = JSON.parse(await readFile(new URL('./fixtures/wikidata-entity.json', import.meta.url), 'utf8'));
 const labelsJson = JSON.parse(await readFile(new URL('./fixtures/wikidata-labels.json', import.meta.url), 'utf8'));
+const mulJson = JSON.parse(await readFile(new URL('./fixtures/wikidata-mul.json', import.meta.url), 'utf8'));
 const time = (value, precision, calendarmodel = 'http://www.wikidata.org/entity/Q1985727') => ({ time: value, precision, calendarmodel });
 
 test('takes only strictly valid Q-ids from a wikidata tag', () => {
@@ -28,11 +29,14 @@ test('builds keyless CORS requests for the item and one batch of labels', () => 
   assert.equal(entity.searchParams.get('ids'), 'Q42');
   assert.equal(entity.searchParams.get('props'), 'labels|descriptions|claims');
   assert.equal(entity.searchParams.get('languages'), 'en');
+  assert.equal(entity.searchParams.get('languagefallback'), '1');
   assert.equal(entity.searchParams.get('origin'), '*');
   assert.equal(entity.searchParams.get('format'), 'json');
   const labels = new URL(labelsRequestUrl(['Q1', 'Q2', 'Q1', 'bad', 'Q3']));
   assert.equal(labels.searchParams.get('ids'), 'Q1|Q2|Q3');
   assert.equal(labels.searchParams.get('props'), 'labels');
+  assert.equal(labels.searchParams.get('languages'), 'en');
+  assert.equal(labels.searchParams.get('languagefallback'), '1');
   assert.equal(labelsRequestUrl([]), null);
   assert.equal(labelsRequestUrl(['nope']), null);
   const many = Array.from({ length: 70 }, (_, index) => `Q${index + 1}`);
@@ -53,7 +57,7 @@ test('reads label, description, image, dates and heritage from an item', () => {
   // The preferred inception is "unknown value", so the normal one is shown.
   assert.equal(facts.inception, 'February 12, 1963');
   assert.equal(facts.opened, 'June 1967');
-  // Preferred first, deprecated and "no value" left out, numeric-id read when id is absent.
+  // Preferred first, deprecated, "no value" and former (end-dated) left out, numeric-id read when id is absent.
   assert.deepEqual(facts.heritage, ['Q811165', 'Q9259']);
 });
 
@@ -178,6 +182,35 @@ test('reads heritage labels and keeps the id where there is no English label', (
   assert.deepEqual(heritageNames(['Q811165', 'Q9259'], labels), ['Example national landmark', 'Q9259']);
   assert.equal(parseLabels(null).size, 0);
   assert.equal(parseLabels({ entities: { bad: { labels: { en: { value: 'x' } } } } }).size, 0);
+});
+
+test('reads a default mul label that language fallback returns under en', () => {
+  const facts = parseEntity(mulJson, 'Q5555');
+  assert.equal(mulJson.entities.Q5555.labels.en.language, 'mul');
+  assert.equal(facts.label, 'Example Tower');
+  assert.equal(facts.description, 'tower in an example town');
+  assert.equal(facts.image, null);
+  const labels = parseLabels(mulJson);
+  assert.equal(labels.get('Q6666'), 'Example heritage register');
+  assert.deepEqual(heritageNames(['Q6666'], labels), ['Example heritage register']);
+});
+
+test('leaves out former heritage designations that have an end time', () => {
+  const designation = (id, qualifiers) => ({ rank: 'normal', mainsnak: { snaktype: 'value', datavalue: { value: { id } } }, ...(qualifiers && { qualifiers }) });
+  const end = snaktype => ({ P582: [{ snaktype, property: 'P582', ...(snaktype === 'value' && { datavalue: { value: { time: '+2001-01-01T00:00:00Z', precision: 9 } } }) }] });
+  const claims = {
+    P1435: [
+      designation('Q1', end('value')),
+      designation('Q2'),
+      designation('Q3', end('novalue')),
+      designation('Q4', { P580: [{ snaktype: 'value', datavalue: { value: { time: '+1990-01-01T00:00:00Z', precision: 9 } } }] }),
+      designation('Q5', { P582: [] })
+    ]
+  };
+  const facts = parseEntity({ entities: { Q9: { id: 'Q9', claims } } }, 'Q9');
+  assert.deepEqual(facts.heritage, ['Q2', 'Q3', 'Q4', 'Q5']);
+  // The fixture's end-dated preferred designation is not shown either.
+  assert.equal(parseEntity(entityJson, 'Q4242').heritage.includes('Q916475'), false);
 });
 
 test('keeps at most a few heritage designations', () => {
