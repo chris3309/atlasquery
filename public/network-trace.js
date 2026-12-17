@@ -37,8 +37,13 @@ export const traceLimits = Object.freeze({
   stationBoxes: 6
 });
 
-// How close a line's end must come to a station to count as ending in it.
-export const reach = Object.freeze({ outline: 60, point: 150, railway: 30 });
+// How close a line's end must come to a station to count as ending in it. A railway station is often
+// a node beside the tracks rather than on them, so it counts within `railway` meters of a track.
+export const reach = Object.freeze({ outline: 60, point: 150, railway: 50 });
+
+// How many levels of child relations a waterway relation start is expanded through: a river's
+// relation can hold only the relations of its sections, which in turn hold the ways.
+const relationDepth = 3;
 
 const has = (list, value) => list.includes(value);
 
@@ -205,8 +210,9 @@ export function stationBox(station, padMeters = reach.outline) {
 }
 
 // The Overpass QL for one step. `frontier` holds the ways found last step, tower or pole node ids, a
-// waterway relation, and station boxes to search for lines. Ways already known near the frontier are
-// subtracted on the server, and the output is capped at `limit` + 1 so a cut-off answer can be told apart.
+// waterway relation, and station boxes to search for lines. Every way already traced is subtracted on
+// the server, so the output, capped at `limit` + 1 so a cut-off answer can be told apart, holds only new
+// ways. The ids go in the POST body; at most `maxWays` (3,000) of them is a few tens of kilobytes.
 export function buildStepQuery({ kind, frontier, exclude = [], filters = {}, limit = traceLimits.stepLimit, stationLimit = traceLimits.stationLimit, timeout = 25 }) {
   const definition = traceKinds[kind];
   if (!definition) throw new Error(`Unknown network kind: ${kind}`);
@@ -223,6 +229,7 @@ export function buildStepQuery({ kind, frontier, exclude = [], filters = {}, lim
   }
   if (frontier.relations?.length) {
     lines.push(`rel(id:${ids(frontier.relations)})->.fr;`);
+    for (let level = 0; level < relationDepth; level++) lines.push('(.fr; rel(r.fr););->.fr;');
     parts.push(`way(r.fr)${filter};`);
   }
   for (const box of frontier.boxes ?? []) parts.push(`way(${box.join(',')})${filter};`);
@@ -231,6 +238,10 @@ export function buildStepQuery({ kind, frontier, exclude = [], filters = {}, lim
   if (exclude.length) lines.push(`way(id:${ids(exclude)})->.seen;`, '(.near; - .seen;)->.next;');
   else lines.push('.near->.next;');
   lines.push(`.next out geom ${limit + 1};`);
+  // The station searches run around all of .next, which on a cut-off step holds more ways than were
+  // output. Overpass QL cannot cut a set down to the ways it printed, so stations near ways left out
+  // come back too; they wait as candidates and count once a traced way reaches them. On a cut-off step
+  // with more than `stationLimit` stations near .next, a station near a kept way can be crowded out.
   if (definition.stations === 'power') {
     const station = `[power~"^(${powerStations.join('|')})$"]`;
     lines.push(
@@ -240,7 +251,7 @@ export function buildStepQuery({ kind, frontier, exclude = [], filters = {}, lim
       '.sr out bb 20;'
     );
   } else if (definition.stations === 'railway') {
-    lines.push(`node(w.next)[railway~"^(${railStations.join('|')})$"]->.st;`, `.st out ${stationLimit};`);
+    lines.push(`node(around.next:${reach.railway})[railway~"^(${railStations.join('|')})$"]->.st;`, `.st out ${stationLimit};`);
   }
   return lines.join('\n');
 }
@@ -302,13 +313,19 @@ export function endpoints(way) {
   return geometry.length ? [geometry[0], geometry.at(-1)] : [];
 }
 
-// Whether the traced ways reach a station: a railway station is a node on the track, and a substation
-// or plant counts when a line ends inside it or within a short distance of its outline or point.
+// Whether the traced ways reach a station: a railway station is a node on the track or within
+// `reach.railway` meters of it, and a substation or plant counts when a line ends inside it or within a
+// short distance of its outline or point.
 export function stationReached(station, ways, kind = 'power') {
   if (kind === 'railway') {
     for (const way of ways) {
       if (way.nodes?.includes(station.id) && station.type === 'node') return true;
-      if (station.point && way.geometry?.some(point => nearMeters(point, station.point) <= reach.railway)) return true;
+      const geometry = way.geometry ?? [];
+      if (!station.point || !geometry.length) continue;
+      if (nearMeters(geometry[0], station.point) <= reach.railway) return true;
+      for (let index = 1; index < geometry.length; index++) {
+        if (segmentMeters(station.point, geometry[index - 1], geometry[index]) <= reach.railway) return true;
+      }
     }
     return false;
   }
@@ -344,8 +361,12 @@ export function createTrace(seed, { filters = {}, throughStations = false, limit
     ways: new Map(),
     stations: new Map(),
     candidates: new Map(),
+    // Candidate stations already checked against every way traced so far.
+    checked: new Set(),
     expanded: new Set(),
     frontier,
+    // Ways found on cut-off steps, followed once the frontier they came from has been drained.
+    deferred: [],
     stationQueue: [],
     step: 0,
     round: 1,
@@ -400,18 +421,16 @@ export function nextQuery(state) {
   const boxes = expanding.map(station => stationBox(station)).filter(Boolean);
   const frontierWays = state.frontier.ways.map(id => state.ways.get(id));
   const knownFrontier = frontierWays.every(Boolean);
-  // A way next to the frontier was found in the frontier's own step or the one before it; older ways
-  // cannot touch it, so only those are subtracted on the server. The client drops any repeat anyway.
-  const base = knownFrontier && frontierWays.length ? Math.min(...frontierWays.map(way => way.step)) : state.step;
-  const exclude = [...state.ways.values()].filter(way => way.step >= base - 1).map(way => way.id);
+  // Every traced way is subtracted on the server, so the answer holds only new ways and a cut-off
+  // answer is cut off by new ways alone. The client drops any repeat anyway.
+  const exclude = [...state.ways.keys()];
   const frontierNodes = knownFrontier ? new Set(frontierWays.flatMap(way => way.nodes ?? [])) : null;
   for (const id of state.frontier.nodes) frontierNodes?.add(id);
   state.pending = {
     limit,
     expanding,
     frontierNodes,
-    trustServer: !knownFrontier || state.frontier.relations.length > 0,
-    frontierWays: [...state.frontier.ways]
+    trustServer: !knownFrontier || state.frontier.relations.length > 0
   };
   const query = buildStepQuery({
     kind: state.kind,
@@ -432,11 +451,9 @@ function checkRemark(payload) {
   const remark = typeof payload?.remark === 'string' ? payload.remark : '';
   if (/error/i.test(remark)) {
     const timedOut = /timed out|timeout/i.test(remark);
-    const error = new TraceStepError(timedOut
+    throw new TraceStepError(timedOut
       ? 'Overpass ran out of time on this step. What was traced so far is kept; try Trace further again or turn on a filter.'
       : `Overpass could not finish this step. ${remark.slice(0, 200)}`);
-    error.retryable = true;
-    throw error;
   }
 }
 
@@ -457,9 +474,11 @@ function applyGeometry(state, payload) {
     return { added: [], stations: [] };
   }
   state.seed.station = station;
-  state.stations.set(station.key, { ...station, start: true, step: 0 });
+  const entry = { ...station, start: true, step: 0 };
+  state.stations.set(station.key, entry);
   state.expanded.add(station.key);
-  return { added: [], stations: [] };
+  // The layer draws the stations each answer returns, so the start station is returned here.
+  return { added: [], stations: [entry] };
 }
 
 // Folds one Overpass answer into the trace. Returns { added, stations, truncated } with the new ways and
@@ -478,19 +497,21 @@ export function applyResponse(state, payload) {
   const fresh = [];
   const seen = new Set();
   for (const element of found) {
+    // Only ways not traced yet count toward the cut-off check: they are what filled the output cap.
     if (state.ways.has(element.id) || seen.has(element.id)) continue;
+    seen.add(element.id);
     const geometry = element.geometry.filter(validPoint);
     if (geometry.length < 2) continue;
     const way = { id: element.id, tags: element.tags ?? {}, nodes: element.nodes, geometry };
     if (!connected(way, pending)) continue;
-    seen.add(element.id);
     fresh.push(way);
   }
-  const truncated = found.length > pending.limit;
   const kept = fresh.slice(0, pending.limit);
+  // A cut-off answer that added nothing would come back the same if repeated, so it ends the step.
+  const truncated = seen.size > pending.limit && kept.length > 0;
   state.step += 1;
   state.roundSteps += 1;
-  state.truncated ||= truncated;
+  state.truncated ||= seen.size > pending.limit;
   for (const way of kept) {
     way.length = wayLength(way.geometry);
     way.step = state.step;
@@ -499,33 +520,45 @@ export function applyResponse(state, payload) {
   }
   state.roundAdded += kept.length;
 
-  // Stations: keep every candidate the answer returned and check them against all traced ways.
+  // Stations: keep every candidate the answer returned. A candidate already checked against the ways
+  // traced so far only needs checking against the new ways; one new to the trace is checked against all.
   for (const element of payload.elements) {
     if (!isStation(kind, element)) continue;
     const station = stationFromElement(element);
-    if (station && !state.stations.has(station.key)) state.candidates.set(station.key, station);
+    if (station && !state.stations.has(station.key) && !state.candidates.has(station.key)) state.candidates.set(station.key, station);
   }
-  const allWays = [...state.ways.values()];
   const reached = [];
-  for (const [key, station] of state.candidates) {
-    if (state.stations.has(key) || !stationReached(station, kept.length ? allWays : [], kind)) continue;
-    const entry = { ...station, step: state.step };
-    state.stations.set(key, entry);
-    state.candidates.delete(key);
-    reached.push(entry);
+  if (kept.length) {
+    let allWays = null;
+    for (const [key, station] of state.candidates) {
+      if (state.stations.has(key)) continue;
+      const against = state.checked.has(key) ? kept : (allWays ??= [...state.ways.values()]);
+      state.checked.add(key);
+      if (!stationReached(station, against, kind)) continue;
+      const entry = { ...station, step: state.step };
+      state.stations.set(key, entry);
+      state.candidates.delete(key);
+      state.checked.delete(key);
+      reached.push(entry);
+    }
   }
 
-  // The next frontier: the new ways, and the old frontier again when the answer was cut off so the ways
-  // left out are found on a later step. Stations searched this step leave the queue.
-  const searched = new Set(pending.expanding.map(station => station.key));
-  for (const key of searched) state.expanded.add(key);
-  const queue = [...state.frontier.stations, ...state.stationQueue].filter(key => !searched.has(key));
+  // The next frontier. A cut-off answer keeps the frontier it came from, stations searched included, so
+  // the next step finds the ways left out (the ways kept now are subtracted like every traced way); the
+  // ways it kept wait in `deferred` and join the frontier once that frontier's answer is complete.
+  let queue = state.stationQueue;
+  if (truncated) {
+    state.deferred.push(...kept.map(way => way.id));
+  } else {
+    const searched = new Set(pending.expanding.map(station => station.key));
+    for (const key of searched) state.expanded.add(key);
+    queue = [...state.frontier.stations, ...queue].filter(key => !searched.has(key));
+    state.frontier = { ways: [...new Set([...state.deferred, ...kept.map(way => way.id)])], nodes: [], relations: [], stations: [] };
+    state.deferred = [];
+  }
   if (state.throughStations && kind === 'power') {
     for (const station of reached) if (!state.expanded.has(station.key)) queue.push(station.key);
   }
-  const nextWays = kept.map(way => way.id);
-  if (truncated) nextWays.unshift(...pending.frontierWays.filter(id => state.ways.has(id)));
-  state.frontier = { ways: [...new Set(nextWays)], nodes: [], relations: [], stations: [] };
   state.stationQueue = [...new Set(queue)];
   state.stopReason = null;
   return { added: kept, stations: reached, truncated };

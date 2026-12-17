@@ -95,12 +95,12 @@ test('starts from a tower, a waterway relation or a station outline', () => {
   assert.match(tower, /node\(id:55\)->\.sn;\n\(way\(bn\.sn\)\[power~/);
   assert.match(tower, /\.near->\.next;/);
   const river = buildStepQuery({ kind: 'waterway', frontier: { relations: [12] }, filters: { name: 'Mississippi River' } });
-  assert.match(river, /rel\(id:12\)->\.fr;\n\(way\(r\.fr\)\[waterway~"\^\(river\|stream\|canal\)\$"\]\["name"="Mississippi River"\];\)->\.near;/);
+  assert.match(river, /rel\(id:12\)->\.fr;\n(\(\.fr; rel\(r\.fr\);\);->\.fr;\n){3}\(way\(r\.fr\)\[waterway~"\^\(river\|stream\|canal\)\$"\]\["name"="Mississippi River"\];\)->\.near;/);
   assert.doesNotMatch(river, /around|out bb/, 'waterways have no stations to look for');
   const box = buildStepQuery({ kind: 'power', frontier: { boxes: [[38.5, -90.3, 38.6, -90.2]] } });
   assert.match(box, /\(way\(38\.5,-90\.3,38\.6,-90\.2\)\[power~/);
   const rail = buildStepQuery({ kind: 'railway', frontier: { ways: [5] } });
-  assert.match(rail, /node\(w\.next\)\[railway~"\^\(station\|halt\)\$"\]->\.st;\n\.st out 100;/);
+  assert.match(rail, /node\(around\.next:50\)\[railway~"\^\(station\|halt\)\$"\]->\.st;\n\.st out 100;/);
   assert.throws(() => buildStepQuery({ kind: 'power', frontier: {} }), /nothing left/);
   assert.throws(() => buildStepQuery({ kind: 'sewer', frontier: { ways: [1] } }), /Unknown/);
   assert.equal(buildGeometryQuery({ type: 'way', id: 4 }), '[out:json][timeout:25];\nway(id:4);\nout geom;');
@@ -195,9 +195,12 @@ test('a cut-off answer keeps its frontier, so the ways left out are found later,
   const result = applyResponse(state, await request(first.query, {}));
   assert.equal(result.truncated, true);
   assert.deepEqual(result.added.map(way => way.id), [100, 101]);
-  assert.deepEqual(state.frontier.ways, [100, 101]);
+  assert.deepEqual(state.frontier.ways, [100], 'the cut-off step is asked again from the same frontier');
+  assert.deepEqual(state.deferred, [100, 101], 'the ways it kept are followed once that frontier is drained');
   const second = nextQuery(state);
   assert.equal(second.limit, 1, 'only one way left under the hard limit');
+  assert.match(second.query, /way\(id:100\)->\.fw;/);
+  assert.match(second.query, /way\(id:100,101\)->\.seen;/, 'the ways kept from the cut-off step are subtracted');
   applyResponse(state, await request(second.query, {}));
   assert.equal(state.ways.size, 3);
   assert.equal(nextQuery(state), null);
@@ -338,4 +341,124 @@ test('exports the trace as GeoJSON lines and station points', async () => {
   assert.deepEqual(traceBounds(fresh).map(value => Number(value.toFixed(2))), [38.59, -90.3, 38.61, -90.28]);
   assert.equal(endpointOrder({ bounds: traceBounds(fresh) })[0], overpassServers.north.url, 'the first step of a trace in St. Louis goes to the North America server');
   assert.equal(traceBounds(createTrace(traceSeed(seedLine))), null);
+});
+
+// A stand-in Overpass server for a made-up network: it answers a step query with the ways that share a
+// node with the frontier ways, minus the subtracted ways, sorted by id and cut at the query's output cap.
+function simulatedServer(network) {
+  const answers = [];
+  const listed = (query, name) => (query.match(new RegExp(`way\\(id:([\\d,]+)\\)->\\.${name};`))?.[1].split(',').map(Number)) ?? [];
+  const request = async query => {
+    const frontier = new Set(listed(query, 'fw'));
+    const seen = new Set(listed(query, 'seen'));
+    const cap = Number(query.match(/\.next out geom (\d+);/)[1]);
+    const nodes = new Set(network.filter(way => frontier.has(way.id)).flatMap(way => way.nodes));
+    const elements = network
+      .filter(way => !seen.has(way.id) && way.nodes.some(node => nodes.has(node)))
+      .sort((a, b) => a.id - b.id)
+      .slice(0, cap)
+      .map(way => ({ type: 'way', id: way.id, nodes: way.nodes, tags: { power: 'line' }, geometry: way.nodes.map(node => ({ lat: 38 + node * 0.001, lon: -90 })) }));
+    answers.push({ frontier: [...frontier], seen: [...seen], ids: elements.map(element => element.id) });
+    return { elements };
+  };
+  return { answers, request };
+}
+
+test('every traced way is subtracted, so cut-off steps never get known ways back and their frontier does not grow', async () => {
+  // Way 1 ends at node 2, where ten lines 10–19 start; each of those leads on to one more line, 20–29.
+  const network = [{ id: 1, nodes: [1, 2] }];
+  for (let index = 0; index < 10; index++) {
+    network.push({ id: 10 + index, nodes: [2, 100 + index] }, { id: 20 + index, nodes: [100 + index, 200 + index] });
+  }
+  const state = createTrace(traceSeed({ type: 'way', id: 1, tags: { power: 'line' } }), { limits: { stepLimit: 3, maxSteps: 20 } });
+  const { answers, request } = simulatedServer(network);
+  const added = [];
+  assert.equal(await runTrace(state, { request, sleep: noSleep, onStep: ({ phase, result }) => phase === 'step' && added.push(result.added.map(way => way.id)) }), 'complete');
+  assert.equal(state.ways.size, 21, 'nothing was lost to the cut-offs');
+  const traced = new Set();
+  for (const [index, answer] of answers.entries()) {
+    assert.deepEqual(answer.seen.sort((a, b) => a - b), [...traced].sort((a, b) => a - b), `step ${index + 1} subtracts every traced way`);
+    assert.ok(answer.ids.every(id => !traced.has(id)), `step ${index + 1} returned only new ways`);
+    for (const id of added[index]) traced.add(id);
+  }
+  // Steps 1–4 drain way 1's neighbors three at a time from the same one-way frontier; step 5 follows the
+  // eleven ways found, 5–8 drain their neighbors, and step 9 finds nothing more.
+  assert.deepEqual(answers.map(answer => answer.frontier.length), [1, 1, 1, 1, 11, 11, 11, 11, 10]);
+  assert.deepEqual(added, [[1, 10, 11], [12, 13, 14], [15, 16, 17], [18, 19], [20, 21, 22], [23, 24, 25], [26, 27, 28], [29], []]);
+  assert.equal(state.truncated, true);
+});
+
+test('a cut-off answer counts only new ways, and one that adds nothing is not asked again', () => {
+  const state = createTrace(traceSeed(seedLine), { limits: { stepLimit: 2 } });
+  nextQuery(state);
+  applyResponse(state, { elements: steps[0].elements.slice(0, 2) });
+  assert.deepEqual([...state.ways.keys()], [100, 101]);
+  // The server sends the two known ways again and two new ones: that is not a cut-off answer.
+  nextQuery(state);
+  const repeat = applyResponse(state, { elements: steps[0].elements.slice(0, 4) });
+  assert.equal(repeat.truncated, false);
+  assert.deepEqual(repeat.added.map(way => way.id), [102, 103]);
+  assert.deepEqual(state.frontier.ways, [102, 103]);
+  // Three new ways that all only cross a station's box are cut off, but none is kept, so the step ends.
+  const station = createTrace(traceSeed(steps[0].elements[4]), { limits: { stepLimit: 2 } });
+  nextQuery(station);
+  const crossing = [300, 301, 302].map(id => ({ type: 'way', id, nodes: [id * 10, id * 10 + 1], geometry: [{ lat: 38.5992, lon: -90.2615 }, { lat: 38.5992, lon: -90.25 }], tags: { power: 'line' } }));
+  const none = applyResponse(station, { elements: crossing });
+  assert.equal(none.truncated, false);
+  assert.equal(nextQuery(station), null);
+  assert.equal(station.stopReason, 'complete');
+});
+
+test('a waterway relation of relations reaches its ways, and stays in the frontier while its step is cut off', async () => {
+  const seed = traceSeed({ type: 'relation', id: 9, tags: { type: 'waterway', waterway: 'river', name: 'Test River' } });
+  const state = createTrace(seed, { filters: { name: 'Test River' }, limits: { stepLimit: 2 } });
+  const river = (id, nodes) => ({ type: 'way', id, nodes, geometry: nodes.map(node => ({ lat: 38 + node * 0.001, lon: -90 })), tags: { waterway: 'river', name: 'Test River' } });
+  const { queries, request } = scripted([
+    { elements: [river(1, [1, 2]), river(2, [2, 3]), river(3, [3, 4])] },
+    { elements: [river(3, [3, 4])] },
+    { elements: [] }
+  ]);
+  assert.equal(await runTrace(state, { request, sleep: noSleep }), 'complete');
+  assert.match(queries[0].query, /rel\(id:9\)->\.fr;\n\(\.fr; rel\(r\.fr\);\);->\.fr;/, 'child relations are added before their ways are asked for');
+  assert.match(queries[1].query, /rel\(id:9\)->\.fr;/, 'the cut-off step asks the relation again');
+  assert.match(queries[1].query, /way\(id:1,2\)->\.seen;/);
+  assert.match(queries[2].query, /way\(id:1,2,3\)->\.fw;/);
+  assert.doesNotMatch(queries[2].query, /rel\(id:9\)/);
+  assert.deepEqual([...state.ways.keys()], [1, 2, 3]);
+});
+
+test('an outline fetched first returns the start station, so its marker is drawn', async () => {
+  const state = createTrace(traceSeed({ type: 'way', id: 900, center: { lat: 38.6, lon: -90.26 }, tags: { power: 'substation' } }));
+  const results = [];
+  await runTrace(state, { request: scripted([steps[0], { elements: [] }]).request, sleep: noSleep, onStep: ({ phase, result }) => phase === 'step' && results.push(result) });
+  assert.deepEqual(results[0].added, []);
+  assert.equal(results[0].stations.length, 1);
+  assert.equal(results[0].stations[0].key, 'way/900');
+  assert.equal(results[0].stations[0].start, true);
+  assert.equal(results[0].stations[0], state.stations.get('way/900'));
+});
+
+test('railway traces count a station node beside the tracks within 50 m', async () => {
+  const state = createTrace(traceSeed({ type: 'way', id: 1, tags: { railway: 'rail' } }));
+  // A straight 1.7 km track with nodes only at its ends; the stations stand beside its middle.
+  const track = { type: 'way', id: 1, nodes: [10, 11], geometry: [{ lat: 38.63, lon: -90.2 }, { lat: 38.63, lon: -90.22 }], tags: { railway: 'rail' } };
+  const beside = { type: 'node', id: 50, lat: 38.63 + 30 / 110574, lon: -90.21, tags: { railway: 'station', name: 'Beside' } };
+  const across = { type: 'node', id: 51, lat: 38.63 - 80 / 110574, lon: -90.21, tags: { railway: 'halt', name: 'Across the road' } };
+  await runTrace(state, { request: scripted([{ elements: [track, beside, across] }]).request, sleep: noSleep });
+  assert.deepEqual(traceSummary(state).stations.map(entry => entry.name), ['Beside']);
+  assert.equal(stationReached(stationFromElement(across), [track], 'railway'), false);
+});
+
+test('a station found before any line reaches it is marked on the step that reaches it', () => {
+  const state = createTrace(traceSeed(seedLine));
+  nextQuery(state);
+  // Step 1 traces way 100 only, and returns the substation that way 101 will end in.
+  applyResponse(state, { elements: [steps[0].elements[0], steps[0].elements[4]] });
+  assert.equal(state.stations.size, 0);
+  assert.equal(state.candidates.has('way/900'), true);
+  nextQuery(state);
+  // Step 2 returns no stations, but its new way ends inside the one already fetched.
+  const result = applyResponse(state, { elements: [steps[0].elements[1]] });
+  assert.deepEqual(result.stations.map(station => station.key), ['way/900']);
+  assert.equal(state.stations.get('way/900').step, 2);
 });

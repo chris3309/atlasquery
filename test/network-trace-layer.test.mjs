@@ -263,6 +263,19 @@ test('ticking a filter traces again with it, and a river starts on its own name'
   assert.match(voltage.parent.textContent, /Same voltage: 345 kV/);
 });
 
+test('a substation found with only its center gets the white start marker once its outline is fetched', async () => {
+  const { map, panel, added } = setup();
+  const { queries, request } = answers([fixture('power-step-1'), { elements: [] }]);
+  const tracer = createNetworkTracer({ map, panel, pause: 0, request, fly: () => {} });
+  tracer.start({ type: 'way', id: 900, center: { lat: 38.6, lon: -90.26 }, tags: { power: 'substation', name: 'Test Ridge Substation' } }, [38.6, -90.26]);
+  await until(() => !tracer.running);
+  assert.match(queries[0], /way\(id:900\);\nout geom;/);
+  const markers = [...[...added][1].layers];
+  assert.equal(markers.length, 1);
+  assert.match(markers[0].options.icon.className, /is-start/);
+  assert.deepEqual(markers[0].latlng.map(value => Number(value.toFixed(6))), [38.6, -90.26]);
+});
+
 test('explains timeouts and unreachable servers', () => {
   assert.match(traceErrorText(Object.assign(new Error('x'), { name: 'TimeoutError' })), /took too long.*Trace further/);
   assert.match(traceErrorText(new TypeError('Failed to fetch')), /Could not reach Overpass/);
