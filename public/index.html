@@ -41,6 +41,7 @@
     <symbol id="i-flame" viewBox="0 0 24 24"><path d="M12 21a6 6 0 0 0 6-6c0-4-3-6-4-10-2 2-3 4-3 6-1-1-2-2-2-4-2 2-3 5-3 8a6 6 0 0 0 6 6Zm0 0a2.5 2.5 0 0 0 2.5-2.5c0-1.5-1-2.5-2.5-4-1.5 1.5-2.5 2.5-2.5 4A2.5 2.5 0 0 0 12 21Z"/></symbol>
     <symbol id="i-heat" viewBox="0 0 24 24"><path d="M4.2 13.6c-.6-4.6 2.8-9 7.6-9.3 4.5-.3 8.3 2.6 8.2 6.7-.1 3.1-2.2 4.3-2.6 6.7-.4 2.6-2.9 3.9-5.7 3.6-4-.4-7-3.5-7.5-7.7Z"/><path d="M8.3 13.1c-.2-2.5 1.6-4.6 4-4.7 2.2-.1 3.9 1.3 3.8 3.3-.1 1.6-1.2 2.3-1.4 3.5-.2 1.3-1.5 2-2.8 1.8-1.9-.2-3.4-1.8-3.6-3.9Z"/><circle cx="12.2" cy="12.6" r="1.2" fill="currentColor"/><circle cx="20.4" cy="4" r=".5" fill="currentColor"/><circle cx="3.8" cy="20.3" r=".5" fill="currentColor"/></symbol>
     <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 4v16m10-16v16M3 8h4m-4 4h4m-4 4h4m10-8h4m-4 4h4m-4 4h4"/></symbol>
+    <symbol id="i-network" viewBox="0 0 24 24"><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="12" cy="18" r="2"/><path d="M7 6h10M6.1 7.7l4.8 8.6M17.9 7.7l-4.8 8.6"/></symbol>
     <symbol id="i-cluster" viewBox="0 0 24 24"><circle cx="8.5" cy="9" r="4.5"/><circle cx="16.5" cy="15.5" r="3.5"/><circle cx="17.5" cy="5.5" r="2"/><circle cx="6.5" cy="18.5" r="1.8"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-minus" viewBox="0 0 24 24"><path d="M5 12h14"/></symbol>
@@ -282,6 +283,26 @@
           </div>
           <p class="sight-note">Geodesic distances and bearings on the WGS84 ellipsoid; bearings are from true north. Drag a point to move it. Enter finishes, Backspace removes the last point, and Escape clears.</p>
         </section>
+        <section class="sight-panel trace-panel" id="trace-panel" aria-labelledby="trace-heading" hidden>
+          <div class="sight-head"><h2 id="trace-heading"><svg><use href="#i-network"/></svg> <span data-trace="title">Network trace</span></h2><button class="btn icon-btn" type="button" data-trace="close" aria-label="Clear network trace" title="Clear trace (Esc)"><svg><use href="#i-close"/></svg></button></div>
+          <p class="sight-hint" data-trace="source"></p>
+          <div class="trace-bar" data-trace="bar" aria-hidden="true"><span></span></div>
+          <p class="sight-status" data-trace="status" role="status" aria-live="polite"></p>
+          <p class="sight-status error" data-trace="error" role="alert" hidden></p>
+          <dl class="measure-stats" data-trace="stats"></dl>
+          <div class="trace-found" data-trace="found" hidden></div>
+          <ol class="trace-stations" data-trace="stations" aria-label="Stations reached" hidden></ol>
+          <fieldset class="trace-filters" data-trace="filters" hidden></fieldset>
+          <label class="measure-close" hidden><input type="checkbox" data-trace="through"> Continue through substations</label>
+          <div class="sight-actions">
+            <button class="btn" type="button" data-trace="stop" disabled>Stop</button>
+            <button class="btn" type="button" data-trace="further" disabled title="Another round of steps from the ends of the trace">Trace further</button>
+            <button class="btn" type="button" data-trace="fit" disabled>Fit</button>
+            <button class="btn" type="button" data-trace="export" disabled title="Download the traced ways and stations as GeoJSON">Export GeoJSON</button>
+            <button class="btn" type="button" data-trace="clear">Clear</button>
+          </div>
+          <p class="sight-note">Follows ways of the same kind that share a node, one Overpass request per step and up to 8 steps a round. Lines that touch without a shared node are not followed, and coverage depends on OpenStreetMap tagging. Escape clears.</p>
+        </section>
         <div class="map-bars">
         <div class="wayback-bar" id="wayback-bar" hidden>
           <label for="wayback-release">Imagery release</label>
@@ -335,6 +356,7 @@
         <div class="results-heading">
           <div class="results-title"><h2 id="results-heading">Results</h2><span id="result-count" class="count">0</span><span class="sample" id="source-label">Run a query to begin</span><span class="results-busy" id="results-busy" hidden><span class="spinner" aria-hidden="true"></span>Searching…</span></div>
           <div class="export-actions">
+            <button class="btn export export-small" id="trace-selected" type="button" disabled title="Trace the network from the selected result (a power line or substation, pipeline, railway or waterway)"><svg><use href="#i-network"/></svg> Trace</button>
             <button class="btn export" id="export-csv" title="Download the results table as CSV"><svg><use href="#i-download"/></svg> CSV</button>
             <button class="btn export export-small" id="export-kml" title="Download the results as KML for Google Earth">KML</button>
             <button class="btn export export-small" id="export-gpx" title="Download the results as GPX waypoints for GPS apps">GPX</button>
@@ -374,6 +396,7 @@
       <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks (a photo's own GPS position and capture date, when it has them, are read in the browser, pinned on the map and filled into the time machine), describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
       <li><strong>Measure distance and area.</strong> Select the ruler button on the map and click to add points. Double-click or press Enter to finish, Backspace removes the last point, and Escape clears. Click the first point to close the shape and see its area.</li>
       <li><strong>Check line of sight.</strong> Select the eye button on the map, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts. Switch Heights to Surface to count buildings and trees, using the Copernicus surface model (30 m cells, so single buildings are blurred).</li>
+      <li><strong>Trace a network.</strong> Open a power line, substation, tower, pipeline, railway or river result and select Trace network, or select the result and Trace in the results bar. The tracer follows ways that share nodes, step by step, and lists the voltages, operators and substations it finds. Stop, Trace further, Fit, Export GeoJSON and Clear are in its panel, and Escape clears.</li>
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, KML for Google Earth or GPX waypoints for GPS apps, or the results table as CSV for a spreadsheet.</li>
     </ol>
     <p>The assistant uses a configured OpenAI model, Chrome’s on-device model when available, or built-in templates for common OpenStreetMap features.</p>

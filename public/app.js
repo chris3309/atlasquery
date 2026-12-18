@@ -44,6 +44,7 @@ import { createMinimap } from './minimap-view.js';
 import { createTerrain3d } from './terrain-3d.js';
 import { createTimeline } from './timeline-scrubber.js';
 import { createPinLayer } from './pin-layer.js';
+import { createNetworkTracer } from './network-trace-layer.js';
 import { createWikidataLoader, wikidataId } from './wikidata.js';
 
 const byId = id => document.getElementById(id);
@@ -158,6 +159,15 @@ const terrain3d = createTerrain3d({ map, toggle: byId('terrain-3d-toggle'), cont
 // The timeline along the bottom of the map sets the same time machine fields as the sidebar; it never runs a query.
 const timeline = createTimeline({ root: byId('timeline'), toggle: byId('timeline-toggle'), mode: historyMode, date: historyDate, onChange: () => updateTimeMachine(), releases: () => waybackReleases, loadReleases: () => loadWayback(), formatDay });
 const pins = createPinLayer({ map });
+// Follows a power line, pipeline, railway or waterway from a result through ways that share nodes; see network-trace.js.
+const tracer = createNetworkTracer({
+  map, panel: byId('trace-panel'), notify: toast, fly: (target, options) => camera.moveTo(target, options),
+  request: (text, { signal, bounds, onNote }) => sendOverpass(text, overpassEndpoints({ choice: serverChoice, bounds }), {
+    signal,
+    onFallback: next => onNote(`Trying another Overpass server (${serverName(next)})…`),
+    onRetry: (delay, urls) => onNote(`Overpass ${urls.length > 1 ? 'servers are' : 'server is'} busy. Trying again in ${Math.round(delay / 1000)} seconds…`)
+  })
+});
 
 function showBasemapStatus(message = '') {
   const status = byId('map-alert');
@@ -1181,6 +1191,7 @@ function popupFor(item, source, owner) {
     });
     links.append(copy);
     if (caseBoard) links.append(caseBoard.popupButton({ name: featureName(item), lat, lon, osm: { type: item.type, id: item.id }, tag: mainTag(item) }));
+    if (tracer.canTrace(item)) links.append(tracer.popupButton(item, location));
     container.append(links, imageryHistorySection(lat, lon, owner));
   }
   const inView = location ? sight.visibility({ lat: location[0], lon: location[1] }) : null;
@@ -1204,6 +1215,15 @@ function popupFor(item, source, owner) {
   return container;
 }
 
+// The results bar's Trace button (and its palette action) follows the network from the selected result.
+function selectedItem() {
+  return selected ? elements.find(entry => keyFor(entry) === selected) ?? null : null;
+}
+
+function updateTraceButton() {
+  byId('trace-selected').disabled = !tracer.canTrace(selectedItem());
+}
+
 function changeNote(change) {
   const day = formatDay(comparisonDay);
   if (change === 'added') return `New since ${day}, or did not match the search then.`;
@@ -1215,6 +1235,7 @@ function changeNote(change) {
 function selectResult(key, move) {
   selected = key;
   pins.select(key);
+  updateTraceButton();
   renderRows();
   const layer = layers.get(key);
   if (move && layer) {
@@ -1258,6 +1279,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   layers.clear();
   pins.clear();
   selected = null;
+  updateTraceButton();
   page = 0;
   sortState = null;
   byId('filter-results').value = '';
@@ -1938,6 +1960,10 @@ layerPicker.addEventListener('keydown', event => {
   layerToggle.focus();
 });
 byId('export').addEventListener('click', exportResults);
+byId('trace-selected').addEventListener('click', () => {
+  const item = selectedItem();
+  if (item) tracer.start(item, coordinates(item));
+});
 byId('export-csv').addEventListener('click', exportCsv);
 byId('export-kml').addEventListener('click', () => exportXml('kml'));
 byId('export-gpx').addEventListener('click', () => exportXml('gpx'));

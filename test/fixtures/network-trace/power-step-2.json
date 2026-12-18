@@ -1,0 +1,73 @@
+{
+ "version": 0.6,
+ "elements": [
+  {
+   "type": "way",
+   "id": 104,
+   "bounds": {},
+   "nodes": [
+    7,
+    9
+   ],
+   "geometry": [
+    {
+     "lat": 38.6,
+     "lon": -90.31
+    },
+    {
+     "lat": 38.59,
+     "lon": -90.31
+    }
+   ],
+   "tags": {
+    "power": "cable",
+    "voltage": "138000"
+   }
+  },
+  {
+   "type": "way",
+   "id": 101,
+   "bounds": {},
+   "nodes": [
+    3,
+    4,
+    5
+   ],
+   "geometry": [
+    {
+     "lat": 38.6,
+     "lon": -90.28
+    },
+    {
+     "lat": 38.6,
+     "lon": -90.27
+    },
+    {
+     "lat": 38.6,
+     "lon": -90.26
+    }
+   ],
+   "tags": {
+    "power": "line",
+    "voltage": "345000",
+    "operator": "Ameren Missouri",
+    "name": "Test Ridge–River 345 kV"
+   }
+  },
+  {
+   "type": "relation",
+   "id": 905,
+   "bounds": {
+    "minlat": 38.5895,
+    "minlon": -90.3105,
+    "maxlat": 38.5905,
+    "maxlon": -90.3095
+   },
+   "tags": {
+    "power": "plant",
+    "name": "Riverside Plant",
+    "plant:source": "gas"
+   }
+  }
+ ]
+}
