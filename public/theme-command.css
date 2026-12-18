@@ -1,15 +1,11 @@
 /* Command center theme.
-   Everything here is scoped to html.theme-command (set by theme.js from the header toggle), except
-   the toggle button and the header status chip, which exist in both themes. The theme only changes
+   Everything here is scoped to html.theme-command (set by theme.js from the Theme menu), except the
+   header status chip, which exists in every theme and only shows in this one. It keeps Classic's
+   colors from styles.css and adds the glass, glow and HUD details. The theme only changes
    colors, borders' colors, shadows, backgrounds and fonts: no sizes, paddings or border widths, so
    switching it never moves anything. Glows use the app's teal accent; amber stays for warnings. */
 
-/* The header toggle, in both themes */
-.theme-toggle[aria-pressed=true]{color:var(--accent)}
-.theme-toggle[aria-pressed=true] svg{filter:drop-shadow(0 0 5px #5ce4c899)}
-@media(max-width:900px){.theme-toggle span{display:none}}
-
-/* The live status chip: hidden in the default theme */
+/* The live status chip: hidden in the other themes */
 .live-status{display:none}
 
 :root.theme-command{

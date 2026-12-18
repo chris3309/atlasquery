@@ -1,0 +1,85 @@
+/* Color themes, picked from the Theme menu in the header (theme.js); theme-boot.js sets the class
+   before the first paint. Each theme is one class on <html> that sets the color, font and map
+   variables styles.css reads, so switching never moves anything. Classic is :root itself (no class),
+   and the command center theme lives in theme-command.css on top of Classic's colors. */
+
+:root.theme-analyst{
+  color-scheme:dark;
+  --bg:#121417;--sidebar:#17191d;--surface:#1d2025;--input:#14161a;--border:#2d3138;--subtle:#24282e;
+  --text:#e6e8eb;--muted:#9ba2ac;--muter:#7f8793;--strong:#ffffff;
+  --accent:#86b1ff;--accent-dark:#1c2a42;--on-accent:#0c1a33;
+  --warn:#e8c06a;--danger:#f08a7e;--ok:#7fd19b;--shadow:#000000;--pin:#86b1ff;
+  --map-filter:brightness(1.08) saturate(.55);
+}
+
+:root.theme-daylight{
+  color-scheme:light;
+  --bg:#f3f5f7;--sidebar:#ffffff;--surface:#ffffff;--input:#f7f8fa;--border:#dbe0e6;--subtle:#eef1f4;
+  --text:#16202b;--muted:#566474;--muter:#657282;--strong:#000000;
+  --accent:#1f5bd6;--accent-dark:#dfe8fb;--on-accent:#ffffff;
+  --warn:#a86200;--danger:#c4321e;--ok:#1f8a4c;--shadow:#1a2533;--pin:#1f5bd6;
+  --map-filter:none;
+}
+
+/* High contrast for sunlight: black ink on white, yellow fills, blue for links and active states */
+:root.theme-field{
+  color-scheme:light;
+  --bg:#ffffff;--sidebar:#ffffff;--surface:#ffffff;--input:#ffffff;--border:#111111;--subtle:#f1f1f1;
+  --text:#000000;--muted:#3a3a3a;--muter:#555555;--strong:#000000;
+  --accent:#0040c8;--accent-dark:#fff3b0;--accent-fill:#ffd21f;--on-accent:#000000;
+  --warn:#8a5a00;--danger:#c0261a;--ok:#0a7d32;--shadow:#000000;--pin:#e8590c;
+  --map-filter:none;--map-filter-light:contrast(1.12) saturate(1.1);
+}
+
+:root.theme-terminal{
+  color-scheme:dark;
+  --bg:#030a05;--sidebar:#041009;--surface:#06160b;--input:#020805;--border:#1b4a27;--subtle:#0b2412;
+  --text:#b4f7c2;--muted:#6dbb82;--muter:#4f8f61;--strong:#d8ffe2;
+  --accent:#3dff7a;--accent-dark:#0b3318;--on-accent:#012108;
+  --warn:#e8e06a;--danger:#ff6b5a;--ok:#3dff7a;--shadow:#000000;--pin:#3dff7a;
+  --font:var(--mono);
+  --map-filter:grayscale(1) brightness(1.25) sepia(1) hue-rotate(75deg) saturate(2.4) brightness(.75);
+}
+
+/* Reds only, dim, so it keeps night vision in a dark room */
+:root.theme-nightops{
+  color-scheme:dark;
+  --bg:#0b0506;--sidebar:#100708;--surface:#170a0c;--input:#0d0506;--border:#3d1a1d;--subtle:#22100f;
+  --text:#f2c6bf;--muted:#bd8780;--muter:#a87169;--strong:#ffd9d2;
+  --accent:#ff5a47;--accent-dark:#3a1210;--on-accent:#1f0504;
+  --warn:#ff9a4a;--danger:#ff3b30;--ok:#e0a070;--shadow:#000000;--pin:#ff5a47;
+  --map-filter:grayscale(1) brightness(1.1) sepia(1) hue-rotate(-50deg) saturate(3.2) brightness(.6);
+}
+
+/* Warm paper with serif headings, like a printed topographic map */
+:root.theme-cartographer{
+  color-scheme:light;
+  --bg:#eee6d6;--sidebar:#f7f2e7;--surface:#fbf8f1;--input:#fffdf8;--border:#d3c6ad;--subtle:#ece3d1;
+  --text:#2a2418;--muted:#675c48;--muter:#766b55;--strong:#1a150c;
+  --accent:#1d6e77;--accent-dark:#d7e6e2;--on-accent:#ffffff;
+  --warn:#9a5b00;--danger:#a8321e;--ok:#3d7a2a;--shadow:#3b2f1a;--pin:#1d6e77;
+  --heading-font:'Source Serif 4',Georgia,'Times New Roman',serif;
+  --map-filter:none;--map-filter-light:sepia(.35) saturate(.85) brightness(.98);
+}
+
+/* Code colors and the sun tool's shadow readout, derived from each new theme's accent */
+:root:is(.theme-analyst,.theme-daylight,.theme-field,.theme-terminal,.theme-nightops,.theme-cartographer){
+  --code-alt:color-mix(in srgb,var(--accent) 55%,var(--text));
+  --code-setting:color-mix(in srgb,var(--accent) 75%,var(--text));
+  --code-setting-value:color-mix(in srgb,var(--accent) 35%,var(--text));
+  --sun-shadow:color-mix(in srgb,var(--accent) 45%,var(--text));
+}
+
+/* The Theme menu in the header */
+.theme-menu{position:relative}
+.theme-menu>summary{list-style:none;cursor:pointer}
+.theme-menu>summary::-webkit-details-marker{display:none}
+.theme-menu[open]>summary{color:var(--accent)}
+.theme-options{position:absolute;top:calc(100% + 6px);right:0;z-index:1200;display:grid;gap:2px;min-width:210px;padding:6px;border:1px solid var(--border);border-radius:10px;background:var(--surface);box-shadow:0 10px 30px color-mix(in srgb,var(--shadow) 45%,transparent)}
+.theme-option{display:flex;align-items:center;gap:10px;width:100%;min-height:36px;padding:0 10px;border:0;border-radius:7px;background:none;color:var(--text);font:inherit;font-size:.86rem;text-align:left;cursor:pointer}
+.theme-option:hover,.theme-option:focus-visible{background:var(--subtle)}
+.theme-option[aria-pressed=true]{font-weight:650}
+.theme-option[aria-pressed=true]::after{content:'';width:7px;height:7px;margin-left:auto;border-radius:50%;background:var(--accent)}
+.theme-swatch{display:inline-grid;place-items:center;flex:none;width:20px;height:20px;border:1px solid color-mix(in srgb,var(--text) 25%,transparent);border-radius:50%;background:var(--swatch-bg)}
+.theme-swatch::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--swatch-accent)}
+@media(max-width:900px){.theme-menu>summary span{display:none}}

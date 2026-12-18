@@ -215,3 +215,23 @@ test('the legend starts folded unless it was opened', () => {
   assert.equal(legendOpen('open'), true);
   assert.equal(legendOpen('closed'), false);
 });
+
+test('recolors pins for a theme and restores the original palette', async () => {
+  const { pinPalette, setPinPalette, mixColor } = await import('../public/pin-style.js');
+  const original = { ...pinPalette };
+  const themed = setPinPalette({ pin: ' #86B1FF', ok: '#7fd19b', danger: '#f08a7e', warn: '#e8c06a', muted: '#9ba2ac', background: '#121417', text: '#e6e8eb' });
+  assert.equal(pinPalette.accent, '#86b1ff');
+  assert.equal(pinPalette.added, '#7fd19b');
+  assert.equal(pinPalette.removed, '#f08a7e');
+  assert.equal(pinPalette.changed, '#e8c06a');
+  assert.equal(pinPalette.unchanged, '#9ba2ac');
+  assert.equal(pinPalette.dim, mixColor('#86b1ff', '#121417', 0.55));
+  assert.equal(pinPalette.bright, mixColor('#86b1ff', '#e6e8eb', 0.6));
+  assert.deepEqual(themed, { ...pinPalette });
+  // A color that isn't #rrggbb keeps the original one.
+  setPinPalette({ pin: 'var(--x)', ok: '' });
+  assert.equal(pinPalette.accent, original.accent);
+  assert.equal(pinPalette.added, original.added);
+  setPinPalette(null);
+  assert.deepEqual({ ...pinPalette }, original);
+});

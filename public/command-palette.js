@@ -39,7 +39,7 @@ export const paletteActions = [
   { id: 'export-csv', title: 'Export CSV', group: 'Export', icon: 'i-download', target: '#export-csv', keywords: 'download spreadsheet table excel file' },
   { id: 'export-kml', title: 'Export KML', group: 'Export', icon: 'i-download', target: '#export-kml', keywords: 'download google earth placemarks xml file' },
   { id: 'export-gpx', title: 'Export GPX', group: 'Export', icon: 'i-download', target: '#export-gpx', keywords: 'download gps garmin waypoints navigation xml file' },
-  { id: 'theme', title: 'Toggle command center theme', group: 'App', icon: 'i-hud', target: '#theme-toggle', keywords: 'hud look style appearance glass dark mode' },
+  { id: 'theme', title: 'Change theme', group: 'App', icon: 'i-hud', target: '#theme-menu-toggle', keywords: 'color colour look style appearance light dark mode daylight analyst field terminal night ops cartographer classic command center hud' },
   { id: 'history', title: 'Open history', group: 'App', icon: 'i-history', target: '#history-button', keywords: 'recent past previous queries' },
   { id: 'help', title: 'Open help', group: 'App', icon: 'i-help', target: '#help-button', keywords: 'docs guide how to instructions' }
 ];

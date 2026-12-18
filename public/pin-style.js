@@ -13,6 +13,34 @@ export const pinPalette = {
   bright: '#c8fff2'
 };
 
+const classicPalette = Object.freeze({ ...pinPalette });
+const hexPattern = /^#[0-9a-f]{6}$/i;
+
+// Recolors pins for a color theme (see theme.js). With no colors it restores the original palette.
+// Otherwise pins take the theme's pin color, changes take its ok, danger, warn and muted colors, and
+// the clue fit ramp runs from the pin color toward the background (poor fit) and toward the text
+// color (best fit). A color that isn't #rrggbb keeps the original one. Pins already drawn keep their
+// old colors until pin-layer.js's retheme().
+export function setPinPalette(colors = null) {
+  Object.assign(pinPalette, classicPalette);
+  if (!colors) return { ...pinPalette };
+  const pick = (name, fallback) => {
+    const value = String(colors[name] ?? '').trim();
+    return hexPattern.test(value) ? value.toLowerCase() : fallback;
+  };
+  const accent = pick('pin', classicPalette.accent);
+  Object.assign(pinPalette, {
+    accent,
+    added: pick('ok', classicPalette.added),
+    removed: pick('danger', classicPalette.removed),
+    changed: pick('warn', classicPalette.changed),
+    unchanged: pick('muted', classicPalette.unchanged),
+    dim: mixColor(accent, pick('background', '#0f1419'), 0.55),
+    bright: mixColor(accent, pick('text', '#ffffff'), 0.6)
+  });
+  return { ...pinPalette };
+}
+
 export const legendStorageKey = 'atlas-query-pin-legend';
 export const pulsePeriod = 1800;
 // Above this many lines and areas the canvas glow (a shadow blur per shape) is skipped to keep panning smooth.
