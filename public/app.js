@@ -1179,7 +1179,7 @@ function popupFor(item, source, owner) {
     });
     links.append(copy);
     if (caseBoard) links.append(caseBoard.popupButton({ name: featureName(item), lat, lon, osm: { type: item.type, id: item.id }, tag: mainTag(item) }));
-    container.append(links, imageryHistorySection(lat, lon, source));
+    container.append(links, imageryHistorySection(lat, lon, owner));
   }
   const inView = location ? sight.visibility({ lat: location[0], lon: location[1] }) : null;
   if (inView != null) container.append(element('p', 'popup-sight', inView ? 'In view from the observer' : `Hidden from the observer by ${sight.blockedBy}`));
@@ -1641,8 +1641,19 @@ function showHistory() {
   if (!filter.hidden) filter.focus();
 }
 
+// Redoes an open popup's size, position and pan after its content grew. popup.update() would instead
+// rebuild the whole popup from popupFor, dropping what was just added (Leaflet 1.9.4 internals).
+// `owner` is the layer the popup is bound to, which for a group is not the child that opened it.
+function relayoutPopup(owner, section) {
+  const popup = owner?.getPopup?.();
+  if (!section.isConnected || !popup?.isOpen?.()) return;
+  popup._updateLayout();
+  popup._updatePosition();
+  popup._adjustPan();
+}
+
 // Imagery history: the dates Esri's World Imagery changed at a result, each with its capture date.
-function imageryHistorySection(lat, lon, source) {
+function imageryHistorySection(lat, lon, owner) {
   const section = element('div', 'popup-imagery');
   const button = element('button', 'popup-maps-link', 'Imagery history');
   button.type = 'button';
@@ -1651,7 +1662,7 @@ function imageryHistorySection(lat, lon, source) {
   const zoom = Math.min(18, Math.max(14, Math.round(map.getZoom())));
   const tile = tileFor(lat, lon, zoom);
   const key = `${tile.z}/${tile.x}/${tile.y}`;
-  const refresh = () => source?.getPopup?.()?.update();
+  const refresh = () => relayoutPopup(owner, section);
   const show = history => {
     button.remove();
     section.append(imageryHistoryList(history));
@@ -1690,14 +1701,9 @@ function wikidataSection(tag, source, owner) {
     open = false;
     wikidata.cancel(id);
   });
-  // The section grows after Leaflet laid the popup out. popup.update() would rebuild the whole popup, so only
-  // its size, position and pan are redone (Leaflet 1.9.4 internals).
+  // The section grows after Leaflet laid the popup out, so the popup is laid out again (see relayoutPopup).
   const relayout = () => {
-    const popup = owner?.getPopup?.();
-    if (!open || !section.isConnected || !popup?.isOpen?.()) return;
-    popup._updateLayout();
-    popup._updatePosition();
-    popup._adjustPan();
+    if (open) relayoutPopup(owner, section);
   };
   const draw = facts => {
     note.remove();
