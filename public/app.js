@@ -22,7 +22,7 @@ import { createSunTool } from './sun-tool.js';
 import { createMeasureTool } from './measure-tool.js';
 import { createCodeEditor } from './code-editor.js';
 import { overpassErrorLine } from './code-syntax.js';
-import { matchesResultFilter, parseResultFilter } from './result-filter.js';
+import { createResultFilter, parseResultFilter } from './result-filter.js';
 import { ariaSort, nextSort, shownSummary, sortRows } from './table-sort.js';
 import { anySignal } from './signals.js';
 import { readGenerateResponse, readPhotoResponse } from './api-response.js';
@@ -45,6 +45,7 @@ import { createTerrain3d } from './terrain-3d.js';
 import { createTimeline } from './timeline-scrubber.js';
 import { createPinLayer } from './pin-layer.js';
 import { createNetworkTracer } from './network-trace-layer.js';
+import { createWikidataLoader, wikidataId } from './wikidata.js';
 
 const byId = id => document.getElementById(id);
 const query = byId('query-text');
@@ -60,6 +61,8 @@ const servers = overpassServers;
 let payload = null;
 let features = [];
 let elements = [];
+// Keeps each result's folded text between keystrokes in the filter box.
+const resultMatches = createResultFilter({ name: featureName, tag: mainTag });
 let clueScores = new Map();
 let changeMarks = new Map();
 let comparisonDay = '';
@@ -91,6 +94,7 @@ let waybackLayer = null;
 let waybackChoice = 'auto';
 let gibsTiles = null;
 const imageryHistories = new Map();
+const wikidata = createWikidataLoader();
 const layers = new Map();
 const clueEditor = createClueEditor(byId('clue-panel'), updateCluePreview);
 const photoConsole = createPhotoConsole();
@@ -1158,7 +1162,7 @@ function mainTag(item) {
   return key ? `${key}=${tags[key]}` : '—';
 }
 
-function popupFor(item, source) {
+function popupFor(item, source, owner) {
   const container = element('div');
   container.append(element('h3', null, featureName(item)));
   const location = coordinates(item);
@@ -1188,12 +1192,14 @@ function popupFor(item, source) {
     links.append(copy);
     if (caseBoard) links.append(caseBoard.popupButton({ name: featureName(item), lat, lon, osm: { type: item.type, id: item.id }, tag: mainTag(item) }));
     if (tracer.canTrace(item)) links.append(tracer.popupButton(item, location));
-    container.append(links, imageryHistorySection(lat, lon, source));
+    container.append(links, imageryHistorySection(lat, lon, owner));
   }
   const inView = location ? sight.visibility({ lat: location[0], lon: location[1] }) : null;
   if (inView != null) container.append(element('p', 'popup-sight', inView ? 'In view from the observer' : `Hidden from the observer by ${sight.blockedBy}`));
   const change = changeMarks.get(keyFor(item));
   if (change) container.append(element('p', `popup-change change-${change}`, changeNote(change)));
+  const facts = wikidataSection(item.tags?.wikidata, source, owner);
+  if (facts) container.append(facts);
   const tags = element('dl');
   for (const [key, value] of Object.entries(item.tags || {}).slice(0, 30)) {
     tags.append(element('dt', null, key), element('dd', null, value));
@@ -1290,7 +1296,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
     if (!children.length) continue;
     const target = children.length === 1 ? children[0] : layer;
     if (target.getBounds && !target.getBounds().isValid()) continue;
-    target.bindPopup(source => popupFor(original, source));
+    target.bindPopup(source => popupFor(original, source, target));
     target.on('click', () => selectResult(feature.id, false));
     overlay.addLayer(target);
     layers.set(feature.id, target);
@@ -1338,8 +1344,8 @@ function sortColumns(showSight) {
   return columns;
 }
 
-function tableOrder(showSight = sight.hasViewshed()) {
-  return sortRows(elements, sortState, sortColumns(showSight));
+function tableOrder(showSight = sight.hasViewshed(), items = elements) {
+  return sortRows(items, sortState, sortColumns(showSight));
 }
 
 function showSortHeaders() {
@@ -1354,10 +1360,8 @@ function renderRows() {
   const filter = byId('filter-results').value.trim();
   const terms = parseResultFilter(filter);
   const showSight = sight.hasViewshed();
-  const ordered = tableOrder(showSight);
-  const filtered = terms.length ? ordered.filter(item =>
-    matchesResultFilter(item, terms, { name: featureName, tag: mainTag })
-  ) : ordered;
+  // Filtering first leaves fewer rows to sort, and gives the same order because the sort is stable.
+  const filtered = tableOrder(showSight, terms.length ? elements.filter(item => resultMatches(item, terms)) : elements);
   const offset = page * pageSize;
   byId('sight-heading-column').hidden = !showSight;
   const rows = filtered.slice(offset, offset + pageSize).map(item => {
@@ -1659,8 +1663,19 @@ function showHistory() {
   if (!filter.hidden) filter.focus();
 }
 
+// Redoes an open popup's size, position and pan after its content grew. popup.update() would instead
+// rebuild the whole popup from popupFor, dropping what was just added (Leaflet 1.9.4 internals).
+// `owner` is the layer the popup is bound to, which for a group is not the child that opened it.
+function relayoutPopup(owner, section) {
+  const popup = owner?.getPopup?.();
+  if (!section.isConnected || !popup?.isOpen?.()) return;
+  popup._updateLayout();
+  popup._updatePosition();
+  popup._adjustPan();
+}
+
 // Imagery history: the dates Esri's World Imagery changed at a result, each with its capture date.
-function imageryHistorySection(lat, lon, source) {
+function imageryHistorySection(lat, lon, owner) {
   const section = element('div', 'popup-imagery');
   const button = element('button', 'popup-maps-link', 'Imagery history');
   button.type = 'button';
@@ -1669,7 +1684,7 @@ function imageryHistorySection(lat, lon, source) {
   const zoom = Math.min(18, Math.max(14, Math.round(map.getZoom())));
   const tile = tileFor(lat, lon, zoom);
   const key = `${tile.z}/${tile.x}/${tile.y}`;
-  const refresh = () => source?.getPopup?.()?.update();
+  const refresh = () => relayoutPopup(owner, section);
   const show = history => {
     button.remove();
     section.append(imageryHistoryList(history));
@@ -1692,6 +1707,87 @@ function imageryHistorySection(lat, lon, source) {
     imageryHistories.get(key).then(show, fail);
   });
   return section;
+}
+
+// Wikidata facts for a result with a wikidata tag, loaded when its popup opens and kept for the session.
+// `owner` is the layer the popup is bound to; `source` is the layer that opened it, a child of a group owner.
+function wikidataSection(tag, source, owner) {
+  const id = wikidataId(tag);
+  if (!id) return null;
+  const section = element('div', 'popup-wikidata');
+  section.append(element('p', 'popup-wikidata-title', 'Wikidata'));
+  const note = element('p', 'popup-wikidata-note', 'Loading Wikidata…');
+  // A closed popup fades out while still in the page, so a flag, not isConnected, says whether to write.
+  let open = true;
+  source?.once?.('popupclose', () => {
+    open = false;
+    wikidata.cancel(id);
+  });
+  // The section grows after Leaflet laid the popup out, so the popup is laid out again (see relayoutPopup).
+  const relayout = () => {
+    if (open) relayoutPopup(owner, section);
+  };
+  const draw = facts => {
+    note.remove();
+    section.append(wikidataFacts(facts, relayout));
+  };
+  const cached = wikidata.cached(id);
+  if (cached) {
+    draw(cached);
+    return section;
+  }
+  section.append(note);
+  wikidata.load(id).then(facts => {
+    if (!open || !section.isConnected) return;
+    draw(facts);
+    relayout();
+  }, () => {
+    if (!open || !section.isConnected) return;
+    note.textContent = "Couldn't reach Wikidata";
+    relayout();
+  });
+  return section;
+}
+
+function wikidataFacts(facts, relayout) {
+  const box = element('div');
+  const page = element('a', 'popup-wikidata-link', facts.missing ? `Wikidata has no item ${facts.id}` : `View ${facts.id} on Wikidata`);
+  page.href = facts.url;
+  page.target = '_blank';
+  page.rel = 'noopener noreferrer';
+  if (facts.missing) {
+    box.append(page);
+    return box;
+  }
+  if (facts.image) {
+    const link = element('a', 'popup-wikidata-image');
+    link.href = facts.image.page;
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    link.title = 'Image from Wikimedia Commons. Select for its author and license.';
+    const image = element('img');
+    image.loading = 'lazy';
+    image.decoding = 'async';
+    image.referrerPolicy = 'no-referrer';
+    image.alt = facts.image.alt;
+    image.addEventListener('load', () => relayout?.());
+    image.addEventListener('error', () => {
+      link.remove();
+      relayout?.();
+    });
+    image.src = facts.image.url;
+    link.append(image);
+    box.append(link);
+  }
+  if (facts.label) box.append(element('p', 'popup-wikidata-label', facts.label));
+  if (facts.description) box.append(element('p', 'popup-wikidata-note', facts.description));
+  const list = element('dl');
+  for (const [term, value] of [['Inception', facts.inception], ['Opened', facts.opened], ['Heritage', facts.heritage.join('; ')]]) {
+    if (value) list.append(element('dt', null, term), element('dd', null, value));
+  }
+  if (list.childElementCount) box.append(list);
+  box.append(page);
+  return box;
 }
 
 function imageryHistoryList(history) {

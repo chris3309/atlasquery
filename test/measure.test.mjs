@@ -152,6 +152,20 @@ test('formats lengths and areas in metric and imperial units', () => {
   assert.equal(formatArea(12308778361, 'imperial', 'en-US'), '4,752 mi²');
 });
 
+test('picks units and decimals after rounding, so a value just under a step reads in the next one', () => {
+  assert.equal(formatLength(999.6, 'metric', 'en-US'), '1.00 km');
+  assert.equal(formatLength(999.4, 'metric', 'en-US'), '999 m');
+  assert.equal(formatLength(9.96, 'metric', 'en-US'), '10 m');
+  assert.equal(formatLength(9996, 'metric', 'en-US'), '10.0 km');
+  assert.equal(formatLength(99960, 'metric', 'en-US'), '100 km');
+  assert.equal(formatLength(999.6 * 0.3048, 'imperial', 'en-US'), '0.19 mi');
+  assert.equal(formatLength(9.996 * 1609.344, 'imperial', 'en-US'), '10.0 mi');
+  assert.equal(formatArea(9999.6, 'metric', 'en-US'), '1.00 ha');
+  assert.equal(formatArea(999960, 'metric', 'en-US'), '1.00 km²');
+  assert.equal(formatArea(639.6 * 4046.8564224, 'imperial', 'en-US'), '1.00 mi²');
+  assert.equal(formatArea(9.996 * 4046.8564224, 'imperial', 'en-US'), '10.0 acres');
+});
+
 test('formats bearings with a compass point', () => {
   assert.equal(formatBearing(51.1989, 'en-US'), '51.2° NE');
   assert.equal(formatBearing(359.97, 'en-US'), '0.0° N');
