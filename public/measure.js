@@ -249,31 +249,45 @@ function number(value, digits, locale) {
   return value.toLocaleString(locale, { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
-// Fewer decimals as the number grows, so labels stay short: 1.23, 12.3, 123.
-function scaled(value, locale) {
-  const size = Math.abs(value);
-  return number(value, size < 10 ? 2 : size < 100 ? 1 : 0, locale);
+// A value's size as its label shows it, rounded to `digits` decimals, so a unit or decimal choice made
+// on it agrees with the printed number: 999.6 m prints as 1.00 km, not 1,000 m.
+const shown = (value, digits) => Number(Math.abs(value).toFixed(digits));
+
+// Fewer decimals as the number grows, so labels stay short: 1.23, 12.3, 123. Judged after rounding,
+// so 9.996 reads 10.0 rather than 10.00.
+function scaledDigits(value) {
+  return shown(value, 2) < 10 ? 2 : shown(value, 1) < 100 ? 1 : 0;
 }
+
+function scaled(value, locale) {
+  return number(value, scaledDigits(value), locale);
+}
+
+// Whether a value still reads below a limit once rounded the way scaled() prints it.
+const scaledBelow = (value, limit) => shown(value, scaledDigits(value)) < limit;
 
 export function formatLength(meters, units = 'metric', locale) {
   if (!Number.isFinite(meters)) return '';
   if (units === 'imperial') {
     const feet = meters * feetPerMeter;
-    return feet < 1000 ? `${number(feet, 0, locale)} ft` : `${scaled(meters / metersPerMile, locale)} mi`;
+    return shown(feet, 0) < 1000 ? `${number(feet, 0, locale)} ft` : `${scaled(meters / metersPerMile, locale)} mi`;
   }
-  if (meters < 1000) return `${number(meters, meters < 10 ? 1 : 0, locale)} m`;
+  const digits = shown(meters, 1) < 10 ? 1 : 0;
+  if (shown(meters, digits) < 1000) return `${number(meters, digits, locale)} m`;
   return `${scaled(meters / 1000, locale)} km`;
 }
 
 export function formatArea(squareMeters, units = 'metric', locale) {
   if (!Number.isFinite(squareMeters)) return '';
   if (units === 'imperial') {
-    return squareMeters < squareMetersPerSquareMile
-      ? `${scaled(squareMeters / squareMetersPerAcre, locale)} acres`
+    const acres = squareMeters / squareMetersPerAcre;
+    // 640 acres make a square mile.
+    return scaledBelow(acres, 640)
+      ? `${scaled(acres, locale)} acres`
       : `${scaled(squareMeters / squareMetersPerSquareMile, locale)} mi²`;
   }
-  if (squareMeters < 1e4) return `${number(squareMeters, 0, locale)} m²`;
-  if (squareMeters < 1e6) return `${scaled(squareMeters / 1e4, locale)} ha`;
+  if (shown(squareMeters, 0) < 1e4) return `${number(squareMeters, 0, locale)} m²`;
+  if (scaledBelow(squareMeters / 1e4, 100)) return `${scaled(squareMeters / 1e4, locale)} ha`;
   return `${scaled(squareMeters / 1e6, locale)} km²`;
 }
 

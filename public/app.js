@@ -22,7 +22,7 @@ import { createSunTool } from './sun-tool.js';
 import { createMeasureTool } from './measure-tool.js';
 import { createCodeEditor } from './code-editor.js';
 import { overpassErrorLine } from './code-syntax.js';
-import { matchesResultFilter, parseResultFilter } from './result-filter.js';
+import { createResultFilter, parseResultFilter } from './result-filter.js';
 import { ariaSort, nextSort, shownSummary, sortRows } from './table-sort.js';
 import { anySignal } from './signals.js';
 import { readGenerateResponse, readPhotoResponse } from './api-response.js';
@@ -60,6 +60,8 @@ const servers = overpassServers;
 let payload = null;
 let features = [];
 let elements = [];
+// Keeps each result's folded text between keystrokes in the filter box.
+const resultMatches = createResultFilter({ name: featureName, tag: mainTag });
 let clueScores = new Map();
 let changeMarks = new Map();
 let comparisonDay = '';
@@ -1320,8 +1322,8 @@ function sortColumns(showSight) {
   return columns;
 }
 
-function tableOrder(showSight = sight.hasViewshed()) {
-  return sortRows(elements, sortState, sortColumns(showSight));
+function tableOrder(showSight = sight.hasViewshed(), items = elements) {
+  return sortRows(items, sortState, sortColumns(showSight));
 }
 
 function showSortHeaders() {
@@ -1336,10 +1338,8 @@ function renderRows() {
   const filter = byId('filter-results').value.trim();
   const terms = parseResultFilter(filter);
   const showSight = sight.hasViewshed();
-  const ordered = tableOrder(showSight);
-  const filtered = terms.length ? ordered.filter(item =>
-    matchesResultFilter(item, terms, { name: featureName, tag: mainTag })
-  ) : ordered;
+  // Filtering first leaves fewer rows to sort, and gives the same order because the sort is stable.
+  const filtered = tableOrder(showSight, terms.length ? elements.filter(item => resultMatches(item, terms)) : elements);
   const offset = page * pageSize;
   byId('sight-heading-column').hidden = !showSight;
   const rows = filtered.slice(offset, offset + pageSize).map(item => {

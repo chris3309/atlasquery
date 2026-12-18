@@ -36,19 +36,41 @@ export function parseResultFilter(text) {
   return terms;
 }
 
-function tagMatches(tags, key, value) {
-  return Object.entries(tags).some(([name, text]) =>
-    foldText(name) === key && foldText(text).includes(value));
+// The folded text one result is searched by: its summary (name, main tag, element type and id) and
+// each tag key and value. Folding is the slow part of filtering, so it is done once per result.
+function searchText(item, { name, tag }) {
+  const entries = Object.entries(item.tags || {});
+  return {
+    summary: foldText(`${name(item)} ${tag(item)} ${item.type}/${item.id} ${item.type} ${item.id}`),
+    keys: entries.map(([key]) => foldText(key)),
+    values: entries.map(([, value]) => foldText(value))
+  };
 }
 
-export function matchesResultFilter(item, terms, { name, tag }) {
+function textMatches({ summary, keys, values }, term) {
+  if (term.key != null) return keys.some((key, index) => key === term.key && values[index].includes(term.value));
+  return summary.includes(term.text) || keys.some(key => key.includes(term.text)) || values.some(value => value.includes(term.text));
+}
+
+export function matchesResultFilter(item, terms, options) {
   if (!terms.length) return true;
-  const tags = item.tags || {};
-  const summary = foldText(`${name(item)} ${tag(item)} ${item.type}/${item.id} ${item.type} ${item.id}`);
-  return terms.every(term => {
-    if (term.key != null) return tagMatches(tags, term.key, term.value);
-    if (summary.includes(term.text)) return true;
-    return Object.entries(tags).some(([key, value]) =>
-      foldText(key).includes(term.text) || foldText(value).includes(term.text));
-  });
+  const text = searchText(item, options);
+  return terms.every(term => textMatches(text, term));
+}
+
+// A filter that remembers each result's folded text, so typing in the filter box only compares text
+// instead of folding every tag of every result again on each keystroke. Results are remembered by
+// object until they are dropped, so a new query's results are folded afresh. The name and tag
+// functions must depend only on the result itself.
+export function createResultFilter(options) {
+  const folded = new WeakMap();
+  return (item, terms) => {
+    if (!terms.length) return true;
+    let text = folded.get(item);
+    if (!text) {
+      text = searchText(item, options);
+      folded.set(item, text);
+    }
+    return terms.every(term => textMatches(text, term));
+  };
 }
