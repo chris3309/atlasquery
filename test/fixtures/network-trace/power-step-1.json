@@ -1,0 +1,198 @@
+{
+ "version": 0.6,
+ "generator": "Overpass API (fixture)",
+ "osm3s": {
+  "copyright": "The data included in this document is from www.openstreetmap.org. The data is made available under ODbL."
+ },
+ "elements": [
+  {
+   "type": "way",
+   "id": 100,
+   "bounds": {},
+   "nodes": [
+    1,
+    2,
+    3
+   ],
+   "geometry": [
+    {
+     "lat": 38.6,
+     "lon": -90.3
+    },
+    {
+     "lat": 38.6,
+     "lon": -90.29
+    },
+    {
+     "lat": 38.6,
+     "lon": -90.28
+    }
+   ],
+   "tags": {
+    "power": "line",
+    "voltage": "345000",
+    "operator": "Ameren Missouri",
+    "name": "Test Ridge–River 345 kV"
+   }
+  },
+  {
+   "type": "way",
+   "id": 101,
+   "bounds": {},
+   "nodes": [
+    3,
+    4,
+    5
+   ],
+   "geometry": [
+    {
+     "lat": 38.6,
+     "lon": -90.28
+    },
+    {
+     "lat": 38.6,
+     "lon": -90.27
+    },
+    {
+     "lat": 38.6,
+     "lon": -90.26
+    }
+   ],
+   "tags": {
+    "power": "line",
+    "voltage": "345000",
+    "operator": "Ameren Missouri",
+    "name": "Test Ridge–River 345 kV"
+   }
+  },
+  {
+   "type": "way",
+   "id": 102,
+   "bounds": {},
+   "nodes": [
+    6,
+    7,
+    1
+   ],
+   "geometry": [
+    {
+     "lat": 38.6,
+     "lon": -90.32
+    },
+    {
+     "lat": 38.6,
+     "lon": -90.31
+    },
+    {
+     "lat": 38.6,
+     "lon": -90.3
+    }
+   ],
+   "tags": {
+    "power": "line",
+    "voltage": "138000",
+    "operator": "Ameren Missouri"
+   }
+  },
+  {
+   "type": "way",
+   "id": 103,
+   "bounds": {},
+   "nodes": [
+    4,
+    8
+   ],
+   "geometry": [
+    {
+     "lat": 38.6,
+     "lon": -90.27
+    },
+    {
+     "lat": 38.61,
+     "lon": -90.27
+    }
+   ],
+   "tags": {
+    "power": "minor_line",
+    "voltage": "12470"
+   }
+  },
+  {
+   "type": "way",
+   "id": 900,
+   "nodes": [
+    9000,
+    9001,
+    9002,
+    9003,
+    9000
+   ],
+   "geometry": [
+    {
+     "lat": 38.5995,
+     "lon": -90.2605
+    },
+    {
+     "lat": 38.5995,
+     "lon": -90.2595
+    },
+    {
+     "lat": 38.6005,
+     "lon": -90.2595
+    },
+    {
+     "lat": 38.6005,
+     "lon": -90.2605
+    },
+    {
+     "lat": 38.5995,
+     "lon": -90.2605
+    }
+   ],
+   "tags": {
+    "power": "substation",
+    "substation": "transmission",
+    "name": "Test Ridge Substation",
+    "voltage": "345000;138000",
+    "operator": "Ameren Missouri"
+   }
+  },
+  {
+   "type": "way",
+   "id": 901,
+   "nodes": [
+    9010,
+    9011,
+    9012,
+    9013,
+    9010
+   ],
+   "geometry": [
+    {
+     "lat": 38.6006,
+     "lon": -90.2953
+    },
+    {
+     "lat": 38.6006,
+     "lon": -90.2947
+    },
+    {
+     "lat": 38.6012,
+     "lon": -90.2947
+    },
+    {
+     "lat": 38.6012,
+     "lon": -90.2953
+    },
+    {
+     "lat": 38.6006,
+     "lon": -90.2953
+    }
+   ],
+   "tags": {
+    "power": "substation",
+    "name": "Bypassed Substation"
+   }
+  }
+ ]
+}

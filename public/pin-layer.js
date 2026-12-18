@@ -43,7 +43,7 @@ function saveLegendOpen(open) {
 }
 
 // Leaflet's canvas renderer, drawing a shadow blur in `glowColor` under each stroke (not under fills).
-function glowRenderer(options) {
+export function glowRenderer(options) {
   const GlowCanvas = L.Canvas.extend({
     _fillStroke(context, layer) {
       const style = layer.options;
