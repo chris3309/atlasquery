@@ -789,28 +789,28 @@ dialog.palette[open]::backdrop{animation:palette-fade .2s ease-out}
 .sight-panel.trace-panel{left:auto;right:62px;width:min(330px,calc(100% - 94px))}
 /* Kept above the overview map in the lower right; the panel scrolls when it holds more. */
 #trace-panel.trace-panel{max-height:max(220px,calc(100% - 270px))}
-.trace-bar{height:4px;border-radius:2px;background:#24313a;overflow:hidden}
+.trace-bar{height:4px;border-radius:2px;background:color-mix(in srgb,var(--surface) 11%,var(--border));overflow:hidden}
 .trace-bar span{display:block;height:100%;width:calc(var(--progress,0) * 100%);border-radius:inherit;background:linear-gradient(90deg,#7d63ff,#efe8ff);box-shadow:0 0 8px #a98bffcc;transition:width .3s cubic-bezier(.2,.8,.2,1)}
 .trace-bar.is-running span{min-width:12%;background:linear-gradient(90deg,#7d63ff,#efe8ff,#7d63ff);background-size:200% 100%;animation:trace-shimmer 1.2s linear infinite}
 @keyframes trace-shimmer{to{background-position:-200% 0}}
 .trace-found{display:grid;gap:6px}
 .trace-chips{display:flex;flex-wrap:wrap;align-items:center;gap:4px}
-.trace-chips-label{margin-right:2px;color:#a7bccb;font-size:.7rem;font-weight:600}
+.trace-chips-label{margin-right:2px;color:color-mix(in srgb,var(--text) 19%,var(--muted));font-size:.7rem;font-weight:600}
 .trace-chip{padding:1px 6px;border:1px solid #4a4370;border-radius:9px;background:#1f1b33;color:#e6defe;font-size:.72rem;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-.trace-chip.muted{border-color:#36434c;background:none;color:#a7bccb}
-.trace-stations{display:grid;gap:3px;max-height:150px;overflow:auto;margin:0;padding-left:20px;color:#a7bccb;font-size:.74rem}
+.trace-chip.muted{border-color:color-mix(in srgb,var(--border) 87%,var(--muted));background:none;color:color-mix(in srgb,var(--text) 19%,var(--muted))}
+.trace-stations{display:grid;gap:3px;max-height:150px;overflow:auto;margin:0;padding-left:20px;color:color-mix(in srgb,var(--text) 19%,var(--muted));font-size:.74rem}
 .trace-stations li{line-height:1.35}
-.trace-station-link{padding:0;border:0;background:none;color:#ffd37a;font:inherit;font-weight:620;text-align:left;cursor:pointer}
+.trace-station-link{padding:0;border:0;background:none;color:color-mix(in srgb,var(--strong) 21%,var(--warn));font:inherit;font-weight:620;text-align:left;cursor:pointer}
 .trace-station-link:hover{text-decoration:underline}
-.trace-station-meta{display:block;color:#8fa4b3;font-size:.7rem;overflow-wrap:anywhere}
-.trace-more{list-style:none;margin-left:-20px;color:#8fa4b3}
-.trace-filters{display:grid;gap:4px;margin:0;padding:6px 8px 7px;border:1px solid #2b3944;border-radius:6px}
-.trace-filters legend{padding:0 4px;color:#a7bccb;font-size:.7rem;font-weight:600}
-.trace-filter{display:flex;align-items:baseline;gap:6px;color:#cfe0e8;font-size:.75rem}
+.trace-station-meta{display:block;color:color-mix(in srgb,var(--border) 9%,var(--muted));font-size:.7rem;overflow-wrap:anywhere}
+.trace-more{list-style:none;margin-left:-20px;color:color-mix(in srgb,var(--border) 9%,var(--muted))}
+.trace-filters{display:grid;gap:4px;margin:0;padding:6px 8px 7px;border:1px solid color-mix(in srgb,var(--border) 95%,var(--muted));border-radius:6px}
+.trace-filters legend{padding:0 4px;color:color-mix(in srgb,var(--text) 19%,var(--muted));font-size:.7rem;font-weight:600}
+.trace-filter{display:flex;align-items:baseline;gap:6px;color:color-mix(in srgb,var(--text) 72%,var(--muted));font-size:.75rem}
 .trace-filter strong{font-weight:620;overflow-wrap:anywhere}
-.trace-station{border-radius:50%;border:2px solid #0f171d;background:#ffd37a;box-shadow:0 0 0 2px #a98bff,0 0 12px #a98bff}
-.trace-station.is-start{background:#efe8ff;box-shadow:0 0 0 2px #ffd37a,0 0 14px #ffd37a}
-.leaflet-tooltip.trace-tip{display:grid;gap:1px;padding:4px 7px;border:1px solid #4a4370;border-radius:6px;background:#17142af0;color:#efe8ff;font:500 11px/1.35 Inter,system-ui,sans-serif;box-shadow:0 2px 8px #000a}
+.trace-station{border-radius:50%;border:2px solid color-mix(in srgb,var(--bg) 71%,var(--surface));background:color-mix(in srgb,var(--strong) 21%,var(--warn));box-shadow:0 0 0 2px #a98bff,0 0 12px #a98bff}
+.trace-station.is-start{background:#efe8ff;box-shadow:0 0 0 2px color-mix(in srgb,var(--strong) 21%,var(--warn)),0 0 14px color-mix(in srgb,var(--strong) 21%,var(--warn))}
+.leaflet-tooltip.trace-tip{display:grid;gap:1px;padding:4px 7px;border:1px solid #4a4370;border-radius:6px;background:#17142af0;color:#efe8ff;font:500 11px/1.35 var(--font);box-shadow:0 2px 8px color-mix(in srgb,var(--shadow) 67%,transparent)}
 .leaflet-tooltip.trace-tip span span{color:#b9b0d6}
 .leaflet-popup-content .popup-trace{border-color:#5a4c8f;background:#2a2346;color:#e6defe}
 .leaflet-popup-content .popup-trace:hover{background:#372d5c}
@@ -875,12 +875,12 @@ td.empty-cell{width:auto;padding:22px 21px;white-space:normal;font-family:inheri
 .leaflet-popup-content .popup-imagery-list li{display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px}
 .leaflet-popup-content .popup-imagery-list span{color:color-mix(in srgb,var(--text) 21%,var(--muted));font-size:.78rem}
 .leaflet-popup-content .popup-imagery-date{padding:0;border:0;background:none;color:var(--accent);font:inherit;font-weight:620;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
-.leaflet-popup-content .popup-wikidata{margin:0 0 10px;padding:8px 0 0;border-top:1px solid #2c4350}
-.leaflet-popup-content .popup-wikidata-title{margin:0 0 4px;color:#a7bfcb;font-size:.72rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+.leaflet-popup-content .popup-wikidata{margin:0 0 10px;padding:8px 0 0;border-top:1px solid color-mix(in srgb,var(--border) 89%,var(--accent))}
+.leaflet-popup-content .popup-wikidata-title{margin:0 0 4px;color:color-mix(in srgb,var(--text) 21%,var(--muted));font-size:.72rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
 .leaflet-popup-content .popup-wikidata-label{margin:0 0 2px;font-weight:620}
-.leaflet-popup-content .popup-wikidata-note{margin:0 0 6px;color:#cfe0e8}
+.leaflet-popup-content .popup-wikidata-note{margin:0 0 6px;color:color-mix(in srgb,var(--text) 72%,var(--muted))}
 .leaflet-popup-content .popup-wikidata-image{display:block;margin:0 0 6px;line-height:0}
-.leaflet-popup-content .popup-wikidata-image img{max-width:100%;max-height:150px;width:auto;height:auto;border-radius:4px;background:#0f1419}
+.leaflet-popup-content .popup-wikidata-image img{max-width:100%;max-height:150px;width:auto;height:auto;border-radius:4px;background:var(--bg)}
 .leaflet-popup-content .popup-wikidata dl{margin:0 0 6px}
 @media(max-width:700px){.map-bars{bottom:auto;top:56px;left:12px;right:60px;flex-direction:column}}
 /* Timeline scrubber: the time machine date on a track along the bottom of the map. Overlays anchored to the
