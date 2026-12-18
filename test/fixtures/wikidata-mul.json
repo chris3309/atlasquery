@@ -1,0 +1,33 @@
+{
+  "entities": {
+    "Q5555": {
+      "type": "item",
+      "id": "Q5555",
+      "labels": {
+        "en": {
+          "language": "mul",
+          "value": "Example Tower",
+          "for-language": "en"
+        }
+      },
+      "descriptions": {
+        "en": {
+          "language": "en",
+          "value": "tower in an example town"
+        }
+      },
+      "claims": {}
+    },
+    "Q6666": {
+      "type": "item",
+      "id": "Q6666",
+      "labels": {
+        "en": {
+          "language": "mul",
+          "value": "Example heritage register",
+          "for-language": "en"
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { matchesResultFilter, parseResultFilter } from '../public/result-filter.js';
+import { createResultFilter, matchesResultFilter, parseResultFilter } from '../public/result-filter.js';
 
 const options = {
   name: item => item.tags?.name || `Unnamed ${item.type}`,
@@ -64,4 +64,56 @@ test('the filter ignores accents on both sides', () => {
   assert.deepEqual(find('amenity=café'), [42, 5]);
   assert.deepEqual(find('addr:street=eglise'), [5]);
   assert.deepEqual(find('"café noir"'), [5]);
+});
+
+test('the remembering filter gives the same answers as matchesResultFilter', () => {
+  const cafe = { type: 'node', id: 5, tags: { name: 'Café Noir', amenity: 'cafe', 'addr:street': 'Rue de l’Église', 'addr:city': 'Łódź' } };
+  const items = [bean, library, unnamed, cafe];
+  const matches = createResultFilter(options);
+  const typed = ['', 'bean', 'street', 'street cafe', 'way/7', 'unnamed', 'cuisine=coffee', 'wheelchair=*', 'wheelchair=no',
+    'Name=BRANCH', 'addr:street="steiner street"', '"page street"', 'café', 'eglise', 'lodz', 'amenity=café', 'street pharmacy'];
+  for (const text of typed) {
+    const terms = parseResultFilter(text);
+    assert.deepEqual(
+      items.filter(item => matches(item, terms)).map(item => item.id),
+      items.filter(item => matchesResultFilter(item, terms, options)).map(item => item.id),
+      `same results for ${JSON.stringify(text)}`);
+  }
+});
+
+test('typing folds each result once, not once per keystroke', () => {
+  let folds = 0;
+  const counted = { name: item => { folds++; return options.name(item); }, tag: options.tag };
+  const items = Array.from({ length: 200 }, (_, index) => ({
+    type: 'node', id: index, tags: { name: `Stop ${index}`, amenity: index % 2 ? 'cafe' : 'library', 'addr:city': 'Saint-Étienne' }
+  }));
+  const matches = createResultFilter(counted);
+  const typed = 'saint etienne cafe';
+  const shown = [];
+  for (let length = 1; length <= typed.length; length++) {
+    const terms = parseResultFilter(typed.slice(0, length));
+    shown.push(items.filter(item => matches(item, terms)).length);
+  }
+  assert.equal(folds, items.length, `${typed.length} keystrokes over ${items.length} results fold each result once`);
+  assert.equal(shown.at(-1), 100);
+
+  folds = 0;
+  for (let length = 1; length <= typed.length; length++) {
+    const terms = parseResultFilter(typed.slice(0, length));
+    items.forEach(item => matchesResultFilter(item, terms, counted));
+  }
+  assert.equal(folds, items.length * typed.length, 'without remembering, every keystroke folds every result again');
+});
+
+test('an empty filter folds nothing, and a new query’s results are folded afresh', () => {
+  let folds = 0;
+  const matches = createResultFilter({ name: item => { folds++; return item.tags.name; }, tag: () => '—' });
+  const before = { type: 'node', id: 1, tags: { name: 'Old Mill' } };
+  assert.equal(matches(before, []), true);
+  assert.equal(folds, 0);
+  const terms = parseResultFilter('bakery');
+  assert.equal(matches(before, terms), false);
+  const after = { type: 'node', id: 1, tags: { name: 'Old Mill', shop: 'bakery' } };
+  assert.equal(matches(after, terms), true, 'the same element from a newer query is matched by its own tags');
+  assert.equal(folds, 2);
 });

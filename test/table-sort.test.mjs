@@ -82,3 +82,15 @@ test('the shown summary appears only when the filter hides results', () => {
   assert.equal(shownSummary(310, 310, 'en-US'), '');
   assert.equal(shownSummary(0, 0, 'en-US'), '');
 });
+
+test('filtering before sorting gives the same order as sorting then filtering', () => {
+  const items = Array.from({ length: 60 }, (_, index) => ({
+    id: index, name: index % 7 === 0 ? null : `Gate ${index % 9}`, kept: index % 3 !== 1
+  }));
+  const columns = { name: item => item.name };
+  for (const state of [null, { key: 'name', direction: 'ascending' }, { key: 'name', direction: 'descending' }]) {
+    const sortedFirst = sortRows(items, state, columns).filter(item => item.kept).map(item => item.id);
+    const filteredFirst = sortRows(items.filter(item => item.kept), state, columns).map(item => item.id);
+    assert.deepEqual(filteredFirst, sortedFirst, `same order for ${state?.direction ?? 'the default order'}`);
+  }
+});
