@@ -5,7 +5,7 @@ import { firstHistoryDate } from './time-machine.js';
 const readOptions = {
   tiff: false,
   ifd0: false,
-  exif: ['DateTimeOriginal', 'CreateDate', 'OffsetTimeOriginal'],
+  exif: ['DateTimeOriginal', 'CreateDate', 'OffsetTimeOriginal', 'OffsetTimeDigitized', 'OffsetTime'],
   gps: ['GPSLatitude', 'GPSLatitudeRef', 'GPSLongitude', 'GPSLongitudeRef', 'GPSHPositioningError'],
   reviveValues: false,
   mergeOutput: true
@@ -27,8 +27,21 @@ function nextDay(day) {
 
 export const noMetadata = Object.freeze({ location: null, taken: null });
 
+// Degrees, minutes and seconds with their hemisphere letter, as decimal degrees. A coordinate whose letter is
+// missing or unknown could be on either side of the equator or the prime meridian, so it gives null, not a guess.
+function decimalDegrees(parts, ref, [positive, negative]) {
+  const values = Array.isArray(parts) ? parts : [parts];
+  if (values.length > 3 || !values.every(value => Number.isFinite(value) && value >= 0)) return null;
+  const letter = typeof ref === 'string' ? ref.trim().toUpperCase() : '';
+  if (letter !== positive && letter !== negative) return null;
+  const [degrees, minutes = 0, seconds = 0] = values;
+  const value = degrees + minutes / 60 + seconds / 3600;
+  return letter === negative ? -value : value;
+}
+
 function readLocation(tags) {
-  const { latitude, longitude } = tags;
+  const latitude = decimalDegrees(tags.GPSLatitude, tags.GPSLatitudeRef, 'NS');
+  const longitude = decimalDegrees(tags.GPSLongitude, tags.GPSLongitudeRef, 'EW');
   if (!Number.isFinite(latitude) || !Number.isFinite(longitude)) return null;
   if (Math.abs(latitude) > 90 || Math.abs(longitude) > 180) return null;
   // Cameras without a fix sometimes write 0, 0.
@@ -41,10 +54,18 @@ function readLocation(tags) {
   };
 }
 
+function readOffset(value) {
+  return typeof value === 'string' && offsetPattern.test(value.trim()) ? value.trim() : null;
+}
+
+// Each date tag has its own UTC offset tag. OffsetTime belongs to the file's modify date, which is
+// usually the same moment for an unedited photo, so it serves only when the date's own offset is missing.
+const dateTags = [['DateTimeOriginal', 'OffsetTimeOriginal'], ['CreateDate', 'OffsetTimeDigitized']];
+
 // The capture time as the camera's clock showed it, which is local time where the photo was taken.
 function readTaken(tags, today) {
   const latest = nextDay(today);
-  for (const key of ['DateTimeOriginal', 'CreateDate']) {
+  for (const [key, offsetKey] of dateTags) {
     const match = exifDate.exec(String(tags[key] ?? '').trim());
     if (!match) continue;
     const [, year, month, day, hour, minute, second] = match;
@@ -52,11 +73,18 @@ function readTaken(tags, today) {
     if (date.getUTCMonth() !== Number(month) - 1 || date.getUTCDate() !== Number(day)) continue;
     const text = `${year}-${month}-${day}`;
     if (year < '1990' || text > latest) continue;
-    const offset = typeof tags.OffsetTimeOriginal === 'string' && offsetPattern.test(tags.OffsetTimeOriginal.trim())
-      ? tags.OffsetTimeOriginal.trim() : null;
+    const offset = readOffset(tags[offsetKey]) ?? readOffset(tags.OffsetTime);
     return { day: text, time: hour ? `${hour}:${minute}` : null, offset, inHistory: text >= firstHistoryDate };
   }
   return null;
+}
+
+// Atlas Query reads metadata from JPEG and HEIC files only, so a PNG or WebP photo's own tags go unread.
+// Some systems give HEIC photos no MIME type, so the file name counts when the type is missing.
+export function readsMetadata(file) {
+  const type = String(file?.type ?? '').toLowerCase();
+  if (['image/jpeg', 'image/jpg', 'image/pjpeg', 'image/heic', 'image/heif'].includes(type)) return true;
+  return !type && /\.(jpe?g|heic|heif)$/i.test(file?.name ?? '');
 }
 
 // Turns raw tags from exifr into a location and capture day Atlas Query can use, dropping values it can't trust.

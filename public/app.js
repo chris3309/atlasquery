@@ -12,7 +12,7 @@ import { coordinateText, placeLinks } from './place-links.js';
 import { createCoordinateHud } from './coordinate-hud.js';
 import { createGotoBox } from './goto-box.js';
 import { createCaseBoard } from './case-panel.js';
-import { createPhotoInput } from './photo-input.js';
+import { createPhotoInput, unreadableNote } from './photo-input.js';
 import { createPhotoConsole } from './photo-console-view.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
@@ -495,10 +495,14 @@ function photoChanged(photo) {
   }
   if (dated) notes.push(`Time machine set to ${formatDay(taken.day)}, the day it was taken.`);
   else if (taken && !taken.inHistory) notes.push('It was taken before OpenStreetMap history starts on Sep 13, 2012, so the time machine is unchanged.');
-  if (!location && !taken) notes.push('This photo has no GPS position or capture time. Photos saved from social media usually have them removed.');
+  if (!location && !taken) {
+    notes.push(photo.metadataRead === false
+      ? 'Atlas Query reads a photo’s GPS position and capture time only from JPEG and HEIC files, so this file’s own metadata isn’t read.'
+      : 'This photo has no GPS position or capture time. Photos saved from social media usually have them removed.');
+  }
   let error = false;
   if (!photo.dataUrl) {
-    notes.push('This browser can’t open the image itself, so it can’t be analyzed. Save it as JPEG to analyze it.');
+    notes.push(unreadableNote(photo));
     error = !location;
   } else if (aiMode !== 'OpenAI') {
     if (!location) {
@@ -608,7 +612,7 @@ async function analyzePhoto() {
   }
   const photo = photoInput.get();
   if (!photo.dataUrl) {
-    showMessage('generate-message', 'This browser can’t open the image itself, so it can’t be analyzed. Save it as JPEG and add it again.', true);
+    showMessage('generate-message', `${unreadableNote(photo)} Then add it again.`, true);
     return;
   }
   const notes = prompt.value.trim();

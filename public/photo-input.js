@@ -1,9 +1,21 @@
-import { hasMetadata, readPhotoMetadata } from './photo-metadata.js';
+import { hasMetadata, readPhotoMetadata, readsMetadata } from './photo-metadata.js';
 
 const maxEdge = 1600;
 const maxFileBytes = 40 * 1024 * 1024;
 
 const photoName = file => file.name || 'Pasted image';
+
+// An error from preparePhoto that says why: 'size' for a file over the limit, 'format' for one this browser can't decode.
+function unreadable(message, reason) {
+  return Object.assign(new Error(message), { reason });
+}
+
+// Why a kept photo can't be analyzed. A photo is kept without an image when it still gave metadata.
+export function unreadableNote(photo) {
+  return photo?.unreadable === 'size'
+    ? 'This photo is over 40 MB, so it can’t be analyzed. Save a smaller copy to analyze it.'
+    : 'This browser can’t open the image itself, so it can’t be analyzed. Save it as JPEG to analyze it.';
+}
 
 function readDataUrl(blob) {
   return new Promise((resolve, reject) => {
@@ -23,12 +35,12 @@ export function isPhotoFile(file) {
 // createPhotoInput reads the metadata from the original file first, in the browser.
 export async function preparePhoto(file) {
   if (!isPhotoFile(file)) throw new Error('Choose an image file.');
-  if (file.size > maxFileBytes) throw new Error('Choose an image under 40 MB.');
+  if (file.size > maxFileBytes) throw unreadable('Choose an image under 40 MB.', 'size');
   let bitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
-    throw new Error('This browser cannot read that image. Use a JPEG, PNG, or WebP photo.');
+    throw unreadable('This browser cannot read that image. Use a JPEG, PNG, or WebP photo.', 'format');
   }
   const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
   const canvas = document.createElement('canvas');
@@ -85,8 +97,11 @@ export function createPhotoInput(container, onChange, onStatus) {
       if (prepared.value) URL.revokeObjectURL(prepared.value.previewUrl);
       return;
     }
-    if (prepared.value) show({ ...prepared.value, metadata });
-    else if (hasMetadata(metadata)) show({ name: photoName(file), dataUrl: null, previewUrl: null, metadata, unreadable: prepared.error.message });
+    const metadataRead = readsMetadata(file);
+    if (prepared.value) show({ ...prepared.value, metadata, metadataRead });
+    else if (hasMetadata(metadata)) {
+      show({ name: photoName(file), dataUrl: null, previewUrl: null, metadata, metadataRead, unreadable: prepared.error.reason ?? 'format' });
+    }
     else onStatus(prepared.error.message, true);
   }
 
