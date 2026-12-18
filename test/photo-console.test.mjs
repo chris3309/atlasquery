@@ -122,9 +122,10 @@ test('stagger delays grow per card and stop growing', () => {
   assert.equal(staggerDelay(3, 50, 2), 100);
 });
 
-test('effects stay on unless this browser turned them off', () => {
+test('effects are opt-in: off unless this browser turned them on', () => {
   assert.equal(effectsKey, 'atlas-query-photo-effects');
-  assert.equal(effectsPreference(null), true);
+  assert.equal(effectsPreference(null), false);
+  assert.equal(effectsPreference('junk'), false);
   assert.equal(effectsPreference('on'), true);
   assert.equal(effectsPreference('off'), false);
 });

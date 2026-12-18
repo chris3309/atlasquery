@@ -10,7 +10,7 @@ function savedPreference() {
   try {
     return radarPreference(localStorage.getItem(radarStorageKey));
   } catch {
-    return true;
+    return false;
   }
 }
 

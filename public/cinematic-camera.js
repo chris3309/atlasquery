@@ -7,7 +7,7 @@ function savedPreference() {
   try {
     return cinematicPreference(localStorage.getItem(cinematicStorageKey));
   } catch {
-    return true;
+    return false;
   }
 }
 

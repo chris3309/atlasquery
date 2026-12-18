@@ -20,9 +20,9 @@ export const radarTiming = {
 
 const tau = Math.PI * 2;
 
-// The sweep is on unless this browser turned it off.
+// The sweep is a decoration, so it is off unless this browser turned it on (Map tools > Radar sweep).
 export function radarPreference(value) {
-  return value !== 'off';
+  return value === 'on';
 }
 
 export function clamp(value, low, high) {

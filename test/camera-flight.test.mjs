@@ -11,8 +11,9 @@ const size = { x: 1000, y: 600 };
 const near = (actual, expected, tolerance, message) =>
   assert.ok(Math.abs(actual - expected) <= tolerance, `${message ?? ''} ${actual} is not within ${tolerance} of ${expected}`);
 
-test('the toggle is on unless it was turned off, under an atlas-query key', () => {
-  assert.equal(cinematicPreference(null), true);
+test('the cinematic camera is opt-in: off unless it was turned on, under an atlas-query key', () => {
+  assert.equal(cinematicPreference(null), false);
+  assert.equal(cinematicPreference('junk'), false);
   assert.equal(cinematicPreference('on'), true);
   assert.equal(cinematicPreference('off'), false);
   assert.match(cinematicStorageKey, /^atlas-query-/);

@@ -2,7 +2,7 @@ import { examples, prepareOverpassRequest, templateQuery } from './query.js';
 import { aiInstructions, churchClueExample, compileAreaLookup, compileQueryPlan, parseQueryIntent, queryIntentSchema, validBounds } from './query-plan.js';
 import { endpointOrder as overpassEndpoints, overpassServers, requestOverpass as sendOverpass, serverName } from './overpass.js';
 import { changeLabels, changeOrder, compareResults, describeComparison, formatDay, historyTimestamp, presentElements, withHistoryDate } from './time-machine.js';
-import { buildShareHash, parseShareHash, shareablePlan } from './share-link.js';
+import { buildShareHash, legacyBasemap, parseShareHash, shareablePlan } from './share-link.js';
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
@@ -44,6 +44,7 @@ import { createMinimap } from './minimap-view.js';
 import { createTerrain3d } from './terrain-3d.js';
 import { createTimeline } from './timeline-scrubber.js';
 import { createPinLayer } from './pin-layer.js';
+import { createDisclosureMenu, createMapToolsMenu } from './map-tools-menu.js';
 import { createNetworkTracer } from './network-trace-layer.js';
 import { createWikidataLoader, wikidataId } from './wikidata.js';
 
@@ -113,12 +114,6 @@ const raster = L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
   attribution: osmAttribution,
   referrerPolicy: 'strict-origin-when-cross-origin'
 });
-const satellite = L.tileLayer('https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', {
-  className: 'atlas-satellite-tiles',
-  maxNativeZoom: 14,
-  maxZoom: 19,
-  attribution: '<a href="https://cloudless.eox.at/">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017) | ' + osmAttribution
-});
 const overlay = L.featureGroup().addTo(map);
 const photoPinLayer = L.layerGroup().addTo(map);
 L.control.scale({ position: 'bottomright', imperial: false }).addTo(map);
@@ -148,14 +143,13 @@ const fireOverlay = createFireOverlay({ map, toggle: byId('fire-toggle'), bar: b
 // Compare draws two imagery layers in its own panes above the basemap, which it leaves untouched.
 const compare = createCompareTool({
   map, toggle: byId('compare-toggle'), root: byId('compare'), panel: mapPanel, loadReleases: () => loadWayback(),
-  satellite: { url: satellite._url, maxNativeZoom: satellite.options.maxNativeZoom, attribution: satellite.options.attribution },
   timeMachineDay: () => timeMachineDay(), notify: content => toast(content)
 });
 const heat = createResultsHeat({ map, toggle: byId('heat-toggle'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean), notify: toast });
 const clusters = createMarkerClusters({ map, overlay, layers, toggle: byId('cluster-toggle'), scores: () => clueScores, changes: () => changeMarks, notify: toast });
 const minimap = createMinimap({ map, element: byId('minimap'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean) });
 const terrain3d = createTerrain3d({ map, toggle: byId('terrain-3d-toggle'), container: mapPanel, features: () => features,
-  basemap: () => ({ name: basemap, tiles: [waybackLayer, gibsTiles, satellite, raster].find(layer => layer && map.hasLayer(layer)) ?? null }) });
+  basemap: () => ({ name: basemap, tiles: [waybackLayer, gibsTiles, raster].find(layer => layer && map.hasLayer(layer)) ?? null }) });
 // The timeline along the bottom of the map sets the same time machine fields as the sidebar; it never runs a query.
 const timeline = createTimeline({ root: byId('timeline'), toggle: byId('timeline-toggle'), mode: historyMode, date: historyDate, onChange: () => updateTimeMachine(), releases: () => waybackReleases, loadReleases: () => loadWayback(), formatDay });
 const pins = createPinLayer({ map });
@@ -190,14 +184,12 @@ function rasterFallback() {
   raster.addTo(map);
 }
 
-for (const [layer, error] of [[raster, 'Basemap temporarily unavailable'], [satellite, 'Satellite imagery temporarily unavailable']]) {
-  layer.on('tileerror', () => {
-    if (map.hasLayer(layer)) showBasemapStatus(error);
-  });
-  layer.on('tileload', () => {
-    if (map.hasLayer(layer)) showBasemapStatus();
-  });
-}
+raster.on('tileerror', () => {
+  if (map.hasLayer(raster)) showBasemapStatus('Basemap temporarily unavailable');
+});
+raster.on('tileload', () => {
+  if (map.hasLayer(raster)) showBasemapStatus();
+});
 
 function showStreetBasemap() {
   if (useRasterStreets) {
@@ -234,10 +226,9 @@ function showStreetBasemap() {
   }
 }
 
-const isImagery = name => name === 'satellite' || name === 'wayback' || name === 'daily';
+const isImagery = name => name === 'wayback' || name === 'daily';
 
 function hideImagery() {
-  map.removeLayer(satellite);
   if (waybackLayer) map.removeLayer(waybackLayer);
   waybackLayer = null;
   byId('wayback-bar').hidden = true;
@@ -256,10 +247,7 @@ function setBasemap(next) {
     map.removeLayer(raster);
     mapElement.classList.remove('raster-base');
     hideImagery();
-    if (basemap === 'satellite') {
-      showBasemapStatus('Loading satellite imagery…');
-      satellite.addTo(map);
-    } else if (basemap === 'wayback') {
+    if (basemap === 'wayback') {
       showWayback();
     } else {
       byId('gibs-bar').hidden = false;
@@ -1308,6 +1296,7 @@ function updateResults(next, label, scores = new Map(), changes = new Map()) {
   byId('export').disabled = !features.length;
   byId('export-csv').disabled = !elements.some(isOsmRecord);
   byId('export-kml').disabled = byId('export-gpx').disabled = !features.length;
+  syncExportMenu();
   if (byId('tab-json').getAttribute('aria-selected') === 'true') renderRaw();
   heat.refresh();
   clusters.refresh();
@@ -1928,7 +1917,9 @@ map.on('locationerror', ({ code }) => {
 const layerPicker = byId('map-layer-picker');
 const layerToggle = byId('map-style');
 const layerOptions = layerPicker.querySelectorAll('[data-basemap]');
-function selectBasemap(name) {
+function selectBasemap(requested) {
+  // The plain Satellite basemap (EOxCloudless 2016) was retired for Wayback, which is sharper and dated.
+  const name = legacyBasemap(requested);
   setBasemap(name);
   for (const option of layerOptions) option.setAttribute('aria-pressed', String(option.dataset.basemap === name));
   layerToggle.title = `Basemap: ${[...layerOptions].find(option => option.dataset.basemap === name).textContent}`;
@@ -1958,6 +1949,24 @@ layerPicker.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || !layerPicker.open) return;
   layerPicker.open = false;
   layerToggle.focus();
+});
+// Every map tool but zoom, fit and the basemap sits in the Map tools menu; see map-tools-menu.js.
+createMapToolsMenu({ details: byId('map-tools'), panel: mapPanel });
+const exportMenu = byId('export-menu');
+const exportButtons = ['export', 'export-csv', 'export-kml', 'export-gpx'].map(byId);
+createDisclosureMenu({ details: exportMenu, items: exportButtons });
+// With nothing to export the menu stays shut and says why, rather than opening onto four greyed-out rows.
+function syncExportMenu() {
+  const empty = ['export', 'export-csv', 'export-kml', 'export-gpx'].every(id => byId(id).disabled);
+  const summary = byId('export-menu-toggle');
+  summary.setAttribute('aria-disabled', String(empty));
+  summary.title = empty ? 'Run a query to export its results' : 'Download the results';
+  if (empty) byId('export-menu').open = false;
+}
+byId('export-menu-toggle').addEventListener('click', event => {
+  if (byId('export-menu-toggle').getAttribute('aria-disabled') !== 'true') return;
+  event.preventDefault();
+  toast('Run a query to export its results');
 });
 byId('export').addEventListener('click', exportResults);
 byId('trace-selected').addEventListener('click', () => {
@@ -2054,5 +2063,6 @@ byId('export').disabled = true;
 byId('export-csv').disabled = true;
 byId('export-kml').disabled = true;
 byId('export-gpx').disabled = true;
+syncExportMenu();
 if (/Mac|iPhone|iPad/.test(navigator.platform)) run.querySelector('kbd').textContent = '⌘ ↵';
 initializeAssistant();

@@ -135,7 +135,7 @@ export function staggerDelay(index, step = 70, max = 8) {
 
 export const effectsKey = 'atlas-query-photo-effects';
 
-// Effects are on unless this browser stored "off".
+// The scan line and card animations are opt-in: off unless this browser stored "on".
 export function effectsPreference(stored) {
-  return stored !== 'off';
+  return stored === 'on';
 }

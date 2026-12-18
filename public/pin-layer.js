@@ -30,7 +30,7 @@ function readLegendOpen() {
   try {
     return legendOpen(localStorage.getItem(legendStorageKey));
   } catch {
-    return true;
+    return false;
   }
 }
 

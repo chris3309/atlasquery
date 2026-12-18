@@ -6,7 +6,7 @@ button,textarea,input{font:inherit}
 button{cursor:pointer}
 button:disabled{cursor:default;opacity:.44}
 button:focus-visible,textarea:focus-visible,input:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
-button svg, .map-layer-picker summary svg, .brand svg, .section-line svg, .scope svg, .map-label svg, .results-search svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+button svg, .map-layer-picker summary svg, .map-tools summary svg, .export-menu summary svg, .brand svg, .section-line svg, .scope svg, .map-label svg, .results-search svg{width:17px;height:17px;flex:none;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
 [hidden]{display:none!important}
 a{color:var(--accent);text-underline-offset:3px}
 h1,h2,p,pre{margin:0}
@@ -24,8 +24,6 @@ h1,h2,p,pre{margin:0}
 .btn.bare:hover,.btn.icon-btn:hover,.results-tabs button:hover,.map-controls button:hover{background:#23303a;color:var(--text)}
 .workspace{display:grid;grid-template-columns:minmax(315px,365px) minmax(0,1fr);min-height:calc(100dvh - 65px)}
 .sidebar{display:flex;flex-direction:column;align-items:stretch;gap:23px;background:var(--sidebar);border-right:1px solid var(--border);padding:25px 22px 0;min-width:0}
-.sidebar-intro h1{font-size:1.48rem;line-height:1.2;letter-spacing:-.043em;font-weight:715}
-.sidebar-intro p{color:var(--muted);font-size:.875rem;margin-top:7px}
 .composer{border:1px solid #2d4648;background:linear-gradient(145deg,#19282e 0%,#162229 61%,#18262d 100%);border-radius:11px;padding:14px;display:grid;gap:11px}
 .section-line{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:23px}
 .section-line h2{display:flex;align-items:center;gap:8px;font-size:.925rem;font-weight:670}
@@ -224,7 +222,7 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 @media(prefers-reduced-motion:reduce){.flight-overlay,.flight-hud,.flight-ring{display:none}}
 .map-controls{position:absolute;top:16px;right:16px;display:grid;gap:8px;z-index:2}
 .map-group{border:1px solid #44535b;border-radius:7px;background:#152028f1;box-shadow:0 2px 10px #05090b40;overflow:hidden}
-.map-controls button,.map-layer-picker summary{display:grid;place-items:center;width:34px;height:34px;border:0;color:#d0dfe9;background:transparent}
+.map-controls button,.map-layer-picker summary,.map-tools summary{display:grid;place-items:center;width:34px;height:34px;border:0;color:#d0dfe9;background:transparent}
 .map-controls button+button{border-top:1px solid #44535b}
 .map-controls button[aria-pressed=true]{color:var(--accent)}
 .map-controls button[aria-expanded=true]{color:var(--accent)}
@@ -248,6 +246,27 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 .map-layer-options button{display:block;width:100%;height:36px;padding:0 11px;text-align:left;font-size:.875rem}
 .map-layer-options button:focus-visible{outline-offset:-3px}
 .map-layer-options button[aria-pressed=true]{font-weight:650;background:#213a36}
+/* Map tools: one button that opens every tool but zoom, fit and the basemap, grouped by what it is for. */
+.map-tools{position:relative;overflow:visible}
+/* An open menu (Map tools or layers) must draw over the panels, bars and timeline that share the map (z-index 2 to 4). */
+.map-controls:has(details[open]){z-index:5}
+.map-tools summary{position:relative;cursor:pointer;list-style:none;border-radius:6px}
+.map-tools summary::-webkit-details-marker{display:none}
+.map-tools summary:hover,.map-tools[open] summary,.map-tools summary.has-active{color:var(--accent);background:#23303a}
+.map-tools summary:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.map-tools-count{position:absolute;top:2px;right:2px;min-width:14px;height:14px;padding:0 3px;border-radius:7px;background:var(--accent);color:#0d201c;font:700 .62rem/14px Inter,system-ui,sans-serif;text-align:center}
+.map-tools-menu{position:absolute;top:0;right:calc(100% + 8px);width:232px;max-height:calc(100dvh - 120px);overflow:auto;overscroll-behavior:contain;display:grid;gap:2px;padding:6px;border:1px solid #44535b;border-radius:9px;background:#152028f8;box-shadow:0 6px 24px #05090b80}
+.map-tools-section{display:grid}
+.map-tools-section+.map-tools-section{margin-top:4px;padding-top:6px;border-top:1px solid #2c3a44}
+.map-tools-heading{padding:2px 8px 4px;color:var(--muter);font-size:.68rem;font-weight:650;letter-spacing:.06em;text-transform:uppercase}
+.map-controls .map-tools-menu button{display:flex;align-items:center;justify-content:flex-start;gap:10px;width:100%;height:34px;padding:0 8px;border:0;border-radius:6px;color:#d0dfe9;font-size:.84rem;text-align:left}
+.map-controls .map-tools-menu button+button{border-top:0}
+.map-controls .map-tools-menu button>span:not(.map-tools-glyph){flex:1}
+.map-controls .map-tools-menu button[aria-pressed=true],.map-controls .map-tools-menu button[aria-expanded=true]{background:#1d3532;color:var(--accent)}
+.map-controls .map-tools-menu button[aria-pressed=true]::after,.map-controls .map-tools-menu button[aria-expanded=true]::after{content:'On';color:var(--accent);font-size:.68rem;font-weight:700;letter-spacing:.04em}
+.map-controls .map-tools-menu button:focus-visible{outline-offset:-2px}
+.map-tools-menu kbd{padding:1px 5px;border:1px solid #3a4853;border-radius:4px;color:var(--muted);font:600 .68rem/1.3 var(--mono)}
+.map-tools-glyph{width:17px;flex:none;font-size:.68rem;font-weight:800;text-align:center}
 #map:has(.atlas-satellite-tiles) .leaflet-control-attribution{max-width:min(100vw,570px)}
 .view-button{position:absolute;z-index:2;top:16px;left:50%;transform:translateX(-50%);height:37px;display:flex;align-items:center;gap:7px;border:1px solid #496661;border-radius:7px;background:#152623f5;color:#c3f5e9;padding:0 11px;font-size:.8rem;font-weight:650;white-space:nowrap}
 .view-button:hover{background:#24443d}
@@ -356,9 +375,7 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 @keyframes cluster-fade{from{opacity:0}}
 @media(prefers-reduced-motion:reduce){.cluster-badge,.cluster-badge.is-entering,.cluster-badge.is-entering .cluster-ring-arc,.cluster-badge.is-leaving,.cluster-leg,.cluster-fade-in{animation:none;transition:none}}
 /* 3D terrain view: a MapLibre stage that opens over the map with a radial reveal and a glass control bar */
-.terrain-3d-toggle{font-size:.74rem;font-weight:800;letter-spacing:.02em;font-family:var(--mono)}
-.map-controls .terrain-3d-toggle:hover{color:var(--accent);text-shadow:0 0 8px #5ce4c899}
-.map-controls .terrain-3d-toggle[aria-pressed=true]{background:radial-gradient(circle at 50% 60%,#5ce4c838,transparent 70%);text-shadow:0 0 8px #5ce4c8b3}
+.terrain-3d-toggle .map-tools-glyph{letter-spacing:.02em;font-family:var(--mono)}
 .terrain-3d{position:absolute;inset:0;z-index:4;overflow:hidden;background:radial-gradient(130% 90% at 50% 110%,#16302c,#0b1116 60%);animation:terrain-3d-reveal .6s cubic-bezier(.2,.8,.2,1)}
 .terrain-3d-stage{position:absolute;inset:0}
 .terrain-3d-stage canvas:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
@@ -428,8 +445,15 @@ kbd{margin-left:auto;border:1px solid #42ae97;border-radius:4px;background:#52cb
 .sample{font-size:.75rem;color:#9badbc;margin-left:3px;white-space:nowrap}
 .export{background:#1a242e;border-color:#35434f;color:#dae4ec;min-height:34px}
 .export:hover{background:#2a3946}
-.export-actions{display:flex;gap:8px}
+/* Export: one menu for GeoJSON, CSV, KML and GPX. */
+.export-actions{display:flex;gap:8px;align-items:flex-start}
 .export-small{padding-inline:9px}
+.export-menu{position:relative}
+.export-menu summary{list-style:none;cursor:pointer;user-select:none}
+.export-menu summary::-webkit-details-marker{display:none}
+.export-menu summary[aria-disabled=true]{opacity:.44;cursor:default}
+.export-options{position:absolute;z-index:6;right:0;top:calc(100% + 6px);min-width:186px;display:grid;gap:2px;padding:5px;border:1px solid #35434f;border-radius:9px;background:#151d25fa;box-shadow:0 6px 24px #05090b80}
+.export-options .btn{justify-content:flex-start;width:100%}
 .results-tabs{height:39px;gap:14px;border-bottom:1px solid var(--border)}
 .results-tabs button{align-self:stretch;display:flex;align-items:center;gap:6px;border:0;border-bottom:2px solid transparent;background:transparent;color:var(--muted);font-size:.84rem;padding:0 5px}
 .results-tabs button:first-child{margin-left:-5px}

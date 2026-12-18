@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { buildShareHash, encodeSharedPlan, parseShareHash, readSharedPlan, shareablePlan } from '../public/share-link.js';
+import { buildShareHash, encodeSharedPlan, legacyBasemap, parseShareHash, readSharedPlan, shareablePlan, shareBasemaps } from '../public/share-link.js';
 import { churchClueExample } from '../public/query-plan.js';
 
 // The latest time machine day allowed is the viewer's own day, so these checks run on UTC days.
@@ -97,6 +97,17 @@ test('keeps the query when the map view is missing or out of range', () => {
   }
 });
 
+test('an old Satellite link opens Wayback, following the time machine', () => {
+  const old = parse(withHash({ b: 'satellite', wb: '12345', tm: 'asof/2020-05-01' }));
+  assert.equal(old.state.basemap, 'wayback');
+  assert.equal(old.state.wayback, 'auto', 'an old Satellite link never picked a release');
+  assert.deepEqual(old.state.timeMachine, { mode: 'asof', day: '2020-05-01' });
+  assert.equal(parse(withHash({ b: 'satellite' })).state.wayback, 'auto');
+  assert.ok(!shareBasemaps.includes('satellite'));
+  assert.equal(legacyBasemap('satellite'), 'wayback');
+  for (const name of shareBasemaps) assert.equal(legacyBasemap(name), name);
+});
+
 test('ignores each malformed view value, keeping the others and the current setting for it', () => {
   const shared = parse(withHash({
     b: 'sepia', wb: '-3', d: 'landsat/2020-01-01', tm: 'asof/2011-01-01', f: 'goes/today', h: 'yes', p: '91/0'
@@ -104,8 +115,8 @@ test('ignores each malformed view value, keeping the others and the current sett
   assert.equal(shared.query, query);
   assert.deepEqual(shared.state, {});
 
-  const others = parse(withHash({ b: 'satellite', wb: '1e3', tm: 'never/2020-01-01', f: 'modis/tomorrow', p: '10/20/30', h: '1' }));
-  assert.deepEqual(others.state, { basemap: 'satellite', daily: null, heat: true });
+  const others = parse(withHash({ b: 'dark', wb: '1e3', tm: 'never/2020-01-01', f: 'modis/tomorrow', p: '10/20/30', h: '1' }));
+  assert.deepEqual(others.state, { basemap: 'dark', daily: null, heat: true });
 
   assert.equal(parse(withHash({ b: 'light', tm: 'asof/2026-12-16' })).state.timeMachine, undefined, 'future date');
   assert.equal(parse(withHash({ b: 'light', tm: 'asof/2021-02-30' })).state.timeMachine, undefined, 'impossible date');
