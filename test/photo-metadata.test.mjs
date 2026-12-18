@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { describeLocation, describeTaken, hasMetadata, metadataFromTags, noMetadata, readPhotoMetadata } from '../public/photo-metadata.js';
-import { isPhotoFile } from '../public/photo-input.js';
+import { describeLocation, describeTaken, hasMetadata, metadataFromTags, noMetadata, readPhotoMetadata, readsMetadata } from '../public/photo-metadata.js';
+import { isPhotoFile, preparePhoto, unreadableNote } from '../public/photo-input.js';
 import { formatDay } from '../public/time-machine.js';
 
 // A minimal JPEG whose only content is an Exif APP1 segment, built byte by byte so no binary fixture is needed.
-function exifJpeg({ latitude, longitude, taken, created, offset, accuracy } = {}) {
+function exifJpeg({ latitude, longitude, taken, created, offset, digitizedOffset, modifyOffset, accuracy, refs = true, lowerRefs = false } = {}) {
   const u16 = value => [value & 255, value >> 8 & 255];
   const u32 = value => [value & 255, value >> 8 & 255, value >> 16 & 255, value >>> 24 & 255];
   const ascii = text => ({ type: 2, bytes: [...new TextEncoder().encode(text), 0] });
@@ -19,10 +19,19 @@ function exifJpeg({ latitude, longitude, taken, created, offset, accuracy } = {}
   const exif = [];
   if (taken) exif.push([0x9003, ascii(taken)]);
   if (created) exif.push([0x9004, ascii(created)]);
+  if (modifyOffset) exif.push([0x9010, ascii(modifyOffset)]);
   if (offset) exif.push([0x9011, ascii(offset)]);
+  if (digitizedOffset) exif.push([0x9012, ascii(digitizedOffset)]);
   const gps = [];
-  if (latitude != null) gps.push([1, ascii(latitude < 0 ? 'S' : 'N')], [2, rationals(dms(latitude))]);
-  if (longitude != null) gps.push([3, ascii(longitude < 0 ? 'W' : 'E')], [4, rationals(dms(longitude))]);
+  const ref = letter => ascii(lowerRefs ? letter.toLowerCase() : letter);
+  if (latitude != null) {
+    if (refs) gps.push([1, ref(latitude < 0 ? 'S' : 'N')]);
+    gps.push([2, rationals(dms(latitude))]);
+  }
+  if (longitude != null) {
+    if (refs) gps.push([3, ref(longitude < 0 ? 'W' : 'E')]);
+    gps.push([4, rationals(dms(longitude))]);
+  }
   if (accuracy != null) gps.push([31, rationals([[Math.round(accuracy * 100), 100]])]);
   const ifds = [[], exif, gps];
   if (exif.length) ifds[0].push([0x8769, 1]);
@@ -87,11 +96,17 @@ test('photos without metadata or in other formats give empty metadata instead of
   assert.equal(hasMetadata(null), false);
 });
 
+const gpsTags = (latitude, longitude, latitudeRef = 'N', longitudeRef = 'E') =>
+  ({ GPSLatitude: latitude, GPSLatitudeRef: latitudeRef, GPSLongitude: longitude, GPSLongitudeRef: longitudeRef });
+
 test('drops GPS and dates that cannot be trusted', () => {
-  assert.equal(metadataFromTags({ latitude: 0, longitude: 0 }, today).location, null);
-  assert.equal(metadataFromTags({ latitude: 91, longitude: 10 }, today).location, null);
-  assert.equal(metadataFromTags({ latitude: Number.NaN, longitude: 10 }, today).location, null);
-  assert.equal(metadataFromTags({ latitude: 10 }, today).location, null);
+  assert.equal(metadataFromTags(gpsTags([0, 0, 0], [0, 0, 0]), today).location, null);
+  assert.equal(metadataFromTags(gpsTags([91, 0, 0], [10, 0, 0]), today).location, null);
+  assert.equal(metadataFromTags(gpsTags([Number.NaN, 0, 0], [10, 0, 0]), today).location, null);
+  assert.equal(metadataFromTags(gpsTags([-10, 0, 0], [10, 0, 0]), today).location, null);
+  assert.equal(metadataFromTags(gpsTags([], [10, 0, 0]), today).location, null);
+  assert.equal(metadataFromTags({ GPSLatitude: [10, 0, 0], GPSLatitudeRef: 'N' }, today).location, null);
+  assert.equal(metadataFromTags({ latitude: 38.6, longitude: -90.2 }, today).location, null, 'only the GPS tags and their letters count');
   assert.equal(metadataFromTags({ DateTimeOriginal: '2027:01:01 00:00:00' }, today).taken, null);
   assert.equal(metadataFromTags({ DateTimeOriginal: '2021:02:30 10:00:00' }, today).taken, null);
   assert.equal(metadataFromTags({ DateTimeOriginal: '0000:00:00 00:00:00' }, today).taken, null);
@@ -112,4 +127,52 @@ test('HEIC photos count as images even when the browser gives them no type', () 
   assert.equal(isPhotoFile({ type: 'image/jpeg', name: 'a.jpg' }), true);
   assert.equal(isPhotoFile({ type: 'application/pdf', name: 'notes.pdf' }), false);
   assert.equal(isPhotoFile(undefined), false);
+});
+
+test('a GPS position without its N/S or E/W letter is dropped rather than put in the wrong hemisphere', async () => {
+  // Without the letters, St. Louis would read as 38.62° N, 90.18° E, in western China.
+  assert.deepEqual(await readPhotoMetadata(exifJpeg({ latitude: 38.6247, longitude: -90.1848, refs: false }), today), noMetadata);
+  assert.equal(metadataFromTags(gpsTags([38, 37, 28.92], [90, 11, 5.28], 'N', ''), today).location, null);
+  assert.equal(metadataFromTags(gpsTags([38, 37, 28.92], [90, 11, 5.28], 'X', 'W'), today).location, null);
+  assert.equal(metadataFromTags(gpsTags([38, 37, 28.92], [90, 11, 5.28], 'E', 'N'), today).location, null);
+});
+
+test('lowercase and padded GPS letters keep their hemisphere', async () => {
+  const santiago = await readPhotoMetadata(exifJpeg({ latitude: -33.4489, longitude: -70.6693, lowerRefs: true }), today);
+  assert.deepEqual(santiago.location, { latitude: -33.4489, longitude: -70.6693, accuracy: null });
+  assert.deepEqual(metadataFromTags(gpsTags([51, 30, 0], [0, 7, 30], ' n ', 'w '), today).location,
+    { latitude: 51.5, longitude: -0.125, accuracy: null });
+  assert.deepEqual(metadataFromTags(gpsTags(35.5, 139.25, 'N', 'E'), today).location,
+    { latitude: 35.5, longitude: 139.25, accuracy: null }, 'a single decimal value counts as degrees');
+});
+
+test('each capture date takes its own UTC offset', async () => {
+  const digitized = await readPhotoMetadata(exifJpeg({ created: '2019:01:02 03:04:05', digitizedOffset: '+09:00', offset: '-05:00' }), today);
+  assert.equal(digitized.taken.offset, '+09:00', 'the creation date pairs with OffsetTimeDigitized, not OffsetTimeOriginal');
+  const original = await readPhotoMetadata(exifJpeg({ taken: '2021:06:14 15:30:05', offset: '-05:00', digitizedOffset: '+09:00' }), today);
+  assert.equal(original.taken.offset, '-05:00');
+  const modify = await readPhotoMetadata(exifJpeg({ taken: '2021:06:14 15:30:05', modifyOffset: '+01:00' }), today);
+  assert.equal(modify.taken.offset, '+01:00', 'OffsetTime fills in when the date has no offset of its own');
+  const own = metadataFromTags({ DateTimeOriginal: '2021:06:14 15:30:05', OffsetTimeOriginal: '-05:00', OffsetTime: '+01:00' }, today);
+  assert.equal(own.taken.offset, '-05:00');
+  assert.equal(metadataFromTags({ CreateDate: '2019:01:02 03:04:05', OffsetTimeOriginal: '-05:00' }, today).taken.offset, null);
+});
+
+test('metadata is read only from JPEG and HEIC files', () => {
+  assert.equal(readsMetadata({ type: 'image/jpeg', name: 'a.jpg' }), true);
+  assert.equal(readsMetadata({ type: 'image/heic', name: 'IMG_0042.HEIC' }), true);
+  assert.equal(readsMetadata({ type: '', name: 'IMG_0042.HEIC' }), true);
+  assert.equal(readsMetadata({ type: '', name: 'photo.JPEG' }), true);
+  assert.equal(readsMetadata({ type: 'image/png', name: 'Pasted image' }), false);
+  assert.equal(readsMetadata({ type: 'image/webp', name: 'shot.webp' }), false);
+  assert.equal(readsMetadata({ type: 'image/png', name: 'renamed.jpg' }), false, 'the type wins over the name');
+  assert.equal(readsMetadata(undefined), false);
+});
+
+test('a photo kept only for its metadata says why it cannot be analyzed', async () => {
+  const big = { type: 'image/jpeg', name: 'big.jpg', size: 41 * 1024 * 1024 };
+  await assert.rejects(preparePhoto(big), error => error.reason === 'size' && /under 40 MB/.test(error.message));
+  assert.match(unreadableNote({ unreadable: 'size' }), /over 40 MB/);
+  assert.match(unreadableNote({ unreadable: 'format' }), /can’t open the image/);
+  assert.doesNotMatch(unreadableNote({ unreadable: 'size' }), /Save it as JPEG/);
 });
