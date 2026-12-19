@@ -7,7 +7,7 @@
 import { approach, legendEntries, legendOpen, legendStorageKey, pinStyle, pulseRings, revealAt, revealLength, shapeGlowLimit, shapeStyle, staggerSchedule, wantsFrame } from './pin-style.js';
 
 // Map tools that place points with map clicks; while one is on, results let clicks through (see styles.css).
-export const clickToolClasses = ['measure-active', 'sun-active', 'sight-active'];
+export const clickToolClasses = ['measure-active', 'sun-active', 'sight-active', 'skyline-active'];
 
 // Where a point result's pin is drawn: at its hit layer's current position, and only while that hit layer is
 // on the map. Anything that takes hit layers off the map or moves them (marker clustering, spiderfy, tweens)

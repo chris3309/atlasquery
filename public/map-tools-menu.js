@@ -7,7 +7,7 @@
 // sweep) are settings rather than tools, so they do not count.
 export const countedTools = [
   'goto-toggle', 'compare-toggle', 'timeline-toggle', 'terrain-3d-toggle', 'fire-toggle',
-  'measure-toggle', 'sight-toggle', 'sun-toggle', 'heat-toggle'
+  'measure-toggle', 'sight-toggle', 'skyline-toggle', 'sun-toggle', 'heat-toggle'
 ];
 
 // A button is on when aria-pressed or aria-expanded says "true".

@@ -62,6 +62,7 @@
     <symbol id="i-swipe" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+    <symbol id="i-skyline" viewBox="0 0 24 24"><path d="m2 19 6-9 3.5 4.5 3-4L22 19H2Z"/><circle cx="17.5" cy="5.5" r="1.8"/></symbol>
     <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M5 16v4h14v-4"/></symbol>
   </svg>
@@ -211,6 +212,7 @@
               <div class="map-tools-section" role="group" aria-labelledby="map-tools-analyze"><p class="map-tools-heading" id="map-tools-analyze">Analyze</p>
                 <button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg><span>Measure</span></button>
                 <button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg><span>Line of sight</span></button>
+                <button id="skyline-toggle" type="button" title="Skyline panorama" aria-label="Skyline panorama" aria-pressed="false" aria-controls="skyline-panel"><svg><use href="#i-skyline"/></svg><span>Skyline panorama</span></button>
                 <button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg><span>Sun and shadows</span></button>
                 <button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg><span>Results heatmap</span></button>
               </div>
@@ -252,6 +254,44 @@
           <p class="sight-status" data-sight="status" role="status" hidden></p>
           <div class="sight-profile" data-sight="profile" aria-live="polite" hidden></div>
           <p class="sight-note" data-sight="note">Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction. Buildings and trees are not modeled.</p>
+        </section>
+        <section class="sight-panel skyline-panel" id="skyline-panel" aria-labelledby="skyline-heading" hidden>
+          <div class="sight-head"><h2 id="skyline-heading"><svg><use href="#i-skyline"/></svg> Skyline panorama</h2><button class="btn icon-btn" type="button" data-skyline="close" aria-label="Close skyline panorama" title="Close (Esc)"><svg><use href="#i-close"/></svg></button></div>
+          <p class="sight-hint" data-skyline="hint"></p>
+          <div class="sight-fields">
+            <label>Eye height<span><input type="number" data-skyline="eye" min="0" max="1000" step="0.1" value="1.7" inputmode="decimal"> m</span></label>
+            <label>Distance<select data-skyline="distance"><option value="10">10 km</option><option value="20">20 km</option><option value="40" selected>40 km</option><option value="60">60 km</option><option value="100">100 km</option></select></label>
+            <label title="How many degrees of the horizon the strip shows at once">Field of view<select data-skyline="fov"><option value="30">30°</option><option value="60">60°</option><option value="90" selected>90°</option><option value="180">180°</option><option value="360">360°</option></select></label>
+          </div>
+          <div class="sight-fields">
+            <label title="×1 keeps true angles, for lining up a photo; ×2 and ×3 stretch heights to show low skylines">Heights<select data-skyline="exaggeration"><option value="1" selected>True ×1</option><option value="2">×2</option><option value="3">×3</option></select></label>
+            <label title="The day the sun's path is drawn for">Sun on<input type="date" data-skyline="date"></label>
+            <label title="The clock's offset from UTC, such as -05:00 or +05:30">UTC offset<input type="text" data-skyline="offset" value="+00:00" maxlength="6" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <fieldset class="sight-model" data-skyline="model">
+            <legend>Heights</legend>
+            <label title="Bare earth: hills and valleys only"><input type="radio" name="skyline-model" value="ground" checked> Ground</label>
+            <label title="Copernicus surface model: includes buildings and trees, out to 30 km"><input type="radio" name="skyline-model" value="surface"> Surface</label>
+          </fieldset>
+          <label class="skyline-check"><input type="checkbox" data-skyline="structures"> Also label towers and masts</label>
+          <div class="sight-actions">
+            <button class="btn" type="button" data-skyline="center">Viewpoint at center</button>
+            <button class="btn" type="button" data-skyline="marked" title="The point marked with a right-click">Marked point</button>
+            <button class="btn" type="button" data-skyline="selected">Selected result</button>
+            <button class="btn" type="button" data-skyline="clear" disabled>Clear</button>
+          </div>
+          <div class="sight-actions skyline-photo-actions">
+            <label class="btn skyline-file">Overlay a photo…<input type="file" accept="image/*" data-skyline="photo-file"></label>
+            <button class="btn" type="button" data-skyline="photo-clue" hidden>Use the clue photo</button>
+          </div>
+          <div class="skyline-photo-fields" data-skyline="photo-fields" hidden>
+            <label>Photo opacity<input type="range" data-skyline="photo-opacity" min="10" max="100" step="1" value="55"></label>
+            <label>Photo width<input type="range" data-skyline="photo-width" min="2" max="150" step="0.5" value="60"><output data-skyline="photo-width-value"></output></label>
+            <button class="btn" type="button" data-skyline="photo-remove" disabled>Remove photo</button>
+          </div>
+          <progress class="skyline-progress" data-skyline="progress" max="1" value="0" aria-label="Terrain tiles loaded" hidden></progress>
+          <p class="sight-status" data-skyline="status" role="status" hidden></p>
+          <p class="sight-note">Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction; peak names from OpenStreetMap. Trees, buildings and haze are not modeled, and real refraction varies. A photo you overlay stays in this browser. Drag it to line it up, and scroll or use the width slider to match its lens. Escape closes.</p>
         </section>
         <section class="sight-panel sun-panel" id="sun-panel" aria-labelledby="sun-heading" hidden>
           <div class="sight-head"><h2 id="sun-heading"><svg><use href="#i-sun"/></svg> Sun and shadows</h2><button class="btn icon-btn" type="button" data-sun="close" aria-label="Close sun and shadows" title="Close"><svg><use href="#i-close"/></svg></button></div>
@@ -367,6 +407,11 @@
           </div>
           <button class="timeline-hide" type="button" data-timeline="hide" title="Hide timeline" aria-label="Hide timeline"><svg><use href="#i-chevron-right"/></svg></button>
         </div>
+        <div class="skyline-strip" id="skyline-strip" hidden>
+          <div class="skyline-strip-head"><strong data-skyline="title">Skyline</strong><span data-skyline="sun"></span><span class="skyline-readout" data-skyline="readout"></span></div>
+          <svg class="skyline-chart" data-skyline="svg" tabindex="0" role="group" aria-label="Skyline panorama" aria-describedby="skyline-readout-help"></svg>
+          <p class="sr-only" id="skyline-readout-help">Drag or use the arrow keys to turn. Hover to trace a ray on the map. Choose a peak name to show it on the map.</p>
+        </div>
         <div class="minimap" id="minimap"></div>
         <div class="map-coords" id="map-coords"></div>
         <div class="coord-hud" id="coord-hud" role="group" aria-label="Map coordinates" hidden></div>
@@ -421,6 +466,7 @@
       <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks (a photo's own GPS position and capture date, when it has them, are read in the browser, pinned on the map and filled into the time machine), describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
       <li><strong>Measure distance and area.</strong> Choose Measure in Map tools and click to add points. Double-click or press Enter to finish, Backspace removes the last point, and Escape clears. Click the first point to close the shape and see its area.</li>
       <li><strong>Check line of sight.</strong> Choose Line of sight in Map tools, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts. Switch Heights to Surface to count buildings and trees, using the Copernicus surface model (30 m cells, so single buildings are blurred).</li>
+      <li><strong>Match a mountain skyline.</strong> Choose Skyline panorama in Map tools, then click the map to set a viewpoint. A strip along the bottom of the map draws the horizon the terrain makes all around it, with named peaks, distances and today’s sun path (or the day you pick). Drag the strip to turn, hover it to trace a ray to the ridge on the map, and choose a peak name to fly there. Overlay your photo, drag it into place and size it to its lens to compare skylines from different candidate spots.</li>
       <li><strong>Trace a network.</strong> Open a power line, substation, tower, pipeline, railway or river result and select Trace network, or select the result and Trace in the results bar. The tracer follows ways that share nodes, step by step, and lists the voltages, operators and substations it finds. Stop, Trace further, Fit, Export GeoJSON and Clear are in its panel, and Escape clears.</li>
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, KML for Google Earth or GPX waypoints for GPS apps, or the results table as CSV for a spreadsheet.</li>
     </ol>

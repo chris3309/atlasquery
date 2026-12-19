@@ -31,7 +31,8 @@ export const sightModels = {
   }
 };
 
-async function loadTile(zoom, x, y) {
+// Reads one Terrarium tile as RGBA pixels. The skyline panorama loads its tiles the same way.
+export async function loadTerrainTile(zoom, x, y) {
   const response = await fetch(terrainTileUrl(zoom, x, y), { signal: AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error(`Terrain tile returned HTTP ${response.status}.`);
   const bitmap = await createImageBitmap(await response.blob(), { colorSpaceConversion: 'none', premultiplyAlpha: 'none' });
@@ -100,7 +101,7 @@ function profileChart(result, label) {
 }
 
 export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
-  const sources = { ground: createTerrainSource(loadTile) };
+  const sources = { ground: createTerrainSource(loadTerrainTile) };
   let model = 'ground';
   const words = () => sightModels[model];
   // The surface source is made on first use, so nothing is fetched until someone picks it.
