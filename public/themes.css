@@ -1,7 +1,12 @@
 /* Color themes, picked from the Theme menu in the header (theme.js); theme-boot.js sets the class
    before the first paint. Each theme is one class on <html> that sets the color, font and map
    variables styles.css reads, so switching never moves anything. Classic is :root itself (no class),
-   and the command center theme lives in theme-command.css on top of Classic's colors. */
+   and the command center theme lives in theme-command.css on top of Classic's colors.
+   The --map-tool-* variables color what the map tools draw with JavaScript (map-tool-colors.js):
+   line for measuring and the sun arrow, accent for the marked point and radar sweep, ok and blocked
+   for line of sight (the blocked part is also dashed), shadow, the network trace, the halo cased
+   under lines so they read on any basemap or imagery, and the viewshed's out-of-view shade. Dark
+   themes case light lines in near black; light themes case dark lines in white. */
 
 :root.theme-analyst{
   color-scheme:dark;
@@ -10,6 +15,8 @@
   --accent:#86b1ff;--accent-dark:#1c2a42;--on-accent:#0c1a33;
   --warn:#e8c06a;--danger:#f08a7e;--ok:#7fd19b;--shadow:#000000;--pin:#86b1ff;
   --map-filter:brightness(1.08) saturate(.55);
+  --map-tool-line:#f2c46d;--map-tool-accent:#86b1ff;--map-tool-ok:#5fd4e6;--map-tool-blocked:#ff8a5c;--map-tool-shadow:#c3a6ff;
+  --map-tool-trace:#b18cff;--map-tool-trace-core:#f1eaff;--map-tool-trace-fresh:#ffffff;--map-tool-halo:#0b0d10;--map-tool-hidden:#07090c;
 }
 
 :root.theme-daylight{
@@ -19,6 +26,8 @@
   --accent:#1f5bd6;--accent-dark:#dfe8fb;--on-accent:#ffffff;
   --warn:#a86200;--danger:#c4321e;--ok:#1f8a4c;--shadow:#1a2533;--pin:#1f5bd6;
   --map-filter:none;
+  --map-tool-line:#b35900;--map-tool-accent:#1f5bd6;--map-tool-ok:#0b6fa0;--map-tool-blocked:#c4321e;--map-tool-shadow:#6a3fd1;
+  --map-tool-trace:#7048e8;--map-tool-trace-core:#2e1a87;--map-tool-trace-fresh:#14093d;--map-tool-halo:#ffffff;--map-tool-hidden:#16202b;
 }
 
 /* High contrast for sunlight: black ink on white, yellow fills, blue for links and active states */
@@ -29,6 +38,8 @@
   --accent:#0040c8;--accent-dark:#fff3b0;--accent-fill:#ffd21f;--on-accent:#000000;
   --warn:#8a5a00;--danger:#c0261a;--ok:#0a7d32;--shadow:#000000;--pin:#e8590c;
   --map-filter:none;--map-filter-light:contrast(1.12) saturate(1.1);
+  --map-tool-line:#000000;--map-tool-accent:#0040c8;--map-tool-ok:#00308f;--map-tool-blocked:#e8105a;--map-tool-shadow:#6b2fbf;
+  --map-tool-trace:#6b2fbf;--map-tool-trace-core:#2a0f66;--map-tool-trace-fresh:#000000;--map-tool-halo:#ffffff;--map-tool-hidden:#000000;
 }
 
 :root.theme-terminal{
@@ -39,6 +50,8 @@
   --warn:#e8e06a;--danger:#ff6b5a;--ok:#3dff7a;--shadow:#000000;--pin:#3dff7a;
   --font:var(--mono);
   --map-filter:grayscale(1) brightness(1.25) sepia(1) hue-rotate(75deg) saturate(2.4) brightness(.75);
+  --map-tool-line:#e8e06a;--map-tool-accent:#3dff7a;--map-tool-ok:#3dff7a;--map-tool-blocked:#ff6b5a;--map-tool-shadow:#8fe3ff;
+  --map-tool-trace:#49f2c2;--map-tool-trace-core:#d8ffe2;--map-tool-trace-fresh:#ffffff;--map-tool-halo:#010603;--map-tool-hidden:#010603;
 }
 
 /* Reds only, dim, so it keeps night vision in a dark room */
@@ -49,6 +62,8 @@
   --accent:#ff5a47;--accent-dark:#3a1210;--on-accent:#1f0504;
   --warn:#ff9a4a;--danger:#ff3b30;--ok:#e0a070;--shadow:#000000;--pin:#ff5a47;
   --map-filter:grayscale(1) brightness(1.1) sepia(1) hue-rotate(-50deg) saturate(3.2) brightness(.6);
+  --map-tool-line:#ff9a4a;--map-tool-accent:#ff5a47;--map-tool-ok:#ffb3a3;--map-tool-blocked:#c42a1e;--map-tool-shadow:#e07a8f;
+  --map-tool-trace:#ff6f61;--map-tool-trace-core:#ffd9d2;--map-tool-trace-fresh:#ffece8;--map-tool-halo:#0b0506;--map-tool-hidden:#0b0506;
 }
 
 /* Warm paper with serif headings, like a printed topographic map */
@@ -60,6 +75,8 @@
   --warn:#9a5b00;--danger:#a8321e;--ok:#3d7a2a;--shadow:#3b2f1a;--pin:#1d6e77;
   --heading-font:'Source Serif 4',Georgia,'Times New Roman',serif;
   --map-filter:none;--map-filter-light:sepia(.35) saturate(.85) brightness(.98);
+  --map-tool-line:#a8421a;--map-tool-accent:#1d6e77;--map-tool-ok:#1d6e77;--map-tool-blocked:#a8321e;--map-tool-shadow:#5b3b8c;
+  --map-tool-trace:#6b3f9e;--map-tool-trace-core:#2f1650;--map-tool-trace-fresh:#1a0d30;--map-tool-halo:#fbf8f1;--map-tool-hidden:#2a2418;
 }
 
 /* Code colors and the sun tool's shadow readout, derived from each new theme's accent */

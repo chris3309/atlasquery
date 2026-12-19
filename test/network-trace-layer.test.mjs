@@ -283,3 +283,28 @@ test('explains timeouts and unreachable servers', () => {
   assert.doesNotMatch(traceErrorText(new TypeError('x is not a function')), /Could not reach/);
   assert.equal(traceErrorText(new Error('What was traced is kept.')), 'What was traced is kept.');
 });
+
+test('recolors a drawn trace when the theme changes', async () => {
+  const { setMapToolColors } = await import('../public/map-tool-colors.js');
+  const { map, panel, added } = setup();
+  const { request } = answers(['power-step-1', 'power-step-2', 'power-step-3'].map(fixture));
+  const tracer = createNetworkTracer({ map, panel, pause: 0, request, fly: () => {} });
+  tracer.popupButton(seedLine, [38.6, -90.29]).click();
+  await until(() => !tracer.running);
+  const drawn = [...[...added][0].layers];
+  assert.ok(drawn.length >= 2);
+  try {
+    setMapToolColors({ trace: '#112233', traceCore: '#445566', traceFresh: '#778899' });
+    assert.equal(traceColors.core, '#445566');
+    tracer.retheme();
+    for (const layer of drawn) {
+      const halo = layer.options.weight > 4;
+      assert.equal(layer.options.color, halo ? '#112233' : '#445566');
+      assert.match(layer.options.glowColor, /^rgba\(17, 34, 51, /);
+      assert.ok(layer.options.renderer, 'restyling keeps the trace renderer');
+    }
+  } finally {
+    setMapToolColors(null);
+    tracer.clear();
+  }
+});

@@ -29,6 +29,7 @@ import { readGenerateResponse, readPhotoResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { createCommandPalette } from './command-palette.js';
 import { createThemePicker, preferredBasemap, readSavedTheme } from './theme.js';
+import { applyMapToolTheme } from './map-tool-colors.js';
 import { home, isNearHome } from './home.js';
 import { createCinematicCamera } from './cinematic-camera.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
@@ -2014,6 +2015,11 @@ function applyPinTheme(theme) {
   const read = name => style.getPropertyValue(`--${name}`);
   setPinPalette({ pin: read('pin'), ok: read('ok'), danger: read('danger'), warn: read('warn'), muted: read('muted'), background: read('bg'), text: read('text') });
 }
+// Map tools that draw with JavaScript take the theme's --map-tool-* colors, then redraw what they show.
+function applyMapToolColors() {
+  applyMapToolTheme(document.documentElement);
+  for (const tool of [measure, sight, sun, tracer, coordinateHud]) tool?.retheme?.();
+}
 const themeMenu = byId('theme-menu');
 const themePicker = createThemePicker({
   menu: themeMenu,
@@ -2021,6 +2027,7 @@ const themePicker = createThemePicker({
   onChange: theme => {
     applyPinTheme(theme);
     pins.retheme();
+    applyMapToolColors();
     // A street basemap follows the theme's tone; imagery stays as it is.
     const next = preferredBasemap(theme, basemap);
     if (next !== basemap) selectBasemap(next);
@@ -2029,6 +2036,7 @@ const themePicker = createThemePicker({
 createDisclosureMenu({ details: themeMenu, items: themePicker.buttons });
 applyPinTheme(themePicker.theme);
 pins.retheme();
+applyMapToolColors();
 selectBasemap(basemap);
 createCommandPalette({ dialog: byId('command-palette'), button: byId('palette-button'), isBlocked: () => byId('dialog').open });
 byId('server-button').addEventListener('click', () => {

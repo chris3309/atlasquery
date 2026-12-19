@@ -2,6 +2,7 @@ import {
   amberMix, beamAngle, boundsCenter, mixColor, parseHexColor, pingFrame, pingSchedule, pulseLevel,
   radarPreference, radarStorageKey, radarTiming, ringRadii, sweepLevel
 } from './radar.js';
+import { luminance, mapToolColors } from './map-tool-colors.js';
 
 const paneName = 'atlas-radar';
 const amber = [255, 200, 87];
@@ -24,7 +25,7 @@ function savePreference(on) {
 
 const rgba = ([r, g, b], alpha) => `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.min(1, alpha)).toFixed(3)})`;
 
-// A radar sweep over the map while a query runs: range rings, a crosshair and a rotating teal beam
+// A radar sweep over the map while a query runs: range rings, a crosshair and a rotating beam in the theme's accent
 // around the search area's center, drawn on one canvas in its own pane that never takes pointer
 // events. found() fades it out and pings each result in the order the radar would reach it;
 // fail() turns it amber and stops it. With reduced motion the beam does not turn: the rings breathe
@@ -34,7 +35,10 @@ const rgba = ([r, g, b], alpha) => `rgba(${r}, ${g}, ${b}, ${Math.max(0, Math.mi
 // once it is known, and `points` returns [lat, lon] pairs for the current results.
 export function createRadarSweep({ map, toggle, points, notify = () => {} }) {
   const motion = typeof matchMedia === 'function' ? matchMedia('(prefers-reduced-motion: reduce)') : null;
-  const accent = parseHexColor(getComputedStyle(document.documentElement).getPropertyValue('--accent'));
+  // The theme's map tool accent (map-tool-colors.js), read at every frame so a theme change shows at once.
+  let accent = parseHexColor(mapToolColors.accent);
+  // The dot at a ping's center: near white on dark themes, a deep shade of the accent on light ones.
+  let dot = [242, 255, 252];
   let enabled = savedPreference();
   let canvas = null;
   let frame = 0;
@@ -183,7 +187,7 @@ export function createRadarSweep({ map, toggle, points, notify = () => {} }) {
       if (ring.dot > 0) {
         context.beginPath();
         context.arc(point.x, point.y, 3.2, 0, Math.PI * 2);
-        context.fillStyle = rgba([242, 255, 252], .9 * ring.dot);
+        context.fillStyle = rgba(dot, .9 * ring.dot);
         context.fill();
       }
     }
@@ -195,6 +199,8 @@ export function createRadarSweep({ map, toggle, points, notify = () => {} }) {
     frame = 0;
     if (!sweep || !canvas) return;
     const now = performance.now();
+    accent = parseHexColor(mapToolColors.accent);
+    dot = luminance(mapToolColors.halo) > .5 ? mixColor(accent, [0, 0, 0], .45) : mixColor(accent, [255, 255, 255], .85);
     const size = map.getSize();
     const ratio = Math.min(2, window.devicePixelRatio || 1);
     const width = Math.max(1, Math.round(size.x * ratio));
