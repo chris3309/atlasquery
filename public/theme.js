@@ -104,6 +104,8 @@ export function createThemePicker({ menu, options, root = document.documentEleme
     const button = document.createElement('button');
     button.type = 'button';
     button.className = 'theme-option';
+    // A radio item in the Theme menu: aria-checked names the current theme to screen readers.
+    button.setAttribute('role', 'menuitemradio');
     button.dataset.theme = entry.id;
     const swatch = document.createElement('span');
     swatch.className = 'theme-swatch';
@@ -115,7 +117,7 @@ export function createThemePicker({ menu, options, root = document.documentEleme
     return button;
   });
   const render = () => {
-    for (const button of buttons) button.setAttribute('aria-pressed', String(button.dataset.theme === theme));
+    for (const button of buttons) button.setAttribute('aria-checked', String(button.dataset.theme === theme));
     // The summary names the current theme, for its tooltip and for screen readers.
     summary?.setAttribute('title', `Theme: ${themeInfo(theme).label}`);
     summary?.setAttribute('aria-label', `Theme: ${themeInfo(theme).label}`);
