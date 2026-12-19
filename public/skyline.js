@@ -366,8 +366,11 @@ export function parseElevation(text) {
 }
 
 // The Overpass query for named peaks and volcanoes (and, optionally, towers and masts with a height)
-// within `distance` meters, as one or two bounding boxes (two where the box crosses the antimeridian).
-export function peakQuery(observer, distance, { structures = false, limit = 4000 } = {}) {
+// within `distance` meters: one or two bounding boxes (two where the box crosses the antimeridian), cut to
+// the circle with around, so the answer's cap is not spent on corners the panorama never reaches.
+export const peakLimit = 4000;
+
+export function peakQuery(observer, distance, { structures = false, limit = peakLimit } = {}) {
   const dLat = distance / 111320;
   const dLon = distance / (111320 * Math.max(0.05, Math.cos(observer.lat * rad)));
   const south = Math.max(-90, observer.lat - dLat).toFixed(5);
@@ -375,11 +378,12 @@ export function peakQuery(observer, distance, { structures = false, limit = 4000
   const west = observer.lon - dLon;
   const east = observer.lon + dLon;
   const boxes = west < -180 ? [[west + 360, 180], [-180, east]] : east > 180 ? [[west, 180], [-180, east - 360]] : [[west, east]];
+  const around = `(around:${Math.round(distance)},${observer.lat.toFixed(5)},${observer.lon.toFixed(5)})`;
   const lines = [];
   for (const [w, e] of boxes) {
     const box = `${south},${w.toFixed(5)},${north},${e.toFixed(5)}`;
-    lines.push(`  node["natural"~"^(peak|volcano)$"]["name"](${box});`);
-    if (structures) lines.push(`  node["man_made"~"^(tower|mast)$"]["height"](${box});`);
+    lines.push(`  node["natural"~"^(peak|volcano)$"]["name"](${box})${around};`);
+    if (structures) lines.push(`  node["man_made"~"^(tower|mast)$"]["height"](${box})${around};`);
   }
   return `[out:json][timeout:60];\n(\n${lines.join('\n')}\n);\nout body qt ${limit};`;
 }

@@ -235,13 +235,13 @@ test('peaks come from named Overpass nodes, and towers need a height', () => {
 test('the peak query asks for named peaks in a box around the viewpoint, split at the antimeridian', () => {
   const text = peakQuery({ lat: 45, lon: 7 }, 40000);
   assert.match(text, /^\[out:json\]/);
-  assert.match(text, /node\["natural"~"\^\(peak\|volcano\)\$"\]\["name"\]\(44\.64\d+,6\.49\d+,45\.35\d+,7\.50\d+\);/);
+  assert.match(text, /node\["natural"~"\^\(peak\|volcano\)\$"\]\["name"\]\(44\.64\d+,6\.49\d+,45\.35\d+,7\.50\d+\)\(around:40000,45\.00000,7\.00000\);/);
   assert.ok(!text.includes('man_made'));
   assert.match(text, /out body qt 4000;$/);
   assert.match(peakQuery({ lat: 45, lon: 7 }, 40000, { structures: true }), /node\["man_made"~"\^\(tower\|mast\)\$"\]\["height"\]/);
   const wrapped = peakQuery({ lat: -17, lon: 179.9 }, 50000);
   assert.equal((wrapped.match(/node\["natural"/g) ?? []).length, 2);
-  assert.match(wrapped, /,180\.00000\);/);
+  assert.match(wrapped, /,180\.00000\)\(around:50000,-17\.00000,179\.90000\);/);
   assert.match(wrapped, /,-180\.00000,/);
 });
 

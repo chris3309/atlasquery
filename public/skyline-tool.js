@@ -8,7 +8,7 @@ import { loadTerrainTile } from './sight.js';
 import { compassPoint, formatClock, formatOffset, localDayStart, parseOffset, startingMoment, sunPosition } from './sun.js';
 import {
   azimuthDelta, computeSkyline, createTileSampler, formatAzimuth, formatKm, horizonLines, labelPeaks, normalizeAzimuth,
-  parseSkylineSettings, peakQuery, peaksFromOverpass, planSkyline, ridgeAt, skylineAt, skylineLimits, sunOverTerrain,
+  parseSkylineSettings, peakLimit, peakQuery, peaksFromOverpass, planSkyline, ridgeAt, skylineAt, skylineLimits, sunOverTerrain,
   sunPathSegments, sunTrack, visiblePeaks
 } from './skyline.js';
 
@@ -163,7 +163,12 @@ export function createSkylineTool({
       while (peakCache.size > 6) peakCache.delete(peakCache.keys().next().value);
     }
     try {
-      return { peaks: await entry, note: '' };
+      const peaks = await entry;
+      // Overpass stops at the cap in an arbitrary order, so a full answer may be missing some names.
+      const note = peaks.length >= peakLimit
+        ? `Overpass returned only the first ${peakLimit.toLocaleString()} named peaks, so some labels may be missing. A shorter distance gives a complete list.`
+        : '';
+      return { peaks, note };
     } catch (error) {
       if (signal.aborted) throw error;
       const reason = error?.message ? ` ${error.message}` : '';
@@ -304,10 +309,11 @@ export function createSkylineTool({
     for (const line of horizon) layers.addLayer(line);
   }
 
+  // Peak markers keep their clicks, so pointing at one doesn't move the viewpoint onto the summit.
   function drawPeaksOnMap() {
     peakLayer.clearLayers();
     for (const sighting of sightings) {
-      const item = L.circleMarker([sighting.peak.lat, sighting.peak.lon], { className: 'skyline-peak', radius: 4, weight: 2 });
+      const item = L.circleMarker([sighting.peak.lat, sighting.peak.lon], { className: 'skyline-peak', radius: 4, weight: 2, bubblingMouseEvents: false });
       item.bindTooltip(`${sighting.peak.name} · ${formatAzimuth(sighting.azimuth)}`, { direction: 'top', className: 'skyline-tip' });
       peakLayer.addLayer(item);
     }
