@@ -263,6 +263,7 @@ test('reads the pin in a geo: link’s q, as Android shares it, instead of the 0
   assert.deepEqual(parseLocation('geo:0,0?q=38.627,-90.199(Gateway Arch)'), { lat: 38.627, lng: -90.199, kind: 'geo: link', precision: 1 });
   assertPoint('geo:0,0?q=38.627,-90.199', arch, 0, 'geo: link');
   assertPoint('geo:0,0?q=38.627%2C%20-90.199%28Gateway%20Arch%29', arch, 0, 'geo: link');
+  assertPoint('geo:0,0?q=38.627,-90.199(Arch & grounds)', arch, 0, 'geo: link');
   assert.deepEqual(parseLocation('geo:38.6,-90.2?z=16&q=38.627,-90.199(Arch)'), { lat: 38.627, lng: -90.199, kind: 'geo: link', precision: 1, zoom: 16 });
   assertError('geo:0,0?q=38.627,-190.199', /longitude -190.199 is outside/);
   // A place name to search for has no coordinates, so it is refused rather than sent to 0° N 0° E.

@@ -338,7 +338,8 @@ function linkPoint(lat, lng, kind, zoom) {
 
 // Android's form geo:0,0?q=lat,lng(label) puts the pin in q and leaves 0,0 as a placeholder, and
 // geo:0,0?q=some+address names a place to search for. The q pin beats the view, as a marker does in links.
-const geoPinPattern = new RegExp(`^${number}\\s*,\\s*${number}\\s*(?:\\(.*\\))?\\s*$`, 's');
+// A label with a bare & is cut short by the query split, so its closing bracket may be missing.
+const geoPinPattern = new RegExp(`^${number}\\s*,\\s*${number}\\s*(?:\\(.*)?$`, 's');
 
 function parseGeoUri(text) {
   const match = text.match(/^geo:\s*([-+]?\d+(?:\.\d+)?)\s*,\s*([-+]?\d+(?:\.\d+)?)(?:\s*,\s*[-+]?\d+(?:\.\d+)?)?([;?].*)?$/i);
