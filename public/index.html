@@ -57,6 +57,7 @@
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6m2 4.4a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4"/></symbol>
     <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Zm3.5-3.5 2 2M10 10l3 3m.5-6.5 2 2"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-range" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 18.4 5.6"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5m0 15V22M2 12h2.5m15 0H22M4.9 4.9l1.8 1.8m10.6 10.6 1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
     <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20M8.5 9.5 6 12l2.5 2.5m7-5L18 12l-2.5 2.5"/></symbol>
     <symbol id="i-swipe" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></symbol>
@@ -212,6 +213,7 @@
                 <button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg><span>Measure</span></button>
                 <button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg><span>Line of sight</span></button>
                 <button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg><span>Sun and shadows</span></button>
+                <button id="range-toggle" type="button" title="Range rings and bearing line" aria-label="Range rings and bearing line" aria-pressed="false" aria-controls="range-panel"><svg><use href="#i-range"/></svg><span>Range rings</span></button>
                 <button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg><span>Results heatmap</span></button>
               </div>
               <div class="map-tools-section" role="group" aria-labelledby="map-tools-display"><p class="map-tools-heading" id="map-tools-display">Display</p>
@@ -302,6 +304,23 @@
             <button class="btn" type="button" data-measure="clear" disabled>Clear</button>
           </div>
           <p class="sight-note">Geodesic distances and bearings on the WGS84 ellipsoid; bearings are from true north. Drag a point to move it. Enter finishes, Backspace removes the last point, and Escape clears.</p>
+        </section>
+        <section class="sight-panel range-panel" id="range-panel" aria-labelledby="range-heading" hidden>
+          <div class="sight-head"><h2 id="range-heading"><svg><use href="#i-range"/></svg> Range rings</h2><button class="btn icon-btn" type="button" data-range="close" aria-label="Close range rings" title="Close (Esc)"><svg><use href="#i-close"/></svg></button></div>
+          <p class="sight-hint">Rings start on the marked point, or the map center when nothing is marked. Click the map or drag the center to move them.</p>
+          <div class="sight-fields range-fields">
+            <label class="range-radii" title="Distances in m, km, mi, ft or nmi. A number without a unit takes the next unit after it.">Radii<input type="text" data-range="radii" value="1, 5, 10 km" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+            <label title="Degrees clockwise from true north, or a compass point such as NE">Bearing<span><input type="text" data-range="bearing" placeholder="Optional" inputmode="decimal" spellcheck="false" autocomplete="off"> °T</span></label>
+            <label title="Degrees either side of the bearing, to draw a cone">± spread<span><input type="text" data-range="spread" placeholder="Optional" inputmode="decimal" spellcheck="false" autocomplete="off"> °</span></label>
+          </div>
+          <p class="sight-status" data-range="status" role="status" hidden></p>
+          <dl class="measure-stats" data-range="stats" aria-live="polite"></dl>
+          <div class="sight-actions">
+            <button class="btn" type="button" data-range="mark">Use marked point</button>
+            <button class="btn" type="button" data-range="center">Map center</button>
+            <button class="btn" type="button" data-range="copy" title="Copy the center, rings and bearing as text">Copy</button>
+          </div>
+          <p class="sight-note">Rings are true distance on the WGS84 ellipsoid and the bearing line is a geodesic from true north, so on this map they bend and stretch away from the equator. Escape closes.</p>
         </section>
         <section class="sight-panel trace-panel" id="trace-panel" aria-labelledby="trace-heading" hidden>
           <div class="sight-head"><h2 id="trace-heading"><svg><use href="#i-network"/></svg> <span data-trace="title">Network trace</span></h2><button class="btn icon-btn" type="button" data-trace="close" aria-label="Clear network trace" title="Clear trace (Esc)"><svg><use href="#i-close"/></svg></button></div>

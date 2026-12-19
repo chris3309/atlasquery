@@ -319,8 +319,8 @@ kbd{margin-left:auto;border:1px solid color-mix(in srgb,var(--accent) 73%,var(--
 .atlas-pin-tip-dot{width:8px;height:8px;border-radius:50%}
 .atlas-pin-tip-name{max-width:260px;overflow:hidden;text-overflow:ellipsis;font-weight:650}
 .atlas-pin-tip-tag{grid-column:2;max-width:260px;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font:.7rem var(--mono)}
-/* While measure, sun or line of sight places points with map clicks, the results canvas lets clicks through to the tool, as the tools expect of result shapes. */
-#map.measure-active .leaflet-atlas-results-pane canvas,#map.sun-active .leaflet-atlas-results-pane canvas,#map.sight-active .leaflet-atlas-results-pane canvas{pointer-events:none}
+/* While measure, sun, line of sight or range rings places points with map clicks, the results canvas lets clicks through to the tool, as the tools expect of result shapes. */
+#map.measure-active .leaflet-atlas-results-pane canvas,#map.sun-active .leaflet-atlas-results-pane canvas,#map.sight-active .leaflet-atlas-results-pane canvas,#map.range-active .leaflet-atlas-results-pane canvas{pointer-events:none}
 /* The legend sits left of the .map-controls column (right 16px + 36px wide, 12px + 36px on phones), which runs the full map height on phones. */
 #map .leaflet-right .pin-legend{margin-right:60px}
 @media(max-width:700px){#map .leaflet-right .pin-legend{margin-right:56px}}
@@ -768,7 +768,7 @@ dialog.palette[open]::backdrop{animation:palette-fade .2s ease-out}
 .sun-marker:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 8%,var(--strong));outline-offset:3px}
 #map.measure-active{cursor:crosshair}
 /* While a tool places points with map clicks, results let clicks through, so a point can go on a result instead of opening its popup. */
-#map.measure-active .leaflet-overlay-pane path.leaflet-interactive,#map.sun-active .leaflet-overlay-pane path.leaflet-interactive,#map.sight-active .leaflet-overlay-pane path.leaflet-interactive{pointer-events:none;cursor:crosshair}
+#map.measure-active .leaflet-overlay-pane path.leaflet-interactive,#map.sun-active .leaflet-overlay-pane path.leaflet-interactive,#map.sight-active .leaflet-overlay-pane path.leaflet-interactive,#map.range-active .leaflet-overlay-pane path.leaflet-interactive{pointer-events:none;cursor:crosshair}
 .measure-point{border-radius:50%;border:2px solid color-mix(in srgb,var(--surface) 29%,var(--bg));background:color-mix(in srgb,var(--warn) 79%,var(--strong));box-shadow:0 0 0 1.5px color-mix(in srgb,var(--warn) 79%,var(--strong));cursor:move}
 .measure-point.first{background:color-mix(in srgb,var(--accent) 8%,var(--strong))}
 .measure-point.closable{box-shadow:0 0 0 4px color-mix(in srgb,color-mix(in srgb,var(--warn) 79%,var(--strong)) 60%,transparent);cursor:pointer}
@@ -784,6 +784,18 @@ dialog.palette[open]::backdrop{animation:palette-fade .2s ease-out}
 .measure-closing{color:color-mix(in srgb,var(--warn) 79%,var(--strong))}
 .measure-close{display:flex;align-items:center;gap:7px;color:color-mix(in srgb,var(--text) 72%,var(--muted));font-size:.75rem}
 .measure-close:has(input:disabled){color:color-mix(in srgb,var(--muted) 75%,var(--border))}
+/* Range rings: the ring, line and cone colors come from the theme's accent, so they follow every theme. */
+#map.range-active{cursor:crosshair}
+.range-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.range-fields .range-radii{grid-column:1/-1}
+.sight-fields input[aria-invalid=true]{border-color:var(--danger)}
+.leaflet-overlay-pane path.range-ring{stroke:var(--accent);stroke-width:2;stroke-opacity:.9;fill:none}
+.leaflet-overlay-pane path.range-bearing{stroke:color-mix(in srgb,var(--accent) 55%,var(--strong));stroke-width:2.5;stroke-opacity:.95;stroke-dasharray:8 5;fill:none}
+.leaflet-overlay-pane path.range-wedge{stroke:var(--accent);stroke-width:1.5;stroke-opacity:.8;fill:var(--accent);fill-opacity:.12}
+.leaflet-overlay-pane path.range-wedge-outline{fill:none}
+.range-center{border-radius:50%;border:2px solid color-mix(in srgb,var(--surface) 29%,var(--bg));background:var(--accent-fill);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 8%,var(--strong)),0 2px 8px color-mix(in srgb,var(--shadow) 67%,transparent);cursor:move}
+.range-center:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 8%,var(--strong));outline-offset:3px}
+.leaflet-tooltip.range-label{border-color:color-mix(in srgb,var(--accent) 40%,var(--border))}
 @media(max-width:700px){.sight-panel{top:auto;bottom:16px;left:12px;width:calc(100% - 24px);max-height:62%}}
 /* Network tracer: its panel sits at the top right beside the map buttons, so it can stay open with the other map tools. */
 .sight-panel.trace-panel{left:auto;right:62px;width:min(330px,calc(100% - 94px))}
