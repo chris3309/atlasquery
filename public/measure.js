@@ -304,8 +304,11 @@ export function formatBearing(value, locale) {
   return `${number(rounded, 1, locale)}° ${compassPoint(rounded)}`;
 }
 
+// Six decimals, without the "-0.000000" that toFixed gives a tiny negative number.
+const coordinateText = value => (Math.abs(value) < 5e-7 ? 0 : value).toFixed(6);
+
 export function formatCoordinate(point) {
-  return `${point.lat.toFixed(6)}, ${normalizeLon(point.lon).toFixed(6)}`;
+  return `${coordinateText(point.lat)}, ${coordinateText(normalizeLon(point.lon))}`;
 }
 
 // Plain-text summary for the clipboard.

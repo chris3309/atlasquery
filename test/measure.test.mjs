@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  authalicRadius, bearing, compassPoint, distance, formatArea, formatBearing, formatLength, geodesicPath, haversine, inverse,
+  authalicRadius, bearing, formatCoordinate, compassPoint, distance, formatArea, formatBearing, formatLength, geodesicPath, haversine, inverse,
   measurePath, measurementText, normalizeLon, polygonArea, unwrapLon, vincenty, wgs84
 } from '../public/measure.js';
 
@@ -209,4 +209,9 @@ test('writes a plain-text summary for the clipboard', () => {
   assert.match(closed, /^Perimeter: \d+ mi$/m);
   assert.match(closed, /^Leg 3 \(closing\): /m);
   assert.match(measurementText([{ lat: 1, lon: 361 }], { locale: 'en-US' }), /^1\.000000, 1\.000000$/m);
+});
+
+test('coordinates never read as -0.000000', () => {
+  assert.equal(formatCoordinate({ lat: -0.0000001, lon: -0.0000002 }), '0.000000, 0.000000');
+  assert.equal(formatCoordinate({ lat: -0.000001, lon: 200 }), '-0.000001, -160.000000');
 });

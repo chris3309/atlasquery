@@ -105,7 +105,7 @@ export function createSunTool({ map, toggle, panel, photo = () => null, onActiva
   }
 
   function line(from, to, style) {
-    const layer = L.polyline([[from.lat, from.lon], [to.lat, to.lon]], style);
+    const layer = L.polyline([[from.lat, mapLon(from.lon)], [to.lat, mapLon(to.lon)]], style);
     layers.addLayer(layer);
     drawn.push(layer);
   }
@@ -241,12 +241,18 @@ export function createSunTool({ map, toggle, panel, photo = () => null, onActiva
     matches.append(summary, list);
   }
 
+  // The sun math uses the longitude wrapped to -180..180, but the drawing stays on the copy of the world
+  // that was clicked, so a point set after panning past the date line is drawn where it was placed.
+  function mapLon(lon) {
+    return point.mapLon + ((((lon - point.lon) % 360) + 540) % 360) - 180;
+  }
+
   function setPoint(next) {
-    if (!(Math.abs(next.lat) <= 90)) return;
-    point = { lat: next.lat, lon: ((next.lon + 540) % 360) - 180 };
-    if (marker) marker.setLatLng([point.lat, point.lon]);
+    if (!(Math.abs(next.lat) <= 90) || !Number.isFinite(next.lon)) return;
+    point = { lat: next.lat, lon: ((((next.lon + 180) % 360) + 360) % 360) - 180, mapLon: next.lon };
+    if (marker) marker.setLatLng([point.lat, point.mapLon]);
     else {
-      marker = L.marker([point.lat, point.lon], { icon: pointIcon, draggable: true, keyboard: true, title: 'Shadow point', alt: 'Shadow point', autoPan: true });
+      marker = L.marker([point.lat, point.mapLon], { icon: pointIcon, draggable: true, keyboard: true, title: 'Shadow point', alt: 'Shadow point', autoPan: true });
       marker.on('dragend', () => {
         const { lat, lng } = marker.getLatLng();
         setPoint({ lat, lon: lng });

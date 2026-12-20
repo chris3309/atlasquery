@@ -299,3 +299,12 @@ test('the G shortcut works only when nothing that takes typing has focus', () =>
   assert.equal(isGotoShortcut({ key: 'g', repeat: true }, body), false);
   assert.equal(isGotoShortcut({ key: 'h' }, body), false);
 });
+
+test('reads the Street View links that result popups make', async () => {
+  const { placeLinks } = await import('../public/place-links.js');
+  const streetView = placeLinks(38.8106, -90.6998).find(link => link.label === 'Street View');
+  const point = parseLocation(streetView.href);
+  assert.equal(point.lat, 38.8106);
+  assert.equal(point.lng, -90.6998);
+  assert.equal(point.kind, 'Google Maps link');
+});
