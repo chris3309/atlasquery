@@ -12,6 +12,9 @@ import {
   sunPathSegments, sunTrack, visiblePeaks
 } from './skyline.js';
 
+// Fired on the map when a tool that places points with map clicks opens.
+export const clickToolEvent = 'atlas:clicktool';
+
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const groundAttribution = 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>';
 const peakAttribution = 'Peaks &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>';
@@ -303,7 +306,7 @@ export function createSkylineTool({
   function drawHorizon() {
     clearHorizon();
     if (!result) return;
-    horizon = horizonLines(result.skyline).map(line => L.polyline(line, {
+    horizon = horizonLines(result.skyline).map(line => L.polyline(line.map(([lat, lon]) => [lat, mapLon(lon)]), {
       className: 'skyline-horizon', interactive: false, weight: 2, attribution: attribution()
     }));
     for (const line of horizon) layers.addLayer(line);
@@ -313,7 +316,7 @@ export function createSkylineTool({
   function drawPeaksOnMap() {
     peakLayer.clearLayers();
     for (const sighting of sightings) {
-      const item = L.circleMarker([sighting.peak.lat, sighting.peak.lon], { className: 'skyline-peak', radius: 4, weight: 2, bubblingMouseEvents: false });
+      const item = L.circleMarker([sighting.peak.lat, mapLon(sighting.peak.lon)], { className: 'skyline-peak', radius: 4, weight: 2, bubblingMouseEvents: false });
       item.bindTooltip(`${sighting.peak.name} · ${formatAzimuth(sighting.azimuth)}`, { direction: 'top', className: 'skyline-tip' });
       peakLayer.addLayer(item);
     }
@@ -326,7 +329,7 @@ export function createSkylineTool({
 
   function showRay(ridge) {
     if (!viewpoint || !Number.isFinite(ridge.lat)) return clearRay();
-    const latlngs = [[viewpoint.lat, viewpoint.lon], [ridge.lat, ridge.lon]];
+    const latlngs = [[viewpoint.lat, viewpoint.mapLon], [ridge.lat, mapLon(ridge.lon)]];
     if (hoverRay) hoverRay.setLatLngs(latlngs);
     else {
       hoverRay = L.polyline(latlngs, { className: 'skyline-ray', interactive: false, weight: 2 });
@@ -518,7 +521,7 @@ export function createSkylineTool({
       );
       const go = event => {
         event.stopPropagation();
-        fly({ lat: sighting.peak.lat, lon: sighting.peak.lon }, sighting.peak.name);
+        fly({ lat: sighting.peak.lat, lon: mapLon(sighting.peak.lon) }, sighting.peak.name);
       };
       group.addEventListener('click', go);
       group.addEventListener('pointerdown', event => event.stopPropagation());
@@ -792,15 +795,23 @@ export function createSkylineTool({
 
   // ---- Viewpoint and lifecycle ----
 
+  // A longitude as drawn on the map: the copy nearest the viewpoint as it was clicked.
+  function mapLon(lon) {
+    if (!viewpoint) return lon;
+    return viewpoint.mapLon + ((((lon - viewpoint.lon) % 360) + 540) % 360) - 180;
+  }
+
   function setViewpoint(next) {
     if (!validSightPoint(next)) {
       showStatus(`Skyline panoramas work between 84° north and south.`, true);
       return;
     }
-    viewpoint = { lat: next.lat, lon: ((next.lon + 540) % 360) - 180 };
-    if (marker) marker.setLatLng([viewpoint.lat, viewpoint.lon]);
+    // The terrain math uses the longitude wrapped to -180..180; the map drawing stays on the copy of the
+    // world that was clicked, so a viewpoint set after panning past the date line stays in view.
+    viewpoint = { lat: next.lat, lon: ((((next.lon + 180) % 360) + 360) % 360) - 180, mapLon: next.lon };
+    if (marker) marker.setLatLng([viewpoint.lat, viewpoint.mapLon]);
     else {
-      marker = L.marker([viewpoint.lat, viewpoint.lon], { icon: markerIcon, draggable: true, keyboard: true, title: 'Skyline viewpoint', alt: 'Skyline viewpoint', autoPan: true });
+      marker = L.marker([viewpoint.lat, viewpoint.mapLon], { icon: markerIcon, draggable: true, keyboard: true, title: 'Skyline viewpoint', alt: 'Skyline viewpoint', autoPan: true });
       marker.on('dragend', () => {
         const { lat, lng } = marker.getLatLng();
         setViewpoint({ lat, lon: lng });
@@ -844,6 +855,8 @@ export function createSkylineTool({
     map.getContainer().classList.toggle('skyline-active', active);
     if (active) {
       onActivate();
+      // Tells the other tools that place points with map clicks that this one opened (see below).
+      map.fire(clickToolEvent, { tool: 'skyline' });
       fillDates();
       layers.addTo(map);
       peakLayer.addTo(map);
@@ -861,6 +874,11 @@ export function createSkylineTool({
   map.on('click', event => {
     if (!active) return;
     setViewpoint({ lat: event.latlng.lat, lon: event.latlng.lng });
+  });
+  // Another tool that places points with map clicks opened, so this one closes and a click never moves two.
+  // The range rings and skyline tools close each other this way, since neither knows the other in app.js.
+  map.on(clickToolEvent, event => {
+    if (event.tool !== 'skyline') setActive(false);
   });
   toggle.addEventListener('click', () => setActive(!active));
   byName('close').addEventListener('click', () => {
