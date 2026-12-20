@@ -4,6 +4,9 @@
 import { formatBearing, formatCoordinate } from './measure.js';
 import { bearingPath, labelBearing, labelPoint, parseBearing, parseRadii, parseSpread, rangeText, ringPath, wedgePath } from './range-rings.js';
 
+// Fired on the map when a tool that places points with map clicks opens.
+export const clickToolEvent = 'atlas:clicktool';
+
 const radiiKey = 'atlas-query-range-radii';
 const line = className => ({ className, interactive: false, fill: false });
 
@@ -120,6 +123,8 @@ export function createRangeRingsTool({ map, toggle, panel, markedPoint = () => n
     map.getContainer().classList.toggle('range-active', active);
     if (active) {
       onActivate();
+      // Tells the other tools that place points with map clicks that this one opened (see below).
+      map.fire(clickToolEvent, { tool: 'range' });
       layers.addTo(map);
       const pin = markedPoint();
       if (pin) setCenter(pin, 'marked point');
@@ -154,6 +159,11 @@ export function createRangeRingsTool({ map, toggle, panel, markedPoint = () => n
     event.preventDefault();
     setActive(false);
     toggle.focus();
+  });
+  // Another tool that places points with map clicks opened, so this one closes and a click never moves two.
+  // The range rings and skyline tools close each other this way, since neither knows the other in app.js.
+  map.on(clickToolEvent, event => {
+    if (event.tool !== 'range') setActive(false);
   });
   toggle.addEventListener('click', () => setActive(!active));
   byName('close').addEventListener('click', () => {
