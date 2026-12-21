@@ -134,25 +134,6 @@ test('the filter matches description, query text, label and clue plan, ignoring 
   assert.deepEqual(match('libraries motorway'), []);
 });
 
-test('relative time labels', () => {
-  const now = new Date(2026, 11, 16, 14, 30).getTime();
-  const at = (...parts) => new Date(...parts).getTime();
-  assert.equal(relativeTime(now - 10000, now), 'Just now');
-  assert.equal(relativeTime(now + 60000, now), 'Just now');
-  assert.equal(relativeTime(now - 5 * 60000, now), '5 min ago');
-  assert.equal(relativeTime(now - 59 * 60000, now), '59 min ago');
-  assert.equal(relativeTime(at(2026, 11, 16, 11, 0), now), '3 hr ago');
-  assert.equal(relativeTime(at(2026, 11, 15, 23, 0), now), 'Yesterday');
-  assert.equal(relativeTime(at(2026, 11, 15, 0, 5), now), 'Yesterday');
-  assert.equal(relativeTime(at(2026, 11, 12, 9, 0), now), '4 days ago');
-  assert.equal(relativeTime(at(2026, 10, 2, 9, 0), now, 'en-US'), 'Nov 2');
-  assert.equal(relativeTime(at(2025, 10, 2, 9, 0), now, 'en-US'), 'Nov 2, 2025');
-  // Just after midnight, an entry from late last night is yesterday, while one 20 minutes ago is still in minutes.
-  const earlyMorning = at(2026, 11, 16, 0, 30);
-  assert.equal(relativeTime(at(2026, 11, 15, 23, 0), earlyMorning), 'Yesterday');
-  assert.equal(relativeTime(at(2026, 11, 16, 0, 10), earlyMorning), '20 min ago');
-});
-
 test('history groups entries under day headings', () => {
   const now = new Date(2026, 11, 21, 15, 0).getTime();
   const at = (day, hour) => new Date(2026, 11, day, hour, 0).getTime();
@@ -175,4 +156,23 @@ test('history groups entries under day headings', () => {
   assert.deepEqual(groupHistory([], now), []);
   assert.equal(historyGroup(ql('x', at(15, 12)), now), 'week');
   assert.equal(historyGroup(ql('x', at(14, 23)), now), 'older');
+});
+
+test('relative time labels', () => {
+  const now = new Date(2026, 11, 16, 14, 30).getTime();
+  const at = (...parts) => new Date(...parts).getTime();
+  assert.equal(relativeTime(now - 10000, now), 'Just now');
+  assert.equal(relativeTime(now + 60000, now), 'Just now');
+  assert.equal(relativeTime(now - 5 * 60000, now), '5 min ago');
+  assert.equal(relativeTime(now - 59 * 60000, now), '59 min ago');
+  assert.equal(relativeTime(at(2026, 11, 16, 11, 0), now), '3 hr ago');
+  assert.equal(relativeTime(at(2026, 11, 15, 23, 0), now), 'Yesterday');
+  assert.equal(relativeTime(at(2026, 11, 15, 0, 5), now), 'Yesterday');
+  assert.equal(relativeTime(at(2026, 11, 12, 9, 0), now), '4 days ago');
+  assert.equal(relativeTime(at(2026, 10, 2, 9, 0), now, 'en-US'), 'Nov 2');
+  assert.equal(relativeTime(at(2025, 10, 2, 9, 0), now, 'en-US'), 'Nov 2, 2025');
+  // Just after midnight, an entry from late last night is yesterday, while one 20 minutes ago is still in minutes.
+  const earlyMorning = at(2026, 11, 16, 0, 30);
+  assert.equal(relativeTime(at(2026, 11, 15, 23, 0), earlyMorning), 'Yesterday');
+  assert.equal(relativeTime(at(2026, 11, 16, 0, 10), earlyMorning), '20 min ago');
 });
