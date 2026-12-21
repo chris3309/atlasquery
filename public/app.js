@@ -23,7 +23,7 @@ import { createMeasureTool } from './measure-tool.js';
 import { createCodeEditor } from './code-editor.js';
 import { overpassErrorLine } from './code-syntax.js';
 import { createResultFilter, parseResultFilter } from './result-filter.js';
-import { ariaSort, nextSort, shownSummary, sortRows } from './table-sort.js';
+import { ariaSort, focusAfterRender, nextSort, pageForKey, shownSummary, sortRows } from './table-sort.js';
 import { anySignal } from './signals.js';
 import { readGenerateResponse, readPhotoResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
@@ -1231,7 +1231,11 @@ function selectResult(key, move) {
   selected = key;
   pins.select(key);
   updateTraceButton();
+  // A result picked on the map turns the table to the page that holds its row, unless the filter hides it.
+  const holding = pageForKey(shownRows(), key, keyFor, pageSize, page);
+  if (holding != null) page = holding;
   renderRows();
+  revealSelectedRow();
   const layer = layers.get(key);
   if (move && layer) {
     if (clusters.reveal(key)) return;
@@ -1352,18 +1356,61 @@ function showSortHeaders() {
   }
 }
 
+// The rows the table shows, filtered and sorted, across all pages.
+function shownRows(showSight = sight.hasViewshed()) {
+  const terms = parseResultFilter(byId('filter-results').value.trim());
+  // Filtering first leaves fewer rows to sort, and gives the same order because the sort is stable.
+  return tableOrder(showSight, terms.length ? elements.filter(item => resultMatches(item, terms)) : elements);
+}
+
+// What has keyboard focus in the table before a redraw, so it can be put back afterwards.
+function tableFocus() {
+  const active = document.activeElement;
+  if (!active || active === document.body) return null;
+  if (active.id === 'previous' || active.id === 'next') return { kind: active.id };
+  const button = active.closest?.('#result-rows button.row-name');
+  return button ? { kind: 'row', key: button.dataset.key } : null;
+}
+
+function restoreTableFocus(focus) {
+  const target = focusAfterRender(focus, {
+    keys: [...byId('result-rows').querySelectorAll('button.row-name:not(:disabled)')].map(button => button.dataset.key),
+    previousDisabled: byId('previous').disabled,
+    nextDisabled: byId('next').disabled
+  });
+  if (!target) return;
+  const node = target.kind === 'row' ? [...byId('result-rows').querySelectorAll('button.row-name')].find(button => button.dataset.key === target.key)
+    : target.kind === 'info' ? byId('page-info') : target.kind === 'filter' ? byId('filter-results') : byId(target.kind);
+  node?.focus({ preventScroll: target.kind !== 'row' });
+}
+
+// Scrolls the table box so the selected row is in view, without scrolling the page around it.
+function revealSelectedRow() {
+  const row = byId('result-rows').querySelector('tr.is-selected');
+  const wrap = row?.closest('.table-wrap');
+  if (!wrap) return;
+  const box = wrap.getBoundingClientRect();
+  const rect = row.getBoundingClientRect();
+  const top = box.top + (wrap.querySelector('thead')?.offsetHeight ?? 0);
+  if (rect.top < top) wrap.scrollTop -= top - rect.top;
+  else if (rect.bottom > box.bottom) wrap.scrollTop += rect.bottom - box.bottom;
+}
+
 function renderRows() {
   const filter = byId('filter-results').value.trim();
-  const terms = parseResultFilter(filter);
   const showSight = sight.hasViewshed();
-  // Filtering first leaves fewer rows to sort, and gives the same order because the sort is stable.
-  const filtered = tableOrder(showSight, terms.length ? elements.filter(item => resultMatches(item, terms)) : elements);
+  const focus = tableFocus();
+  const filtered = shownRows(showSight);
+  // A filter or a smaller result set can leave the page past the end; show the last page instead of nothing.
+  page = Math.min(page, Math.max(0, Math.ceil(filtered.length / pageSize) - 1));
   const offset = page * pageSize;
   byId('sight-heading-column').hidden = !showSight;
   const rows = filtered.slice(offset, offset + pageSize).map(item => {
     const key = keyFor(item);
     const row = element('tr', selected === key ? 'is-selected' : null);
     const name = element('button', 'row-name', featureName(item));
+    name.dataset.key = key;
+    if (selected === key) name.setAttribute('aria-current', 'true');
     name.disabled = !layers.has(key);
     name.addEventListener('click', () => selectResult(key, true));
     const coord = coordinates(item);
@@ -1410,6 +1457,7 @@ function renderRows() {
   shown.textContent = shownSummary(filtered.length, elements.length);
   shown.hidden = !shown.textContent;
   showSortHeaders();
+  restoreTableFocus(focus);
 }
 
 function emptyCell(state) {
