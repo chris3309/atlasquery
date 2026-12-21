@@ -82,3 +82,8 @@ test('the fire, Wayback and Daily satellite bars share one stacking column', () 
   }
   assert.match(css, /\.map-bars\{position:absolute;[^}]*display:flex;flex-direction:column-reverse/);
 });
+
+test('the palette finds the coordinate format switch by plus code', async () => {
+  const { filterActions, paletteActions } = await import('../public/command-palette.js');
+  assert.equal(filterActions(paletteActions, 'plus code')[0].action.id, 'coord-format');
+});
