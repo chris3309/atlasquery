@@ -955,3 +955,14 @@ td.empty-cell{width:auto;padding:22px 21px;white-space:normal;font-family:inheri
 .sight-model input{position:absolute;opacity:0;pointer-events:none}
 .sight-model label:has(input:checked){background:color-mix(in srgb,var(--surface) 14%,var(--border));color:var(--accent);box-shadow:inset 0 0 0 1px color-mix(in srgb,color-mix(in srgb,var(--accent) 70%,var(--strong)) 62%,var(--bg))}
 .sight-model label:has(input:focus-visible){outline:2px solid var(--accent);outline-offset:1px}
+/* Travel-time area */
+.reach-fields{grid-template-columns:minmax(0,1fr) minmax(0,1fr) auto;align-items:end}
+.reach-draw .btn{height:30px;white-space:nowrap}
+.reach-limit{display:flex;align-items:center;gap:7px;font-size:.78rem;color:color-mix(in srgb,var(--text) 60%,var(--muted))}
+.reach-limit input{accent-color:var(--accent)}
+.reach-limit:has(input:disabled){opacity:.55}
+.reach-panel [data-reach="pick"][aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+.leaflet-container.reach-picking{cursor:crosshair}
+.reach-area{fill:var(--accent);fill-opacity:.14;stroke:var(--accent);stroke-width:2;stroke-linejoin:round;stroke-dasharray:6 4}
+.reach-origin{border-radius:50%;background:var(--accent);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--accent),0 2px 8px color-mix(in srgb,var(--shadow) 45%,transparent)}
+.run-area-note{margin-top:6px;font-size:.75rem;color:var(--accent)}

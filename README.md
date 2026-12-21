@@ -131,6 +131,16 @@ What it finds depends on OpenStreetMap tagging. Connection is by shared nodes on
 
 To try it near St. Louis, run `nwr[power=substation]({{bbox}}); out geom;` on the default map view, open a substation and select **Trace network**, or run `way[waterway=river][name="Mississippi River"]({{bbox}}); out geom;` and trace the river from one of its ways.
 
+## Travel-time area
+
+**Travel-time area** in **Map tools** shows how far you can walk, cycle or drive from a point in up to 60 minutes, along OpenStreetMap roads and paths, and can keep searches inside that area: "cafés within a 10-minute walk of the hotel".
+
+- The start is the coordinate display's marked point, or the map center when nothing is marked. **Use marked point**, **Map center**, **Pick on map** (then click the map) or dragging the start marker moves it.
+- Choose **Walk**, **Bike** or **Drive** and a time, then **Draw area** (or Enter in the time box). The area is drawn as a dashed outline, the map moves to show it, and the panel gives its size. Changing the start, the way of travel or the time clears it until you draw again.
+- Tick **Search inside this area when I run a query**, and **Run query** puts the area's outline where the query has `({{bbox}})`, using Overpass's `poly:` filter, so templates, generated searches and clue searches of the map view all stay inside it. A note under **Run query** says so while it is on, and the run message confirms it. A query that names its own area or coordinates is not changed, and the message says so. Whole world searches and share links don't use the area.
+- The outline is the largest connected piece of the area, simplified to 120 points; small separate pieces and gaps inside it are listed in the panel. **Copy** copies the start and the outline as WKT for GIS tools.
+- Times come from the free public [Valhalla](https://valhalla1.openstreetmap.de) server that FOSSGIS runs for the OpenStreetMap community, with no key; it is meant for light use, so the area is fetched only when you select **Draw area**. They assume free-flowing roads and an even walking or cycling pace, so treat the edge as an estimate. Closing the panel removes the area and ends the limit.
+
 ## Case board
 
 The **Case** panel at the bottom of the sidebar keeps the places that matter to an investigation across searches. Select **Pin to case** in a result’s popup to save it with its name, location, OSM element and main tag, or right-click the map to mark a point and select **Pin marked point** (**Pin map center** when nothing is marked). Each pin has a free-text note and a label: **Lead** (amber), **Confirmed** (green) or **Ruled out** (gray). Pins stay on the map in their label’s color whatever the results show. Select a pin’s name to fly to it, or a pin on the map to read its note; a deleted pin can be brought back with **Undo** for a few seconds. A result or spot that is already pinned is not added twice.

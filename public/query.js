@@ -54,12 +54,16 @@ export function templateQuery(input) {
   return buildTemplate(matches, 'Matching features in the current map area');
 }
 
-export function prepareOverpassRequest(source, viewportBounds) {
+// area, when given, limits the search to an outline such as a travel-time area (see reach.js): each ({{bbox}})
+// filter becomes area.filter, a poly: filter, and a [bbox:{{bbox}}] setting takes the outline's box, since
+// settings can't hold a polygon. usesArea says whether a ({{bbox}}) filter was replaced by the outline.
+export function prepareOverpassRequest(source, viewportBounds, { area = null } = {}) {
   if (!source.trim()) throw new Error('Enter an Overpass query first.');
   if (source.length > 30000) throw new Error('Queries must be 30,000 characters or fewer.');
 
   const trimmed = source.trim();
   let usesViewport = false;
+  let usesArea = false;
   const tokens = /"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|\/\*[\s\S]*?\*\/|\/\/[^\r\n]*|\{\{[\s\S]*?\}\}|\{\{/g;
   const expanded = trimmed.replace(tokens, (token, offset) => {
     if (!token.startsWith('{{')) return token;
@@ -71,9 +75,14 @@ export function prepareOverpassRequest(source, viewportBounds) {
     const isFilter = /\(\s*$/.test(left) && /^\s*\)/.test(right);
     const isSetting = /\[\s*bbox\s*:\s*$/i.test(left) && /^\s*\]/.test(right);
     if (!isFilter && !isSetting) throw new Error('Put {{bbox}} in a bounding-box filter or setting.');
-    if (!validBounds(viewportBounds)) throw new Error('Choose valid map bounds before running this query.');
+    const bounds = area ? area.bounds : viewportBounds;
+    if (!validBounds(bounds)) throw new Error('Choose valid map bounds before running this query.');
     usesViewport = true;
-    return viewportBounds.map(value => value.toFixed(6)).join(',');
+    if (area && isFilter) {
+      usesArea = true;
+      return area.filter;
+    }
+    return bounds.map(value => value.toFixed(6)).join(',');
   });
   if (expanded.length > 30000) throw new Error('Queries must be 30,000 characters or fewer after expanding map bounds.');
 
@@ -85,7 +94,7 @@ export function prepareOverpassRequest(source, viewportBounds) {
   const format = settings.match(/\[\s*out\s*:\s*([^\]]+)\]/i)?.[1].trim();
   if (format && format !== 'json') throw new Error('Use [out:json] so results can be read and mapped.');
   const query = format ? expanded : leading + '[out:json]' + (settings ? '' : ';') + body;
-  return { query, usesViewport };
+  return { query, usesViewport, usesArea };
 }
 
 // Retain the QL-only interface for code that needs the submitted query text.
