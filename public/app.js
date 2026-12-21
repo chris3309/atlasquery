@@ -153,6 +153,7 @@ function showReachNote(area) {
   const note = byId('run-area-note');
   note.textContent = area ? `Searching inside the ${area.label} area (map view searches only).` : '';
   note.hidden = !area;
+  if (area) mapPanel.classList.remove('map-moved');
 }
 // Plays a radar sweep over the map while a query runs, then pings each result as it arrives.
 const radar = createRadarSweep({ map, toggle: byId('radar-toggle'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean), notify: toast });
@@ -2095,7 +2096,8 @@ map.on('moveend', () => {
     }
   }
   showCoordinates();
-  if (!worldSearch()) mapPanel.classList.add('map-moved');
+  // Search this map area would search the travel-time area instead while that limit is on, so it stays hidden.
+  if (!worldSearch() && !reach.limit()) mapPanel.classList.add('map-moved');
 });
 
 const yearAgo = new Date();
