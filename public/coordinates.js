@@ -1,4 +1,5 @@
-// Coordinate formats for the map's heads-up display: signed decimal degrees, degrees-minutes-seconds and MGRS,
+// Coordinate formats for the map's heads-up display: signed decimal degrees, degrees-minutes-seconds, MGRS and
+// plus codes (Open Location Code),
 // plus the zoom label and a metric scale bar. Pure functions on WGS84 latitude and longitude, so they run in Node.
 
 const a = 6378137;
@@ -32,9 +33,9 @@ const rowLetters = 'ABCDEFGHJKLMNPQRSTUV';
 // Web Mercator's equator length, the basis of Leaflet's tile scale.
 const equatorMeters = 2 * Math.PI * 6378137;
 
-export const coordinateFormats = ['dd', 'dms', 'mgrs'];
-export const formatLabels = { dd: 'DD', dms: 'DMS', mgrs: 'MGRS' };
-export const formatNames = { dd: 'decimal degrees', dms: 'degrees, minutes and seconds', mgrs: 'MGRS' };
+export const coordinateFormats = ['dd', 'dms', 'mgrs', 'plus'];
+export const formatLabels = { dd: 'DD', dms: 'DMS', mgrs: 'MGRS', plus: 'PLUS' };
+export const formatNames = { dd: 'decimal degrees', dms: 'degrees, minutes and seconds', mgrs: 'MGRS', plus: 'plus code' };
 
 function validPoint(lat, lng) {
   return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90;
@@ -208,9 +209,46 @@ export function fromMgrs(reference) {
   return { error: `Square ${column}${row} is not in zone ${zone}${band}.` };
 }
 
+// ---------- Open Location Code (plus codes), encoded per the published specification ----------
+
+const plusAlphabet = '23456789CFGHJMPQRVWX';
+const plusPairPrecision = 8000; // 20³, the pair section's integer unit
+const plusLatPrecision = plusPairPrecision * 5 ** 5;
+const plusLngPrecision = plusPairPrecision * 4 ** 5;
+
+// A full plus code, such as 849VCWC8+R9, for the area holding the point. Ten digits name a square about 14 m
+// across; each digit past ten splits the area into a 4 × 5 grid (11 digits ≈ 3 m), up to 15. Latitude is clipped
+// to the poles and longitude wrapped, and integer arithmetic, as in the reference implementation, keeps cell edges
+// exact. Shorter codes (2, 4, 6 or 8 digits) are padded with 0 before the +, as the specification requires.
+export function encodePlusCode(lat, lng, length = 10) {
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) return '';
+  const digits = Math.min(15, Math.max(2, Math.round(length)));
+  if (digits < 10 && digits % 2) return '';
+  let latVal = Math.floor(Math.round((lat + 90) * plusLatPrecision * 1e6) / 1e6);
+  let lngVal = Math.floor(Math.round((lng + 180) * plusLngPrecision * 1e6) / 1e6);
+  latVal = Math.min(Math.max(latVal, 0), 180 * plusLatPrecision - 1);
+  lngVal = ((lngVal % (360 * plusLngPrecision)) + 360 * plusLngPrecision) % (360 * plusLngPrecision);
+  let code = '';
+  for (let index = 0; index < 5; index++) {
+    code = plusAlphabet[(latVal % 5) * 4 + lngVal % 4] + code;
+    latVal = Math.floor(latVal / 5);
+    lngVal = Math.floor(lngVal / 4);
+  }
+  for (let index = 0; index < 5; index++) {
+    code = plusAlphabet[lngVal % 20] + code;
+    code = plusAlphabet[latVal % 20] + code;
+    latVal = Math.floor(latVal / 20);
+    lngVal = Math.floor(lngVal / 20);
+  }
+  const kept = code.slice(0, digits);
+  if (digits < 8) return kept.padEnd(8, '0') + '+';
+  return `${kept.slice(0, 8)}+${kept.slice(8)}`;
+}
+
 export function formatCoordinate(format, lat, lng) {
   if (format === 'dms') return formatDms(lat, lng);
   if (format === 'mgrs') return toMgrs(lat, lng);
+  if (format === 'plus') return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 ? encodePlusCode(lat, lng) : '';
   return formatDecimal(lat, lng);
 }
 

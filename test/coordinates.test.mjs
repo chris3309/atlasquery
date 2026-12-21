@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  formatCoordinate, formatDecimal, formatDms, formatZoom, latitudeBand, metersPerPixel, nextFormat, scaleBar, toDms, toMgrs, toUtm, utmZone, wrapLongitude
+  encodePlusCode, formatCoordinate, formatDecimal, formatDms, formatZoom, latitudeBand, metersPerPixel, nextFormat, scaleBar, toDms, toMgrs, toUtm, utmZone, wrapLongitude
 } from '../public/coordinates.js';
 import { copyTarget, copyText, hudReading } from '../public/coordinate-hud.js';
 
@@ -106,7 +106,8 @@ test('formats signed decimal degrees and wraps longitude', () => {
 test('cycles formats in order', () => {
   assert.equal(nextFormat('dd'), 'dms');
   assert.equal(nextFormat('dms'), 'mgrs');
-  assert.equal(nextFormat('mgrs'), 'dd');
+  assert.equal(nextFormat('mgrs'), 'plus');
+  assert.equal(nextFormat('plus'), 'dd');
   assert.equal(formatCoordinate('dd', 0, 0), '0.00000, 0.00000');
   assert.equal(formatCoordinate('mgrs', 0, 0), '31N AA 66021 00000');
 });
@@ -144,4 +145,33 @@ test('reads the cursor, then the marked point, then the center', () => {
   assert.deepEqual(copyTarget({ pin: null, center }), { source: 'center', point: center });
   assert.equal(copyText('mgrs', { lat: 48.8582, lng: 2.2945 }), '31U DQ 48251 11932');
   assert.equal(copyText('mgrs', { lat: 85, lng: 10 }), '85.00000, 10.00000');
+});
+
+test('plus codes match the Open Location Code test vectors', () => {
+  // From the specification's encoding tests.
+  const vectors = [
+    [20.375, 2.775, 6, '7FG49Q00+'], [20.3700625, 2.7821875, 10, '7FG49QCJ+2V'], [20.3701125, 2.782234375, 11, '7FG49QCJ+2VX'],
+    [47.0000625, 8.0000625, 10, '8FVC2222+22'], [-41.2730625, 174.7859375, 10, '4VCPPQGP+Q9'], [0.5, -179.5, 4, '62G20000+'],
+    [-89.5, -179.5, 4, '22220000+'], [-89.9999375, -179.9999375, 10, '22222222+22'], [0.5, 179.5, 4, '6VGX0000+'],
+    [1, 1, 11, '6FH32222+222'], [90, 1, 4, 'CFX30000+'], [92, 1, 4, 'CFX30000+'], [90, 1, 10, 'CFX3X2X2+X2'],
+    [1, 180, 4, '62H20000+'], [1, 181, 4, '62H30000+']
+  ];
+  for (const [lat, lng, length, code] of vectors) assert.equal(encodePlusCode(lat, lng, length), code, `${lat}, ${lng}`);
+  assert.equal(encodePlusCode(38.627, -90.199), '86CFJRG2+RC');
+  assert.equal(encodePlusCode(NaN, 1), '');
+  assert.equal(encodePlusCode(1, 1, 7), '');
+});
+
+test('plus codes round-trip through the Go to box decoder', async () => {
+  const { decodePlusCode } = await import('../public/goto-location.js');
+  for (const [lat, lng] of [[38.627, -90.199], [-33.8568, 151.2153], [64.1466, -21.9426], [-0.00001, 179.99999], [89.9999, 0]]) {
+    const area = decodePlusCode(encodePlusCode(lat, lng));
+    assert.ok(lat >= area.south && lat <= area.north && area.west <= lng + 1e-9 && lng < area.east + 1e-9, `${lat}, ${lng}`);
+  }
+});
+
+test('the coordinate display shows a plus code', () => {
+  assert.equal(formatCoordinate('plus', 38.627, -90.199), '86CFJRG2+RC');
+  assert.equal(formatCoordinate('plus', 38.627, 269.801), '86CFJRG2+RC');
+  assert.equal(formatCoordinate('plus', 95, 0), '');
 });
