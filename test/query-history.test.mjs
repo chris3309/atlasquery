@@ -152,3 +152,19 @@ test('relative time labels', () => {
   assert.equal(relativeTime(at(2026, 11, 15, 23, 0), earlyMorning), 'Yesterday');
   assert.equal(relativeTime(at(2026, 11, 16, 0, 10), earlyMorning), '20 min ago');
 });
+
+test('history search folds letters the way the results filter does', () => {
+  const entries = [
+    ql('nwr["name"="Hauptstraße"]({{bbox}});out;', 3, { description: 'Hauptstraße in Köln' }),
+    ql('nwr["amenity"="cafe"]({{bbox}});out;', 2, { description: 'Cafés in Łódź' }),
+    clue(1)
+  ];
+  entries[2].generated.plan.place = 'Tromsø, Norway';
+  const match = text => filterHistory(entries, text).map(entry => entry.time);
+  assert.deepEqual(match('strasse'), [3]);
+  assert.deepEqual(match('STRASSE koln'), [3]);
+  assert.deepEqual(match('lodz'), [2]);
+  assert.deepEqual(match('Łódź'), [2]);
+  assert.deepEqual(match('tromso'), [1]);
+  assert.deepEqual(match('hauptstraße'), [3]);
+});
