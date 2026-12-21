@@ -149,3 +149,25 @@ export function relativeTime(time, now = Date.now(), locale = undefined) {
   const sameYear = new Date(time).getFullYear() === new Date(now).getFullYear();
   return new Date(time).toLocaleDateString(locale, sameYear ? { month: 'short', day: 'numeric' } : { month: 'short', day: 'numeric', year: 'numeric' });
 }
+
+// Splits the shown entries under day headings: Pinned first, then Today, Yesterday, Past 7 days (the 5 days
+// before yesterday) and Older, by the viewer's local calendar days. Empty groups are left out and each group keeps
+// the list's order, so the dialog reads top to bottom the same as before, with headings between.
+export const historyGroupLabels = { pinned: 'Pinned', today: 'Today', yesterday: 'Yesterday', week: 'Past 7 days', older: 'Older' };
+
+export function historyGroup(entry, now = Date.now()) {
+  if (entry.pinned) return 'pinned';
+  const days = Math.round((startOfDay(now) - startOfDay(entry.time)) / day);
+  return days <= 0 ? 'today' : days === 1 ? 'yesterday' : days < 7 ? 'week' : 'older';
+}
+
+export function groupHistory(entries, now = Date.now()) {
+  const groups = new Map();
+  for (const entry of entries) {
+    const key = historyGroup(entry, now);
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(entry);
+  }
+  return Object.keys(historyGroupLabels).filter(key => groups.has(key))
+    .map(key => ({ key, label: historyGroupLabels[key], entries: groups.get(key) }));
+}
