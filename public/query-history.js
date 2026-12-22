@@ -2,6 +2,8 @@
 // Version 2 stores { version: 2, entries } under its own key. Version 1 was a bare array of the same entries,
 // newest first, capped at 15; it is read once, copied into version 2 and then removed by the caller.
 
+import { foldText } from './result-filter.js';
+
 export const historyStorageKey = 'atlas-query-history-v2';
 export const legacyHistoryKey = 'atlas-query-history-v1';
 // Unpinned entries kept; pinned entries never count against it.
@@ -109,7 +111,6 @@ export function clearUnpinned(entries) {
   return entries.filter(entry => entry.pinned);
 }
 
-const fold = text => text.normalize('NFD').replace(/\p{M}+/gu, '').toLowerCase();
 
 // Every string value in a clue plan, such as tag keys and values and place names.
 function planText(value, depth = 0) {
@@ -119,12 +120,13 @@ function planText(value, depth = 0) {
 }
 
 // Keeps entries whose description, query text, shown label or clue plan contain every word typed, ignoring
-// case and accents. `label` returns the text the list shows for an entry.
+// case and accents the way the results filter does, so "lodz" finds Łódź and "strasse" finds Straße.
+// `label` returns the text the list shows for an entry.
 export function filterHistory(entries, text, label = () => '') {
-  const words = fold(String(text ?? '')).split(/\s+/).filter(Boolean);
+  const words = foldText(text).split(/\s+/).filter(Boolean);
   if (!words.length) return entries;
   return entries.filter(entry => {
-    const haystack = fold([
+    const haystack = foldText([
       entry.description ?? '', entry.source ?? '', label(entry) ?? '', ...planText(entry.generated?.plan)
     ].join('\n'));
     return words.every(word => haystack.includes(word));
