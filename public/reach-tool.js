@@ -4,6 +4,10 @@ import { formatArea, polygonArea } from './measure.js';
 import { anySignal } from './signals.js';
 import { isochroneUrl, maxMinutes, parseMinutes, reachLabel, reachModes, reachText, readIsochrone, searchArea, valhallaAttribution } from './reach.js';
 
+// Fired on the map when a tool that uses the map's tool panel spot opens (range rings and the skyline panorama
+// listen for it too), so opening one closes the others.
+const clickToolEvent = 'atlas:clicktool';
+
 const modeKey = 'atlas-query-reach-mode';
 const minutesKey = 'atlas-query-reach-minutes';
 
@@ -180,6 +184,7 @@ export function createReachTool({ map, toggle, panel, markedPoint = () => null, 
     panel.hidden = !active;
     if (active) {
       onActivate();
+      map.fire(clickToolEvent, { tool: 'reach' });
       layers.addTo(map);
       const pin = markedPoint();
       if (pin) setOrigin(pin, 'marked point');
@@ -219,6 +224,9 @@ export function createReachTool({ map, toggle, panel, markedPoint = () => null, 
     }
     setActive(false);
     toggle.focus();
+  });
+  map.on(clickToolEvent, event => {
+    if (event.tool !== 'reach') setActive(false);
   });
   toggle.addEventListener('click', () => setActive(!active));
   byName('close').addEventListener('click', () => {

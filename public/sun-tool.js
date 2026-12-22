@@ -2,9 +2,12 @@ import {
   compassPoint, destinationPoint, formatClock, formatOffset, localDay, localDayStart, parseClock, parseOffset,
   shadowBearing, shadowLength, shadowTimes, startingMoment, sunPosition, sunTimes
 } from './sun.js';
+import { casingStyle, mapToolColors } from './map-tool-colors.js';
 
-const sunStyle = { color: '#ffd37a', weight: 3, opacity: .95, interactive: false };
-const shadowStyle = { color: '#b9a6ff', weight: 5, opacity: .9, lineCap: 'butt', interactive: false };
+// The arrow takes the theme's map tool line color and the shadow its shadow color (map-tool-colors.js),
+// both over a halo casing. With the sun down the arrow is dimmed and dashed.
+const sunStyle = () => ({ color: mapToolColors.line, weight: 3, opacity: .95, interactive: false });
+const shadowStyle = () => ({ color: mapToolColors.shadow, weight: 5, opacity: .9, lineCap: 'butt', interactive: false });
 // Longest shadow drawn on the map. Longer ones, with the sun just above the horizon, are reported in text.
 const maxShadowDrawn = 50000;
 
@@ -40,6 +43,7 @@ export function createSunTool({ map, toggle, panel, photo = () => null, onActiva
   let point = null;
   let marker = null;
   let drawn = [];
+  let lastDrawing = null;
   let started = false;
 
   function showStatus(message = '', error = false) {
@@ -94,6 +98,7 @@ export function createSunTool({ map, toggle, panel, photo = () => null, onActiva
   function clearDrawing() {
     for (const layer of drawn) layers.removeLayer(layer);
     drawn = [];
+    lastDrawing = null;
   }
 
   // Meters that make a sun arrow about a fifth of the map's height at the current zoom.
@@ -105,22 +110,25 @@ export function createSunTool({ map, toggle, panel, photo = () => null, onActiva
   }
 
   function line(from, to, style) {
-    const layer = L.polyline([[from.lat, from.lon], [to.lat, to.lon]], style);
-    layers.addLayer(layer);
-    drawn.push(layer);
+    for (const lineStyle of [casingStyle(style, mapToolColors, { opacity: style.opacity * .6 }), style]) {
+      const layer = L.polyline([[from.lat, mapLon(from.lon)], [to.lat, mapLon(to.lon)]], lineStyle);
+      layers.addLayer(layer);
+      drawn.push(layer);
+    }
   }
 
   function draw(position, shadow) {
     clearDrawing();
+    lastDrawing = [position, shadow];
     if (!point) return;
     const length = arrowLength();
     const tip = destinationPoint(point.lat, point.lon, position.azimuth, length);
     const sunUp = position.elevation > 0;
-    const style = sunUp ? sunStyle : { ...sunStyle, opacity: .5, dashArray: '4 6' };
+    const style = sunUp ? sunStyle() : { ...sunStyle(), opacity: .5, dashArray: '4 6' };
     line(point, tip, style);
     for (const turn of [150, -150]) line(tip, destinationPoint(tip.lat, tip.lon, position.azimuth + turn, length * .14), style);
     if (shadow != null && shadow > 0) {
-      line(point, destinationPoint(point.lat, point.lon, shadowBearing(position.azimuth), Math.min(shadow, maxShadowDrawn)), shadowStyle);
+      line(point, destinationPoint(point.lat, point.lon, shadowBearing(position.azimuth), Math.min(shadow, maxShadowDrawn)), shadowStyle());
     }
   }
 
@@ -241,12 +249,18 @@ export function createSunTool({ map, toggle, panel, photo = () => null, onActiva
     matches.append(summary, list);
   }
 
+  // The sun math uses the longitude wrapped to -180..180, but the drawing stays on the copy of the world
+  // that was clicked, so a point set after panning past the date line is drawn where it was placed.
+  function mapLon(lon) {
+    return point.mapLon + ((((lon - point.lon) % 360) + 540) % 360) - 180;
+  }
+
   function setPoint(next) {
-    if (!(Math.abs(next.lat) <= 90)) return;
-    point = { lat: next.lat, lon: ((next.lon + 540) % 360) - 180 };
-    if (marker) marker.setLatLng([point.lat, point.lon]);
+    if (!(Math.abs(next.lat) <= 90) || !Number.isFinite(next.lon)) return;
+    point = { lat: next.lat, lon: ((((next.lon + 180) % 360) + 360) % 360) - 180, mapLon: next.lon };
+    if (marker) marker.setLatLng([point.lat, point.mapLon]);
     else {
-      marker = L.marker([point.lat, point.lon], { icon: pointIcon, draggable: true, keyboard: true, title: 'Shadow point', alt: 'Shadow point', autoPan: true });
+      marker = L.marker([point.lat, point.mapLon], { icon: pointIcon, draggable: true, keyboard: true, title: 'Shadow point', alt: 'Shadow point', autoPan: true });
       marker.on('dragend', () => {
         const { lat, lng } = marker.getLatLng();
         setPoint({ lat, lon: lng });
@@ -339,6 +353,10 @@ export function createSunTool({ map, toggle, panel, photo = () => null, onActiva
       return active;
     },
     close: () => setActive(false),
+    // Redraws the arrow and shadow in the current theme's colors.
+    retheme() {
+      if (active && lastDrawing) draw(...lastDrawing);
+    },
     // Shows or hides "Photo time" when a photo is added or removed.
     photoChanged: refreshPhotoButton
   };

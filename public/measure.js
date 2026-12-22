@@ -92,6 +92,53 @@ export function vincenty(from, to, { maxIterations = 200, tolerance = 1e-12 } = 
   return null;
 }
 
+// Vincenty's direct problem: the point `meters` from `from` along the geodesic that leaves it at `initial`
+// degrees clockwise from true north, with the bearing on arrival. The returned longitude is the copy closest
+// to `from.lon`, so a path built from `from` never jumps across the map. It converges for any distance.
+export function direct(from, initial, meters, { maxIterations = 200, tolerance = 1e-12 } = {}) {
+  const alpha1 = normalizeBearing(initial) * radians;
+  const sinAlpha1 = Math.sin(alpha1);
+  const cosAlpha1 = Math.cos(alpha1);
+  // Keep a point on a pole a hair off it, where reduced latitude and bearing still mean something.
+  const lat = Math.max(-90 + 1e-9, Math.min(90 - 1e-9, from.lat));
+  const tanU1 = (1 - f) * Math.tan(lat * radians);
+  const cosU1 = 1 / Math.sqrt(1 + tanU1 * tanU1);
+  const sinU1 = tanU1 * cosU1;
+  const sigma1 = Math.atan2(tanU1, cosAlpha1);
+  const sinAlpha = cosU1 * sinAlpha1;
+  const cos2Alpha = 1 - sinAlpha * sinAlpha;
+  const u2 = cos2Alpha * (a * a - b * b) / (b * b);
+  const A = 1 + u2 / 16384 * (4096 + u2 * (-768 + u2 * (320 - 175 * u2)));
+  const B = u2 / 1024 * (256 + u2 * (-128 + u2 * (74 - 47 * u2)));
+  let sigma = meters / (b * A);
+  let sinSigma;
+  let cosSigma;
+  let cos2SigmaM;
+  for (let iteration = 0; iteration < maxIterations; iteration++) {
+    cos2SigmaM = Math.cos(2 * sigma1 + sigma);
+    sinSigma = Math.sin(sigma);
+    cosSigma = Math.cos(sigma);
+    const deltaSigma = B * sinSigma * (cos2SigmaM + B / 4 * (cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM)
+      - B / 6 * cos2SigmaM * (-3 + 4 * sinSigma * sinSigma) * (-3 + 4 * cos2SigmaM * cos2SigmaM)));
+    const previous = sigma;
+    sigma = meters / (b * A) + deltaSigma;
+    if (Math.abs(sigma - previous) < tolerance) break;
+  }
+  cos2SigmaM = Math.cos(2 * sigma1 + sigma);
+  sinSigma = Math.sin(sigma);
+  cosSigma = Math.cos(sigma);
+  const x = sinU1 * sinSigma - cosU1 * cosSigma * cosAlpha1;
+  const lat2 = Math.atan2(sinU1 * cosSigma + cosU1 * sinSigma * cosAlpha1, (1 - f) * Math.sqrt(sinAlpha * sinAlpha + x * x));
+  const lambda = Math.atan2(sinSigma * sinAlpha1, cosU1 * cosSigma - sinU1 * sinSigma * cosAlpha1);
+  const C = f / 16 * cos2Alpha * (4 + f * (4 - 3 * cos2Alpha));
+  const L = lambda - (1 - C) * f * sinAlpha * (sigma + C * sinSigma * (cos2SigmaM + C * cosSigma * (-1 + 2 * cos2SigmaM * cos2SigmaM)));
+  return {
+    lat: lat2 * degrees,
+    lon: unwrapLon(from.lon, from.lon + L * degrees),
+    finalBearing: normalizeBearing(Math.atan2(sinAlpha, -x) * degrees)
+  };
+}
+
 // Midpoint of the great circle between two points on the unit sphere.
 function sphericalMidpoint(from, to) {
   const vector = point => {
@@ -304,8 +351,11 @@ export function formatBearing(value, locale) {
   return `${number(rounded, 1, locale)}° ${compassPoint(rounded)}`;
 }
 
+// Six decimals, without the "-0.000000" that toFixed gives a tiny negative number.
+const coordinateText = value => (Math.abs(value) < 5e-7 ? 0 : value).toFixed(6);
+
 export function formatCoordinate(point) {
-  return `${point.lat.toFixed(6)}, ${normalizeLon(point.lon).toFixed(6)}`;
+  return `${coordinateText(point.lat)}, ${coordinateText(normalizeLon(point.lon))}`;
 }
 
 // Plain-text summary for the clipboard.
