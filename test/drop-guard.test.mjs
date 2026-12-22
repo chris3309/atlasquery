@@ -21,8 +21,7 @@ test('a file dropped where nothing takes it is cancelled and reported', () => {
   guardFileDrops(doc, event => misses.push(event.type));
   const over = dragEvent('dragover', ['Files']);
   doc.dispatchEvent(over);
-  assert.equal(over.defaultPrevented, true);
-  assert.equal(over.dataTransfer.dropEffect, 'none');
+  assert.equal(over.defaultPrevented, true, 'so the drop event fires and can be cancelled');
   const drop = dragEvent('drop', ['Files']);
   doc.dispatchEvent(drop);
   assert.equal(drop.defaultPrevented, true);
@@ -36,9 +35,7 @@ test('drops a target already took, and text drags, are left alone', () => {
   doc.addEventListener('drop', event => event.preventDefault());
   doc.addEventListener('dragover', event => event.preventDefault());
   guardFileDrops(doc, event => misses.push(event));
-  const over = dragEvent('dragover', ['Files']);
-  doc.dispatchEvent(over);
-  assert.equal(over.dataTransfer.dropEffect, 'copy');
+  doc.dispatchEvent(dragEvent('dragover', ['Files']));
   doc.dispatchEvent(dragEvent('drop', ['Files']));
   assert.equal(misses.length, 0);
 

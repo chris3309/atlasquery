@@ -15,9 +15,9 @@ const takesFiles = target => target?.tagName === 'INPUT' && target.type === 'fil
 export function guardFileDrops(target, onMiss = () => {}) {
   target.addEventListener('dragover', event => {
     if (event.defaultPrevented || takesFiles(event.target) || !isFileDrag(event.dataTransfer)) return;
+    // Cancelling dragover lets the drop event fire, so the drop itself can be cancelled and explained. (A
+    // dropEffect of 'none' would show a no-entry cursor but skip the drop event, and with it the note.)
     event.preventDefault();
-    // The cursor shows that the file can't be dropped here.
-    if (event.dataTransfer) event.dataTransfer.dropEffect = 'none';
   });
   target.addEventListener('drop', event => {
     if (event.defaultPrevented || takesFiles(event.target) || !isFileDrag(event.dataTransfer)) return;
