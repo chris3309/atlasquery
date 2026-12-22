@@ -86,7 +86,7 @@ test('the menus are closed <details>, not hidden, so the palette and shortcuts c
 
 test('each tool in the menu has a visible label and keeps its title', () => {
   const buttons = [...toolsMenu.matchAll(/<button[^>]*id="([\w-]+)"[^>]*>([\s\S]*?)<\/button>/g)];
-  assert.equal(buttons.length, 15);
+  assert.equal(buttons.length, 16);
   for (const [whole, id, inner] of buttons) {
     assert.match(whole, /title="[^"]+"/, `${id} keeps a title`);
     assert.match(inner, /<span>[^<]+<\/span>/, `${id} has a visible label`);

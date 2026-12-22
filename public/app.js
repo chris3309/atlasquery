@@ -20,6 +20,7 @@ import { resultsToGpx, resultsToKml } from './kml-gpx-export.js';
 import { createSightTool } from './sight.js';
 import { createSunTool } from './sun-tool.js';
 import { createMeasureTool } from './measure-tool.js';
+import { createReachTool } from './reach-tool.js';
 import { createSkylineTool } from './skyline-tool.js';
 import { createRangeRingsTool } from './range-rings-tool.js';
 import { createCodeEditor } from './code-editor.js';
@@ -168,6 +169,21 @@ const rangeRings = createRangeRingsTool({ map, toggle: byId('range-toggle'), pan
 byId('sight-toggle').addEventListener('click', () => {
   if (sight.active) rangeRings.close();
 });
+// The travel-time area shares the map's tool panel spot, so it and the point tools close each other. While its
+// "Search inside" box is ticked, Run query keeps map-view searches inside the area (see runQuery).
+const reach = createReachTool({ map, toggle: byId('reach-toggle'), panel: byId('reach-panel'), markedPoint: () => coordinateHud?.getPin() ?? null, onActivate: () => { sight.setActive(false); sun.close(); measure.setActive(false); }, onLimitChange: showReachNote, notify: content => toast(content) });
+for (const id of ['sight-toggle', 'sun-toggle', 'measure-toggle']) {
+  byId(id).addEventListener('click', () => {
+    if (byId(id).getAttribute('aria-pressed') === 'true') reach.close();
+  });
+}
+
+function showReachNote(area) {
+  const note = byId('run-area-note');
+  note.textContent = area ? `Searching inside the ${area.label} area (map view searches only).` : '';
+  note.hidden = !area;
+  if (area) mapPanel.classList.remove('map-moved');
+}
 // Plays a radar sweep over the map while a query runs, then pings each result as it arrives.
 const radar = createRadarSweep({ map, toggle: byId('radar-toggle'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean), notify: toast });
 const fireOverlay = createFireOverlay({ map, toggle: byId('fire-toggle'), bar: byId('fire-bar'), timeMachineDay: () => timeMachineDay(), formatDay });
@@ -1020,7 +1036,9 @@ async function runQuery() {
     return;
   }
   let savedPlan = generatedPlan;
-  const bounds = viewport();
+  // A ticked travel-time area replaces the map view: its outline goes where the query has ({{bbox}}).
+  const reachArea = reach.limit();
+  const bounds = reachArea ? reachArea.bounds : viewport();
   const description = prompt.value.trim();
   const cancel = new AbortController();
   const signal = anySignal([cancel.signal, AbortSignal.timeout(history?.mode === 'since' ? 110000 : 55000)]);
@@ -1044,7 +1062,7 @@ async function runQuery() {
     if (compiled && query.value !== compiled.query) setQuery(compiled.query, savedPlan);
     if (savedPlan?.clue && savedPlan.plan.scope === 'area') fitArea(savedPlan.area.bounds);
     const source = query.value;
-    const prepared = prepareOverpassRequest(appendClueRanking(source, compiled?.ranking), bounds);
+    const prepared = prepareOverpassRequest(appendClueRanking(source, compiled?.ranking), bounds, { area: reachArea });
     const endpoints = endpointOrder(compiled?.bounds ?? (prepared.usesViewport ? bounds : null), Boolean(history));
     const pastQuery = history ? withHistoryDate(prepared.query, history.timestamp) : null;
     showMessage('clue-message');
@@ -1071,7 +1089,7 @@ async function runQuery() {
     const resultLabel = result.remark ? 'Partial results' : atLimit ? 'Output limit reached' :
       history?.mode === 'asof' ? `As of ${formatDay(history.day)}` : comparison ? `Changes since ${formatDay(history.day)}` : 'Live data';
     comparisonDay = comparison ? history.day : '';
-    viewScoped = searchesMapView({ planScope: savedPlan?.plan.scope, usesViewport: prepared.usesViewport });
+    viewScoped = !prepared.usesArea && searchesMapView({ planScope: savedPlan?.plan.scope, usesViewport: prepared.usesViewport });
     updateResults(result, resultLabel, scores, comparison?.changes);
     radar.found();
     if (!result.remark) {
@@ -1086,7 +1104,9 @@ async function runQuery() {
       : atLimit ? `Output reached ${compiled.limit.toLocaleString()} features. Narrow the search or ask for a count.`
         : matchCount === 0 ? 'The query completed with zero mapped matches. Check the scope and filters.' : '';
     const rankingMessage = unavailable ? 'Clue fit is unavailable for some or all matches. Try a smaller search area.' : '';
-    showMessage('run-message', [historyMessage, status, rankingMessage].filter(Boolean).join(' '), Boolean(result.remark));
+    const reachMessage = !reachArea ? '' : prepared.usesArea ? `Searched inside the ${reachArea.label} area.`
+      : 'This query does not use the map area, so the travel-time area did not limit it.';
+    showMessage('run-message', [reachMessage, historyMessage, status, rankingMessage].filter(Boolean).join(' '), Boolean(result.remark));
   } catch (error) {
     const message = error.name === 'AbortError' ? 'Query canceled.' :
       error.name === 'TimeoutError' ? 'The request timed out. Try a smaller map area.' :
@@ -2172,7 +2192,8 @@ map.on('moveend', () => {
     }
   }
   showCoordinates();
-  if (!worldSearch()) mapPanel.classList.add('map-moved');
+  // Search this map area would search the travel-time area instead while that limit is on, so it stays hidden.
+  if (!worldSearch() && !reach.limit()) mapPanel.classList.add('map-moved');
 });
 
 const yearAgo = new Date();

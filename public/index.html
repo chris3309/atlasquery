@@ -58,6 +58,7 @@
     <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Zm3.5-3.5 2 2M10 10l3 3m.5-6.5 2 2"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
     <symbol id="i-range" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 18.4 5.6"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
+    <symbol id="i-reach" viewBox="0 0 24 24"><path d="M12 3.5c4.6 0 8.5 3.1 8.5 7.6 0 3.5-2.4 5.2-4.3 6.9-1.6 1.4-2.4 3.5-4.2 3.5s-3.4-1.5-5-3C5.1 16.7 3.5 14.6 3.5 11.4 3.5 6.8 7.4 3.5 12 3.5Z"/><circle cx="12" cy="11.5" r="2"/><path d="M12 9.5V7"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5m0 15V22M2 12h2.5m15 0H22M4.9 4.9l1.8 1.8m10.6 10.6 1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
     <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20M8.5 9.5 6 12l2.5 2.5m7-5L18 12l-2.5 2.5"/></symbol>
     <symbol id="i-swipe" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></symbol>
@@ -176,6 +177,7 @@
           <input type="date" id="history-date" min="2012-09-13" aria-label="Time machine date" hidden>
         </div>
         <button class="btn run" id="run"><svg><use href="#i-play"/></svg><span>Run query</span><kbd>Ctrl ↵</kbd></button>
+        <p class="run-area-note" id="run-area-note" hidden></p>
         <p class="message" id="run-message" role="status" hidden></p>
       </section>
       <details class="case-board" id="case-board" hidden></details>
@@ -216,6 +218,7 @@
                 <button id="skyline-toggle" type="button" title="Skyline panorama" aria-label="Skyline panorama" aria-pressed="false" aria-controls="skyline-panel"><svg><use href="#i-skyline"/></svg><span>Skyline panorama</span></button>
                 <button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg><span>Sun and shadows</span></button>
                 <button id="range-toggle" type="button" title="Range rings and bearing line" aria-label="Range rings and bearing line" aria-pressed="false" aria-controls="range-panel"><svg><use href="#i-range"/></svg><span>Range rings</span></button>
+                <button id="reach-toggle" type="button" title="Travel-time area: how far you can walk, cycle or drive" aria-label="Travel-time area" aria-pressed="false" aria-controls="reach-panel"><svg><use href="#i-reach"/></svg><span>Travel-time area</span></button>
                 <button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg><span>Results heatmap</span></button>
               </div>
               <div class="map-tools-section" role="group" aria-labelledby="map-tools-display"><p class="map-tools-heading" aria-hidden="true" id="map-tools-display">Display</p>
@@ -325,6 +328,25 @@
             <div class="sun-matches" data-sun="matches" aria-live="polite"></div>
           </details>
           <p class="sight-note">Sun position from NOAA's solar calculator, good to about 0.01°. Hills, buildings and refraction near the horizon can move real sunrise, sunset and shadows, so treat a match as a lead, not proof.</p>
+        </section>
+        <section class="sight-panel reach-panel" id="reach-panel" aria-labelledby="reach-heading" hidden>
+          <div class="sight-head"><h2 id="reach-heading"><svg><use href="#i-reach"/></svg> Travel-time area</h2><button class="btn icon-btn" type="button" data-reach="close" aria-label="Close travel-time area" title="Close (Esc)"><svg><use href="#i-close"/></svg></button></div>
+          <p class="sight-hint">How far you can get from the start along mapped roads and paths. The start is the marked point, or the map center when nothing is marked; drag it or pick a new one.</p>
+          <div class="sight-fields reach-fields">
+            <label>By<select data-reach="mode"><option value="walk">Walk</option><option value="bike">Bike</option><option value="drive">Drive</option></select></label>
+            <label title="Minutes of travel, from 1 to 60">Time<span><input type="number" data-reach="minutes" min="1" max="60" step="1" value="15" inputmode="numeric"> min</span></label>
+            <div class="reach-draw"><button class="btn" type="button" data-reach="draw">Draw area</button></div>
+          </div>
+          <label class="reach-limit"><input type="checkbox" data-reach="limit" disabled> Search inside this area when I run a query</label>
+          <p class="sight-status" data-reach="status" role="status" hidden></p>
+          <dl class="measure-stats" data-reach="stats" aria-live="polite"></dl>
+          <div class="sight-actions">
+            <button class="btn" type="button" data-reach="mark">Use marked point</button>
+            <button class="btn" type="button" data-reach="center">Map center</button>
+            <button class="btn" type="button" data-reach="pick" aria-pressed="false">Pick on map</button>
+            <button class="btn" type="button" data-reach="copy" title="Copy the start and the area's outline as WKT" disabled>Copy</button>
+          </div>
+          <p class="sight-note">Travel times from the free <a href="https://valhalla1.openstreetmap.de" target="_blank" rel="noopener">Valhalla</a> service run by FOSSGIS on OpenStreetMap data, for light use. Times assume no traffic and walking or cycling at an even pace, so treat the edge as an estimate. Searches use the area's outer edge, simplified to 120 points. Closing this panel ends the limit.</p>
         </section>
         <section class="sight-panel measure-panel" id="measure-panel" aria-labelledby="measure-heading" hidden>
           <div class="sight-head"><h2 id="measure-heading"><svg><use href="#i-ruler"/></svg> Measure</h2><button class="btn icon-btn" type="button" data-measure="close" aria-label="Close measure" title="Close"><svg><use href="#i-close"/></svg></button></div>
