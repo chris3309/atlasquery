@@ -49,7 +49,7 @@ import { createTerrain3d } from './terrain-3d.js';
 import { createTimeline } from './timeline-scrubber.js';
 import { createPinLayer } from './pin-layer.js';
 import { setPinPalette } from './pin-style.js';
-import { createDisclosureMenu, createMapToolsMenu } from './map-tools-menu.js';
+import { createDisclosureMenu, createMapToolsMenu, linkMenu } from './map-tools-menu.js';
 import { createNetworkTracer } from './network-trace-layer.js';
 import { createWikidataLoader, wikidataId } from './wikidata.js';
 
@@ -2065,6 +2065,11 @@ layerPicker.addEventListener('keydown', event => {
   layerPicker.open = false;
   layerToggle.focus();
 });
+// The basemap picker closes with the other menus: when one of them opens, when focus leaves it, and on Escape.
+layerPicker.addEventListener('focusout', event => {
+  if (layerPicker.open && event.relatedTarget && !layerPicker.contains(event.relatedTarget)) layerPicker.open = false;
+});
+linkMenu({ details: layerPicker, close: () => { layerPicker.open = false; } });
 // Every map tool but zoom, fit and the basemap sits in the Map tools menu; see map-tools-menu.js.
 createMapToolsMenu({ details: byId('map-tools'), panel: mapPanel });
 const exportMenu = byId('export-menu');

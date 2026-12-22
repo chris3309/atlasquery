@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import {
-  activeCount, countedTools, createDisclosureMenu, isFocusableItem, isOn, menuItemSemantics, menuKeyAction, menuMaxHeight,
-  nextMenuIndex, startMenuIndex, toolsSummary
+  activeCount, countedTools, createDisclosureMenu, isFocusableItem, isOn, linkMenu, menuDocumentAction, menuItemSemantics,
+  menuKeyAction, menuMaxHeight, nextMenuIndex, startMenuIndex, toolsSummary
 } from '../public/map-tools-menu.js';
 import { paletteActions } from '../public/command-palette.js';
 
@@ -422,4 +422,70 @@ test('the three menus say they open a menu, and their groups are labelled', () =
   const groups = [...toolsMenu.matchAll(/role="group" aria-labelledby="([\w-]+)"/g)].map(match => match[1]);
   assert.equal(groups.length, 4);
   for (const id of groups) assert.match(toolsMenu, new RegExp(`<p class="map-tools-heading" aria-hidden="true" id="${id}">`));
+});
+
+test('a document key or focus event closes an open menu only from outside it', () => {
+  assert.equal(menuDocumentAction({ type: 'focusin', open: true }), 'close');
+  assert.equal(menuDocumentAction({ type: 'focusin', open: true, inside: true }), null);
+  assert.equal(menuDocumentAction({ type: 'focusin', open: false }), null);
+  assert.equal(menuDocumentAction({ type: 'keydown', key: 'Escape', open: true }), 'close-escape');
+  assert.equal(menuDocumentAction({ type: 'keydown', key: 'Escape', open: true, inside: true }), null, 'the menu handles its own Escape');
+  assert.equal(menuDocumentAction({ type: 'keydown', key: 'Escape', open: true, modified: true }), null);
+  assert.equal(menuDocumentAction({ type: 'keydown', key: 'g', open: true }), null);
+});
+
+test('focus landing outside an open menu closes it, wherever it came from', () => {
+  const page = fakeMenu();
+  page.details.open = true;
+  page.fireDoc('focusin', { type: 'focusin', target: page.item });
+  assert.equal(page.details.open, true);
+  page.fireDoc('focusin', { type: 'focusin', target: { id: 'goto-input' } });
+  assert.equal(page.details.open, false);
+  delete globalThis.document;
+});
+
+test('Escape with focus outside an open menu closes it and stops there', () => {
+  const page = fakeMenu();
+  page.details.open = true;
+  let prevented = false;
+  let stopped = false;
+  page.fireDoc('keydown', {
+    type: 'keydown', key: 'Escape', target: { id: 'results' },
+    preventDefault() { prevented = true; }, stopPropagation() { stopped = true; }
+  });
+  assert.equal(page.details.open, false);
+  assert.ok(prevented && stopped, 'the tool panel under the menu keeps its Escape');
+  // With the menu shut, Escape goes on to whatever else handles it.
+  stopped = false;
+  page.fireDoc('keydown', { type: 'keydown', key: 'Escape', target: {}, preventDefault() {}, stopPropagation() { stopped = true; } });
+  assert.equal(stopped, false);
+  delete globalThis.document;
+});
+
+test('opening one linked menu closes the others', () => {
+  const listeners = {};
+  globalThis.document = { addEventListener(type, fn) { (listeners[type] ||= []).push(fn); } };
+  const make = () => {
+    const own = {};
+    const details = {
+      open: false,
+      contains: () => false,
+      addEventListener(type, fn) { (own[type] ||= []).push(fn); },
+      toggle() { own.toggle.forEach(fn => fn({})); }
+    };
+    linkMenu({ details, close: () => { details.open = false; } });
+    return details;
+  };
+  const first = make();
+  const second = make();
+  first.open = true;
+  first.toggle();
+  second.open = true;
+  second.toggle();
+  assert.equal(first.open, false);
+  assert.equal(second.open, true);
+  first.open = true;
+  first.toggle();
+  assert.equal(second.open, false);
+  delete globalThis.document;
 });

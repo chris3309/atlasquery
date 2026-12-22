@@ -117,6 +117,51 @@ function itemState(item) {
   };
 }
 
+// Pop-up menus close each other and close when the page moves on without them (issue #73): opening one
+// closes any other that is open, focus that lands outside an open menu by any route (Tab, the command
+// palette, the G shortcut opening Go to) closes it, and Escape closes an open menu wherever focus is. The
+// Escape that closes a menu does only that, so a tool panel under it stays open.
+const openMenus = new Set();
+
+// What a document-level key or focus event does to an open menu: 'close' for Escape (with no modifier) or
+// focus landing outside it, 'close-escape' when Escape also has to stop there, or null. `inside` says
+// whether the event's target is in the menu; Escape from inside is the menu's own keydown handler's job.
+export function menuDocumentAction({ type, key, inside = false, open = false, modified = false } = {}) {
+  if (!open || inside) return null;
+  if (type === 'focusin') return 'close';
+  if (type === 'keydown' && key === 'Escape' && !modified) return 'close-escape';
+  return null;
+}
+
+// Links a <details> menu to the others. `close()` shuts it without moving focus. Returns nothing; the
+// menu's own wiring still handles its keys and clicks.
+export function linkMenu({ details, close }) {
+  const entry = { details, close };
+  openMenus.add(entry);
+  details.addEventListener('toggle', () => {
+    if (!details.open) return;
+    for (const other of openMenus) if (other !== entry && other.details.open) other.close();
+  });
+  const handle = event => {
+    const action = menuDocumentAction({
+      type: event.type,
+      key: event.key,
+      inside: Boolean(event.target && details.contains(event.target)),
+      open: details.open,
+      modified: Boolean(event.ctrlKey || event.altKey || event.metaKey)
+    });
+    if (!action) return;
+    close();
+    if (action === 'close-escape') {
+      event.preventDefault();
+      event.stopPropagation();
+    }
+  };
+  document.addEventListener('focusin', handle);
+  // Capture, so the Escape is caught before a tool's own Escape handler closes its panel too.
+  document.addEventListener('keydown', handle, true);
+}
+
 // Wires a <details> menu: a click outside or Escape closes it, and choosing an item closes it. While the
 // menu is closed its items are not rendered and cannot take focus, so a tool that hands focus back to its
 // button (after closing its panel, say) gives it to the menu's summary instead of losing it.
@@ -201,6 +246,7 @@ export function createDisclosureMenu({ details, items = [], onOpen = () => {}, p
   document.addEventListener('pointerdown', event => {
     if (details.open && !details.contains(event.target)) close(false);
   });
+  linkMenu({ details, close: () => close(false) });
   // Focus that leaves the menu for another control (Tab from the summary, a click on a field) closes it.
   details.addEventListener('focusout', event => {
     if (details.open && event.relatedTarget && !details.contains(event.relatedTarget)) close(false);
