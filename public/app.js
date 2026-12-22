@@ -6,7 +6,7 @@ import { buildShareHash, legacyBasemap, parseShareHash, shareablePlan } from './
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
-import { addHistoryEntry, canPin, clearUnpinned, filterHistory, historyEntryKey, historyStorageKey, legacyHistoryKey, loadHistory, relativeTime, removeHistoryEntry, serializeHistory, setHistoryPin } from './query-history.js';
+import { addHistoryEntry, canPin, clearUnpinned, filterHistory, groupHistory, historyEntryKey, historyStorageKey, legacyHistoryKey, loadHistory, relativeTime, removeHistoryEntry, serializeHistory, setHistoryPin } from './query-history.js';
 import { turboUrl } from './turbo-link.js';
 import { coordinateText, placeLinks } from './place-links.js';
 import { createCoordinateHud } from './coordinate-hud.js';
@@ -1646,7 +1646,7 @@ function showHistory() {
     const now = Date.now();
     const pinnable = canPin(entries);
     const rows = new Map();
-    list.replaceChildren(...shown.map(entry => {
+    const historyRow = entry => {
       const key = historyEntryKey(entry);
       const label = historyLabel(entry);
       const row = element('li', entry.pinned ? 'history-item pinned' : 'history-item');
@@ -1671,6 +1671,17 @@ function showHistory() {
       row.append(open, pin, remove);
       rows.set(key, { open, pin, remove });
       return row;
+    };
+    // Entries sit under day headings (Pinned, Today, Yesterday, Past 7 days, Older), each its own list.
+    list.replaceChildren(...groupHistory(shown, now).map(({ key, label, entries: grouped }) => {
+      const group = element('li', `history-group history-group-${key}`);
+      const heading = element('h3', 'history-group-heading', label);
+      heading.id = `history-group-${key}`;
+      const items = element('ul', 'history-group-list');
+      items.setAttribute('aria-labelledby', heading.id);
+      items.append(...grouped.map(historyRow));
+      group.append(heading, items);
+      return group;
     }));
     const unpinned = entries.filter(entry => !entry.pinned).length;
     if (!unpinned) confirming = false;
