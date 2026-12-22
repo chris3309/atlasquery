@@ -57,11 +57,13 @@
     <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4.5 4.5 0 0 0 6.4 0l3.2-3.2a4.5 4.5 0 0 0-6.4-6.4L12 5.6m2 4.4a4.5 4.5 0 0 0-6.4 0l-3.2 3.2a4.5 4.5 0 0 0 6.4 6.4L12 18.4"/></symbol>
     <symbol id="i-ruler" viewBox="0 0 24 24"><path d="M3 17 17 3l4 4L7 21l-4-4Zm3.5-3.5 2 2M10 10l3 3m.5-6.5 2 2"/></symbol>
     <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12Z"/><circle cx="12" cy="12" r="2.8"/></symbol>
+    <symbol id="i-range" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4.5"/><path d="M12 12 18.4 5.6"/><circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/></symbol>
     <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5m0 15V22M2 12h2.5m15 0H22M4.9 4.9l1.8 1.8m10.6 10.6 1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/></symbol>
     <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M12 2v20M8.5 9.5 6 12l2.5 2.5m7-5L18 12l-2.5 2.5"/></symbol>
     <symbol id="i-swipe" viewBox="0 0 24 24"><path d="m9 7-5 5 5 5m6-10 5 5-5 5"/></symbol>
     <symbol id="i-image" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="2"/><path d="m21 16-5-5-9 9"/></symbol>
     <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.3"/></symbol>
+    <symbol id="i-skyline" viewBox="0 0 24 24"><path d="m2 19 6-9 3.5 4.5 3-4L22 19H2Z"/><circle cx="17.5" cy="5.5" r="1.8"/></symbol>
     <symbol id="i-tools" viewBox="0 0 24 24"><path d="M4 6h9m4 0h3M4 12h3m4 0h9M4 18h11m4 0h1"/><circle cx="15" cy="6" r="2"/><circle cx="9" cy="12" r="2"/><circle cx="17" cy="18" r="2"/></symbol>
     <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 16V4m-4 4 4-4 4 4M5 16v4h14v-4"/></symbol>
   </svg>
@@ -73,8 +75,8 @@
       <button class="btn bare palette-button" id="palette-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Command palette" title="Command palette"><svg><use href="#i-search"/></svg><kbd>⌘K</kbd></button>
       <button class="btn bare" id="history-button"><svg><use href="#i-history"/></svg><span>History</span></button>
       <details class="theme-menu" id="theme-menu">
-        <summary class="btn bare" id="theme-menu-toggle" title="Theme" aria-label="Theme"><svg><use href="#i-hud"/></svg><span>Theme</span></summary>
-        <div class="theme-options" id="theme-options" role="group" aria-label="Theme"></div>
+        <summary class="btn bare" id="theme-menu-toggle" title="Theme" aria-label="Theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-options"><svg><use href="#i-hud"/></svg><span>Theme</span></summary>
+        <div class="theme-options" id="theme-options" role="menu" aria-label="Theme"></div>
       </details>
       <button class="btn bare" id="help-button"><svg><use href="#i-help"/></svg><span>Help</span></button>
     </nav>
@@ -196,25 +198,27 @@
             </div>
           </details>
           <details class="map-group map-tools" id="map-tools">
-            <summary id="map-tools-toggle" title="Map tools" aria-label="Map tools"><svg><use href="#i-tools"/></svg><span class="map-tools-count" data-map-tools="count" aria-hidden="true" hidden></span></summary>
-            <div class="map-tools-menu" data-map-tools="menu" role="group" aria-label="Map tools">
-              <div class="map-tools-section" role="group" aria-labelledby="map-tools-navigate"><p class="map-tools-heading" id="map-tools-navigate">Navigate</p>
+            <summary id="map-tools-toggle" title="Map tools" aria-label="Map tools" aria-haspopup="menu" aria-expanded="false" aria-controls="map-tools-menu"><svg><use href="#i-tools"/></svg><span class="map-tools-count" data-map-tools="count" aria-hidden="true" hidden></span></summary>
+            <div class="map-tools-menu" id="map-tools-menu" data-map-tools="menu" role="menu" aria-label="Map tools">
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-navigate"><p class="map-tools-heading" aria-hidden="true" id="map-tools-navigate">Navigate</p>
                 <button id="goto-toggle" type="button" title="Go to coordinates (G)" aria-label="Go to coordinates" aria-expanded="false" aria-controls="goto-box" aria-keyshortcuts="g"><svg><use href="#i-search"/></svg><span>Go to coordinates</span><kbd>G</kbd></button>
                 <button id="locate-me" type="button" title="Show my location" aria-label="Show my location"><svg><use href="#i-locate"/></svg><span>My location</span></button>
               </div>
-              <div class="map-tools-section" role="group" aria-labelledby="map-tools-imagery"><p class="map-tools-heading" id="map-tools-imagery">Imagery and time</p>
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-imagery"><p class="map-tools-heading" aria-hidden="true" id="map-tools-imagery">Imagery and time</p>
                 <button id="compare-toggle" type="button" title="Compare imagery side by side" aria-label="Compare imagery" aria-pressed="false" aria-controls="compare"><svg><use href="#i-compare"/></svg><span>Compare imagery</span></button>
                 <button id="timeline-toggle" type="button" title="Timeline" aria-label="Timeline" aria-pressed="false" aria-controls="timeline"><svg><use href="#i-history"/></svg><span>Timeline</span></button>
                 <button id="terrain-3d-toggle" class="terrain-3d-toggle" type="button" title="3D terrain view" aria-label="3D terrain view" aria-pressed="false" aria-controls="terrain-3d"><span class="map-tools-glyph" aria-hidden="true">3D</span><span>3D terrain view</span></button>
                 <button id="fire-toggle" type="button" title="Fire hotspots (NASA FIRMS)" aria-label="Fire hotspots" aria-pressed="false" aria-controls="fire-bar"><svg><use href="#i-flame"/></svg><span>Fire hotspots</span></button>
               </div>
-              <div class="map-tools-section" role="group" aria-labelledby="map-tools-analyze"><p class="map-tools-heading" id="map-tools-analyze">Analyze</p>
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-analyze"><p class="map-tools-heading" aria-hidden="true" id="map-tools-analyze">Analyze</p>
                 <button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg><span>Measure</span></button>
                 <button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg><span>Line of sight</span></button>
+                <button id="skyline-toggle" type="button" title="Skyline panorama" aria-label="Skyline panorama" aria-pressed="false" aria-controls="skyline-panel"><svg><use href="#i-skyline"/></svg><span>Skyline panorama</span></button>
                 <button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg><span>Sun and shadows</span></button>
+                <button id="range-toggle" type="button" title="Range rings and bearing line" aria-label="Range rings and bearing line" aria-pressed="false" aria-controls="range-panel"><svg><use href="#i-range"/></svg><span>Range rings</span></button>
                 <button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg><span>Results heatmap</span></button>
               </div>
-              <div class="map-tools-section" role="group" aria-labelledby="map-tools-display"><p class="map-tools-heading" id="map-tools-display">Display</p>
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-display"><p class="map-tools-heading" aria-hidden="true" id="map-tools-display">Display</p>
                 <button id="cluster-toggle" type="button" title="Stop grouping pins into clusters" aria-label="Group nearby pins into clusters" aria-pressed="true"><svg><use href="#i-cluster"/></svg><span>Group nearby pins</span></button>
                 <button id="cinema-toggle" type="button" title="Cinematic camera" aria-label="Cinematic camera" aria-pressed="false"><svg><use href="#i-film"/></svg><span>Cinematic camera</span></button>
                 <button id="radar-toggle" type="button" title="Show a radar sweep while searching" aria-label="Radar sweep while searching" aria-pressed="false"><svg><use href="#i-radar"/></svg><span>Radar sweep</span></button>
@@ -252,6 +256,44 @@
           <p class="sight-status" data-sight="status" role="status" hidden></p>
           <div class="sight-profile" data-sight="profile" aria-live="polite" hidden></div>
           <p class="sight-note" data-sight="note">Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction. Buildings and trees are not modeled.</p>
+        </section>
+        <section class="sight-panel skyline-panel" id="skyline-panel" aria-labelledby="skyline-heading" hidden>
+          <div class="sight-head"><h2 id="skyline-heading"><svg><use href="#i-skyline"/></svg> Skyline panorama</h2><button class="btn icon-btn" type="button" data-skyline="close" aria-label="Close skyline panorama" title="Close (Esc)"><svg><use href="#i-close"/></svg></button></div>
+          <p class="sight-hint" data-skyline="hint"></p>
+          <div class="sight-fields">
+            <label>Eye height<span><input type="number" data-skyline="eye" min="0" max="1000" step="0.1" value="1.7" inputmode="decimal"> m</span></label>
+            <label>Distance<select data-skyline="distance"><option value="10">10 km</option><option value="20">20 km</option><option value="40" selected>40 km</option><option value="60">60 km</option><option value="100">100 km</option></select></label>
+            <label title="How many degrees of the horizon the strip shows at once">Field of view<select data-skyline="fov"><option value="30">30°</option><option value="60">60°</option><option value="90" selected>90°</option><option value="180">180°</option><option value="360">360°</option></select></label>
+          </div>
+          <div class="sight-fields">
+            <label title="×1 keeps true angles, for lining up a photo; ×2 and ×3 stretch heights to show low skylines">Heights<select data-skyline="exaggeration"><option value="1" selected>True ×1</option><option value="2">×2</option><option value="3">×3</option></select></label>
+            <label title="The day the sun's path is drawn for">Sun on<input type="date" data-skyline="date"></label>
+            <label title="The clock's offset from UTC, such as -05:00 or +05:30">UTC offset<input type="text" data-skyline="offset" value="+00:00" maxlength="6" spellcheck="false" autocomplete="off"></label>
+          </div>
+          <fieldset class="sight-model" data-skyline="model">
+            <legend>Heights</legend>
+            <label title="Bare earth: hills and valleys only"><input type="radio" name="skyline-model" value="ground" checked> Ground</label>
+            <label title="Copernicus surface model: includes buildings and trees, out to 30 km"><input type="radio" name="skyline-model" value="surface"> Surface</label>
+          </fieldset>
+          <label class="skyline-check"><input type="checkbox" data-skyline="structures"> Also label towers and masts</label>
+          <div class="sight-actions">
+            <button class="btn" type="button" data-skyline="center">Viewpoint at center</button>
+            <button class="btn" type="button" data-skyline="marked" title="The point marked with a right-click">Marked point</button>
+            <button class="btn" type="button" data-skyline="selected">Selected result</button>
+            <button class="btn" type="button" data-skyline="clear" disabled>Clear</button>
+          </div>
+          <div class="sight-actions skyline-photo-actions">
+            <label class="btn skyline-file">Overlay a photo…<input type="file" accept="image/*" data-skyline="photo-file"></label>
+            <button class="btn" type="button" data-skyline="photo-clue" hidden>Use the clue photo</button>
+          </div>
+          <div class="skyline-photo-fields" data-skyline="photo-fields" hidden>
+            <label>Photo opacity<input type="range" data-skyline="photo-opacity" min="10" max="100" step="1" value="55"></label>
+            <label>Photo width<input type="range" data-skyline="photo-width" min="2" max="150" step="0.5" value="60"><output data-skyline="photo-width-value"></output></label>
+            <button class="btn" type="button" data-skyline="photo-remove" disabled>Remove photo</button>
+          </div>
+          <progress class="skyline-progress" data-skyline="progress" max="1" value="0" aria-label="Terrain tiles loaded" hidden></progress>
+          <p class="sight-status" data-skyline="status" role="status" hidden></p>
+          <p class="sight-note">Bare-earth terrain from free AWS Terrain Tiles, with Earth curvature and refraction; peak names from OpenStreetMap. Trees, buildings and haze are not modeled, and real refraction varies. A photo you overlay stays in this browser. Drag it to line it up, and scroll or use the width slider to match its lens. Escape closes.</p>
         </section>
         <section class="sight-panel sun-panel" id="sun-panel" aria-labelledby="sun-heading" hidden>
           <div class="sight-head"><h2 id="sun-heading"><svg><use href="#i-sun"/></svg> Sun and shadows</h2><button class="btn icon-btn" type="button" data-sun="close" aria-label="Close sun and shadows" title="Close"><svg><use href="#i-close"/></svg></button></div>
@@ -302,6 +344,23 @@
             <button class="btn" type="button" data-measure="clear" disabled>Clear</button>
           </div>
           <p class="sight-note">Geodesic distances and bearings on the WGS84 ellipsoid; bearings are from true north. Drag a point to move it. Enter finishes, Backspace removes the last point, and Escape clears.</p>
+        </section>
+        <section class="sight-panel range-panel" id="range-panel" aria-labelledby="range-heading" hidden>
+          <div class="sight-head"><h2 id="range-heading"><svg><use href="#i-range"/></svg> Range rings</h2><button class="btn icon-btn" type="button" data-range="close" aria-label="Close range rings" title="Close (Esc)"><svg><use href="#i-close"/></svg></button></div>
+          <p class="sight-hint">Rings start on the marked point, or the map center when nothing is marked. Click the map or drag the center to move them.</p>
+          <div class="sight-fields range-fields">
+            <label class="range-radii" title="Distances in m, km, mi, ft or nmi. A number without a unit takes the next unit after it.">Radii<input type="text" data-range="radii" value="1, 5, 10 km" spellcheck="false" autocomplete="off" autocapitalize="off"></label>
+            <label title="Degrees clockwise from true north, or a compass point such as NE">Bearing<span><input type="text" data-range="bearing" placeholder="Optional" inputmode="decimal" spellcheck="false" autocomplete="off"> °T</span></label>
+            <label title="Degrees either side of the bearing, to draw a cone">± spread<span><input type="text" data-range="spread" placeholder="Optional" inputmode="decimal" spellcheck="false" autocomplete="off"> °</span></label>
+          </div>
+          <p class="sight-status" data-range="status" role="status" hidden></p>
+          <dl class="measure-stats" data-range="stats" aria-live="polite"></dl>
+          <div class="sight-actions">
+            <button class="btn" type="button" data-range="mark">Use marked point</button>
+            <button class="btn" type="button" data-range="center">Map center</button>
+            <button class="btn" type="button" data-range="copy" title="Copy the center, rings and bearing as text">Copy</button>
+          </div>
+          <p class="sight-note">Rings are true distance on the WGS84 ellipsoid and the bearing line is a geodesic from true north, so on this map they bend and stretch away from the equator. Escape closes.</p>
         </section>
         <section class="sight-panel trace-panel" id="trace-panel" aria-labelledby="trace-heading" hidden>
           <div class="sight-head"><h2 id="trace-heading"><svg><use href="#i-network"/></svg> <span data-trace="title">Network trace</span></h2><button class="btn icon-btn" type="button" data-trace="close" aria-label="Clear network trace" title="Clear trace (Esc)"><svg><use href="#i-close"/></svg></button></div>
@@ -367,6 +426,11 @@
           </div>
           <button class="timeline-hide" type="button" data-timeline="hide" title="Hide timeline" aria-label="Hide timeline"><svg><use href="#i-chevron-right"/></svg></button>
         </div>
+        <div class="skyline-strip" id="skyline-strip" hidden>
+          <div class="skyline-strip-head"><strong data-skyline="title">Skyline</strong><span data-skyline="sun"></span><span class="skyline-readout" data-skyline="readout"></span></div>
+          <svg class="skyline-chart" data-skyline="svg" tabindex="0" role="group" aria-label="Skyline panorama" aria-describedby="skyline-readout-help"></svg>
+          <p class="sr-only" id="skyline-readout-help">Drag or use the arrow keys to turn. Hover to trace a ray on the map. Choose a peak name to show it on the map.</p>
+        </div>
         <div class="minimap" id="minimap"></div>
         <div class="map-coords" id="map-coords"></div>
         <div class="coord-hud" id="coord-hud" role="group" aria-label="Map coordinates" hidden></div>
@@ -378,8 +442,8 @@
           <div class="export-actions">
             <button class="btn export export-small" id="trace-selected" type="button" disabled title="Trace the network from the selected result (a power line or substation, pipeline, railway or waterway)"><svg><use href="#i-network"/></svg> Trace</button>
             <details class="export-menu" id="export-menu">
-              <summary class="btn export" id="export-menu-toggle" title="Download the results"><svg><use href="#i-download"/></svg> Export</summary>
-              <div class="export-options" role="group" aria-label="Export results">
+              <summary class="btn export" id="export-menu-toggle" title="Download the results" aria-haspopup="menu" aria-expanded="false" aria-controls="export-options"><svg><use href="#i-download"/></svg> Export</summary>
+              <div class="export-options" id="export-options" role="menu" aria-label="Export results">
                 <button class="btn bare" id="export" title="Download features with map geometry as GeoJSON">GeoJSON</button>
                 <button class="btn bare" id="export-csv" title="Download the results table as CSV">CSV table</button>
                 <button class="btn bare" id="export-kml" title="Download the results as KML for Google Earth">KML (Google Earth)</button>
@@ -395,7 +459,7 @@
         </div>
         <div id="table-panel" role="tabpanel" aria-labelledby="tab-table">
           <div class="table-wrap"><table><thead id="result-head"><tr><th scope="col"><button type="button" class="sort-button" data-sort="name">Name<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="sort-button" data-sort="tag">OSM tag<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="sort-button" data-sort="element">Element<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col" id="change-heading" title="How each result differs from the time machine date" hidden><button type="button" class="sort-button" data-sort="change">Change<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col" id="clue-score-heading" title="Relative proximity to the near clues" hidden><button type="button" class="sort-button" data-sort="score">Clue fit<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col" id="sight-heading-column" title="Visible from the line-of-sight observer" hidden><button type="button" class="sort-button" data-sort="sight">In view<span class="sort-arrow" aria-hidden="true"></span></button></th><th scope="col"><button type="button" class="sort-button" data-sort="coordinates">Coordinates<span class="sort-arrow" aria-hidden="true"></span></button></th></tr></thead><tbody id="result-rows"></tbody></table></div>
-          <div class="pagination"><span id="page-info"></span><div><button class="btn icon-btn" id="previous" aria-label="Previous results page"><svg><use href="#i-chevron-left"/></svg></button><button class="btn icon-btn" id="next" aria-label="Next results page"><svg><use href="#i-chevron-right"/></svg></button></div></div>
+          <div class="pagination"><span id="page-info" tabindex="-1" aria-live="polite"></span><div><button class="btn icon-btn" id="previous" aria-label="Previous results page"><svg><use href="#i-chevron-left"/></svg></button><button class="btn icon-btn" id="next" aria-label="Next results page"><svg><use href="#i-chevron-right"/></svg></button></div></div>
         </div>
         <div id="json-panel" role="tabpanel" aria-labelledby="tab-json" hidden><pre id="raw-json" tabindex="0"></pre></div>
       </section>
@@ -421,6 +485,7 @@
       <li><strong>Search by clues.</strong> In Where was this taken?, add a photo to estimate its region and visible landmarks (a photo's own GPS position and capture date, when it has them, are read in the browser, pinned on the map and filled into the time machine), describe a candidate feature and its surroundings, or enter the clues by hand. Review the feature, distance, and Near or Far condition for each row.</li>
       <li><strong>Measure distance and area.</strong> Choose Measure in Map tools and click to add points. Double-click or press Enter to finish, Backspace removes the last point, and Escape clears. Click the first point to close the shape and see its area.</li>
       <li><strong>Check line of sight.</strong> Choose Line of sight in Map tools, then click to place an observer. The map shades the ground in view within the radius, and the results table shows which results are in view. Click again to place a target and see its terrain profile. Set a target height for towers or masts. Switch Heights to Surface to count buildings and trees, using the Copernicus surface model (30 m cells, so single buildings are blurred).</li>
+      <li><strong>Match a mountain skyline.</strong> Choose Skyline panorama in Map tools, then click the map to set a viewpoint. A strip along the bottom of the map draws the horizon the terrain makes all around it, with named peaks, distances and today’s sun path (or the day you pick). Drag the strip to turn, hover it to trace a ray to the ridge on the map, and choose a peak name to fly there. Overlay your photo, drag it into place and size it to its lens to compare skylines from different candidate spots.</li>
       <li><strong>Trace a network.</strong> Open a power line, substation, tower, pipeline, railway or river result and select Trace network, or select the result and Trace in the results bar. The tracer follows ways that share nodes, step by step, and lists the voltages, operators and substations it finds. Stop, Trace further, Fit, Export GeoJSON and Clear are in its panel, and Escape clears.</li>
       <li><strong>Run and explore.</strong> Select a result or map marker to inspect its OpenStreetMap tags, copy its coordinates, or open its location in Google Maps, Street View, or Mapillary. Export features with map geometry as GeoJSON, KML for Google Earth or GPX waypoints for GPS apps, or the results table as CSV for a spreadsheet.</li>
     </ol>

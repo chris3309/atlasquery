@@ -1,5 +1,6 @@
 // Map and panel wiring for the network tracer. The breadth-first stepping, queries and station checks
-// live in network-trace.js; this file draws the trace as a glowing violet line under the result pins,
+// live in network-trace.js; this file draws the trace as a glowing line under the result pins, in the
+// theme's trace colors (map-tool-colors.js; violet in Classic),
 // marks the stations it reaches, and keeps the panel's progress, findings and buttons up to date.
 // OpenStreetMap text only ever reaches the page through textContent.
 import {
@@ -8,17 +9,26 @@ import {
 } from './network-trace.js';
 import { formatLength } from './measure.js';
 import { glowRenderer } from './pin-layer.js';
+import { mapToolColors, rgbaString } from './map-tool-colors.js';
 
-export const traceColors = Object.freeze({ glow: '#a98bff', core: '#efe8ff', fresh: '#ffffff' });
+// The current theme's trace colors.
+export const traceColors = Object.freeze({
+  get glow() { return mapToolColors.trace; },
+  get core() { return mapToolColors.traceCore; },
+  get fresh() { return mapToolColors.traceFresh; }
+});
 const unitsKey = 'atlas-query-measure-units';
 const paneName = 'atlas-trace';
 const listLimit = 12;
 
-const haloStyle = { color: traceColors.glow, weight: 6, opacity: 0.3, glow: 14, glowColor: 'rgba(169, 139, 255, 0.85)', lineCap: 'round', lineJoin: 'round', interactive: false };
-const coreStyle = { color: traceColors.core, weight: 1.8, opacity: 0.95, glow: 6, glowColor: 'rgba(169, 139, 255, 0.95)', lineCap: 'round', lineJoin: 'round', interactive: false };
+// The halo is the wide glowing stroke under the thin core; the halo is always wider than 4 px and
+// the core narrower, which is how a drawn layer is told apart when it is restyled.
+const haloStyle = () => ({ color: traceColors.glow, weight: 6, opacity: 0.3, glow: 14, glowColor: rgbaString(traceColors.glow, 0.85), lineCap: 'round', lineJoin: 'round', interactive: false });
+const coreStyle = () => ({ color: traceColors.core, weight: 1.8, opacity: 0.95, glow: 6, glowColor: rgbaString(traceColors.glow, 0.95), lineCap: 'round', lineJoin: 'round', interactive: false });
 // The newest step is drawn brighter until the next one arrives, so the trace visibly grows.
-const freshHalo = { ...haloStyle, weight: 8, opacity: 0.45, glow: 20 };
-const freshCore = { ...coreStyle, color: traceColors.fresh, weight: 2.4, opacity: 1 };
+const freshHalo = () => ({ ...haloStyle(), weight: 8, opacity: 0.45, glow: 20 });
+const freshCore = () => ({ ...coreStyle(), color: traceColors.fresh, weight: 2.4, opacity: 1 });
+const settledStyle = layer => (layer.options.weight > 4 ? haloStyle() : coreStyle());
 
 function element(tag, className, text) {
   const node = document.createElement(tag);
@@ -87,20 +97,22 @@ export function createNetworkTracer({ map, panel, request, pause = 500, fly = ta
   let controller = null;
   let run = 0;
   let fresh = [];
+  let drawn = [];
   let errorText = '';
   let statusText = '';
   let fitted = false;
   let origin = null;
 
   function drawWays(ways) {
-    for (const layer of fresh) layer.setStyle(layer.options.weight > 4 ? haloStyle : coreStyle);
+    for (const layer of fresh) layer.setStyle(settledStyle(layer));
     fresh = [];
     if (!ways.length) return;
     const latlngs = ways.map(way => way.geometry.map(point => [point.lat, point.lon]));
-    const halo = L.polyline(latlngs, { ...freshHalo, renderer });
-    const core = L.polyline(latlngs, { ...freshCore, renderer });
+    const halo = L.polyline(latlngs, { ...freshHalo(), renderer });
+    const core = L.polyline(latlngs, { ...freshCore(), renderer });
     lines.addLayer(halo).addLayer(core);
     fresh = [halo, core];
+    drawn.push(halo, core);
   }
 
   function drawStations(stations) {
@@ -213,6 +225,7 @@ export function createNetworkTracer({ map, panel, request, pause = 500, fly = ta
     lines.clearLayers();
     markers.clearLayers();
     fresh = [];
+    drawn = [];
   }
 
   async function go() {
@@ -261,7 +274,7 @@ export function createNetworkTracer({ map, panel, request, pause = 500, fly = ta
       if (id === run) {
         controller = null;
         statusText = '';
-        for (const layer of fresh) layer.setStyle(layer.options.weight > 4 ? haloStyle : coreStyle);
+        for (const layer of fresh) layer.setStyle(settledStyle(layer));
         fresh = [];
         render();
       }
@@ -378,10 +391,20 @@ export function createNetworkTracer({ map, panel, request, pause = 500, fly = ta
     else clear();
   });
 
+  // Recolors the traced lines for the current theme; the newest step keeps its brighter look.
+  // Station markers follow the stylesheet's --map-tool-trace on their own.
+  function retheme() {
+    for (const layer of drawn) {
+      const wide = layer.options.weight > 4;
+      layer.setStyle(fresh.includes(layer) ? (wide ? freshHalo() : freshCore()) : settledStyle(layer));
+    }
+  }
+
   return {
     start,
     stop,
     clear,
+    retheme,
     popupButton,
     canTrace: item => Boolean(traceSeed(item)),
     get active() { return Boolean(trace); },

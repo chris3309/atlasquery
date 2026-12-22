@@ -1,8 +1,7 @@
 // The map's Go to box: paste coordinates, a grid reference, a plus code or a map link and the map flies there.
 // Parsing lives in goto-location.js; this module wires the form, the map control and the G shortcut.
 import { describeLocation, parseLocation, zoomFor } from './goto-location.js';
-
-const markerStyle = { radius: 7, color: '#5ce4c8', weight: 2, opacity: .95, fillColor: '#5ce4c8', fillOpacity: .14, interactive: false };
+import { markedPointHalo, markedPointStyle } from './map-tool-colors.js';
 const idleHint = 'Decimal degrees, DMS, MGRS, UTM, plus code, or a Google Maps or OpenStreetMap link.';
 
 // G opens the box when nothing that takes typing has focus and no modifier is held.
@@ -52,7 +51,7 @@ export function createGotoBox({ map, toggle, box, mark, notify = () => {} }) {
       return;
     }
     if (fallbackMarker) fallbackMarker.remove();
-    fallbackMarker = L.circleMarker(latlng, markerStyle).addTo(map);
+    fallbackMarker = L.layerGroup([L.circleMarker(latlng, markedPointHalo()), L.circleMarker(latlng, markedPointStyle())]).addTo(map);
   }
 
   function go() {

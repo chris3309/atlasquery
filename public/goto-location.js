@@ -336,11 +336,23 @@ function linkPoint(lat, lng, kind, zoom) {
   return point;
 }
 
+// Android's form geo:0,0?q=lat,lng(label) puts the pin in q and leaves 0,0 as a placeholder, and
+// geo:0,0?q=some+address names a place to search for. The q pin beats the view, as a marker does in links.
+// A label with a bare & is cut short by the query split, so its closing bracket may be missing.
+const geoPinPattern = new RegExp(`^${number}\\s*,\\s*${number}\\s*(?:\\(.*)?$`, 's');
+
 function parseGeoUri(text) {
   const match = text.match(/^geo:\s*([-+]?\d+(?:\.\d+)?)\s*,\s*([-+]?\d+(?:\.\d+)?)(?:\s*,\s*[-+]?\d+(?:\.\d+)?)?([;?].*)?$/i);
   if (!match) return { error: 'This geo: link has no coordinates.' };
-  const zoom = match[3]?.match(/[?&]z=(\d+(?:\.\d+)?)/)?.[1];
-  return linkPoint(match[1], match[2], 'geo: link', zoomFrom(zoom));
+  const params = new URLSearchParams(match[3]?.includes('?') ? match[3].slice(match[3].indexOf('?') + 1) : '');
+  const zoom = zoomFrom(params.get('z'));
+  const search = params.get('q')?.trim();
+  const pin = search?.match(geoPinPattern);
+  if (pin) return linkPoint(pin[1], pin[2], 'geo: link', zoom);
+  if (search && Number(match[1]) === 0 && Number(match[2]) === 0) {
+    return { error: 'This geo: link names a place instead of giving coordinates. Open it in a map app first.' };
+  }
+  return linkPoint(match[1], match[2], 'geo: link', zoom);
 }
 
 function parseLink(text) {
