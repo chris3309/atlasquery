@@ -61,7 +61,7 @@ test('while a click-placing map tool is on, the results canvas lets clicks throu
   }
   assert.match(css, /\.leaflet-atlas-results-pane canvas\{pointer-events:none\}/);
   // The tools toggle exactly these classes on the map container.
-  for (const [file, name] of [['measure-tool.js', 'measure-active'], ['sun-tool.js', 'sun-active'], ['sight.js', 'sight-active']]) {
+  for (const [file, name] of [['measure-tool.js', 'measure-active'], ['sun-tool.js', 'sun-active'], ['sight.js', 'sight-active'], ['range-rings-tool.js', 'range-active']]) {
     const source = await readFile(new URL(`../public/${file}`, import.meta.url), 'utf8');
     assert.ok(source.includes(`classList.toggle('${name}'`), `${file} toggles ${name}`);
   }

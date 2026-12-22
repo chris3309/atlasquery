@@ -6,7 +6,7 @@ import { presentElements } from '../public/time-machine.js';
 const css = await readFile(new URL('../public/styles.css', import.meta.url), 'utf8');
 
 test('results let map clicks through while a point-placing tool is on', () => {
-  for (const tool of ['measure-active', 'sun-active', 'sight-active']) {
+  for (const tool of ['measure-active', 'sun-active', 'sight-active', 'range-active']) {
     const rule = new RegExp(`#map\\.${tool} \\.leaflet-overlay-pane path\\.leaflet-interactive[^{]*\\{[^}]*pointer-events:none`);
     assert.match(css, rule, `${tool} should turn off pointer events on result shapes`);
   }
