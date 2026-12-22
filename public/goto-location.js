@@ -379,7 +379,8 @@ function parseLink(text) {
   if (place) return linkPoint(place[1], place[2], kind, zoomFrom(at?.[3]));
   if (mapView.length === 3) return linkPoint(mapView[1], mapView[2], kind, viewZoom);
   if (at) return linkPoint(at[1], at[2], kind, zoomFrom(at[3]));
-  for (const key of ['q', 'query', 'll', 'center', 'destination', 'sll']) {
+  // viewpoint is where a Street View link (map_action=pano) stands, as in the result popups' own links.
+  for (const key of ['q', 'query', 'll', 'center', 'viewpoint', 'destination', 'sll']) {
     const value = params.get(key)?.replace(/^loc:\s*/i, '');
     const pair = value?.match(pairPattern);
     if (pair) return linkPoint(pair[1], pair[2], kind, zoomFrom(params.get('z') ?? params.get('zoom')));
