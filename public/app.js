@@ -23,6 +23,7 @@ import { createMeasureTool } from './measure-tool.js';
 import { createReachTool } from './reach-tool.js';
 import { createSkylineTool } from './skyline-tool.js';
 import { createRangeRingsTool } from './range-rings-tool.js';
+import { createOverlayTool } from './overlay-tool.js';
 import { createCodeEditor } from './code-editor.js';
 import { overpassErrorLine } from './code-syntax.js';
 import { createResultFilter, parseResultFilter } from './result-filter.js';
@@ -172,9 +173,19 @@ byId('sight-toggle').addEventListener('click', () => {
 // The travel-time area shares the map's tool panel spot, so it and the point tools close each other. While its
 // "Search inside" box is ticked, Run query keeps map-view searches inside the area (see runQuery).
 const reach = createReachTool({ map, toggle: byId('reach-toggle'), panel: byId('reach-panel'), markedPoint: () => coordinateHud?.getPin() ?? null, onActivate: () => { sight.setActive(false); sun.close(); measure.setActive(false); }, onLimitChange: showReachNote, notify: content => toast(content) });
+// Overlay files draws GeoJSON, KML and GPX files over the map. Its panel takes the same spot as the point
+// tools, so it closes them when it opens and they close it.
+const overlayFiles = createOverlayTool({
+  map, toggle: byId('overlay-toggle'), panel: byId('overlay-panel'), dropZone: mapPanel,
+  onActivate: () => { sight.setActive(false); sun.close(); measure.setActive(false); },
+  notify: content => toast(content)
+});
 for (const id of ['sight-toggle', 'sun-toggle', 'measure-toggle']) {
   byId(id).addEventListener('click', () => {
-    if (byId(id).getAttribute('aria-pressed') === 'true') reach.close();
+    if (byId(id).getAttribute('aria-pressed') === 'true') {
+      reach.close();
+      overlayFiles.close();
+    }
   });
 }
 
