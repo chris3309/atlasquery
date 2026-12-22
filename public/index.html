@@ -73,8 +73,8 @@
       <button class="btn bare palette-button" id="palette-button" type="button" aria-haspopup="dialog" aria-keyshortcuts="Control+K Meta+K" aria-label="Command palette" title="Command palette"><svg><use href="#i-search"/></svg><kbd>⌘K</kbd></button>
       <button class="btn bare" id="history-button"><svg><use href="#i-history"/></svg><span>History</span></button>
       <details class="theme-menu" id="theme-menu">
-        <summary class="btn bare" id="theme-menu-toggle" title="Theme" aria-label="Theme"><svg><use href="#i-hud"/></svg><span>Theme</span></summary>
-        <div class="theme-options" id="theme-options" role="group" aria-label="Theme"></div>
+        <summary class="btn bare" id="theme-menu-toggle" title="Theme" aria-label="Theme" aria-haspopup="menu" aria-expanded="false" aria-controls="theme-options"><svg><use href="#i-hud"/></svg><span>Theme</span></summary>
+        <div class="theme-options" id="theme-options" role="menu" aria-label="Theme"></div>
       </details>
       <button class="btn bare" id="help-button"><svg><use href="#i-help"/></svg><span>Help</span></button>
     </nav>
@@ -196,25 +196,25 @@
             </div>
           </details>
           <details class="map-group map-tools" id="map-tools">
-            <summary id="map-tools-toggle" title="Map tools" aria-label="Map tools"><svg><use href="#i-tools"/></svg><span class="map-tools-count" data-map-tools="count" aria-hidden="true" hidden></span></summary>
-            <div class="map-tools-menu" data-map-tools="menu" role="group" aria-label="Map tools">
-              <div class="map-tools-section" role="group" aria-labelledby="map-tools-navigate"><p class="map-tools-heading" id="map-tools-navigate">Navigate</p>
+            <summary id="map-tools-toggle" title="Map tools" aria-label="Map tools" aria-haspopup="menu" aria-expanded="false" aria-controls="map-tools-menu"><svg><use href="#i-tools"/></svg><span class="map-tools-count" data-map-tools="count" aria-hidden="true" hidden></span></summary>
+            <div class="map-tools-menu" id="map-tools-menu" data-map-tools="menu" role="menu" aria-label="Map tools">
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-navigate"><p class="map-tools-heading" aria-hidden="true" id="map-tools-navigate">Navigate</p>
                 <button id="goto-toggle" type="button" title="Go to coordinates (G)" aria-label="Go to coordinates" aria-expanded="false" aria-controls="goto-box" aria-keyshortcuts="g"><svg><use href="#i-search"/></svg><span>Go to coordinates</span><kbd>G</kbd></button>
                 <button id="locate-me" type="button" title="Show my location" aria-label="Show my location"><svg><use href="#i-locate"/></svg><span>My location</span></button>
               </div>
-              <div class="map-tools-section" role="group" aria-labelledby="map-tools-imagery"><p class="map-tools-heading" id="map-tools-imagery">Imagery and time</p>
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-imagery"><p class="map-tools-heading" aria-hidden="true" id="map-tools-imagery">Imagery and time</p>
                 <button id="compare-toggle" type="button" title="Compare imagery side by side" aria-label="Compare imagery" aria-pressed="false" aria-controls="compare"><svg><use href="#i-compare"/></svg><span>Compare imagery</span></button>
                 <button id="timeline-toggle" type="button" title="Timeline" aria-label="Timeline" aria-pressed="false" aria-controls="timeline"><svg><use href="#i-history"/></svg><span>Timeline</span></button>
                 <button id="terrain-3d-toggle" class="terrain-3d-toggle" type="button" title="3D terrain view" aria-label="3D terrain view" aria-pressed="false" aria-controls="terrain-3d"><span class="map-tools-glyph" aria-hidden="true">3D</span><span>3D terrain view</span></button>
                 <button id="fire-toggle" type="button" title="Fire hotspots (NASA FIRMS)" aria-label="Fire hotspots" aria-pressed="false" aria-controls="fire-bar"><svg><use href="#i-flame"/></svg><span>Fire hotspots</span></button>
               </div>
-              <div class="map-tools-section" role="group" aria-labelledby="map-tools-analyze"><p class="map-tools-heading" id="map-tools-analyze">Analyze</p>
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-analyze"><p class="map-tools-heading" aria-hidden="true" id="map-tools-analyze">Analyze</p>
                 <button id="measure-toggle" type="button" title="Measure distance and area" aria-label="Measure distance and area" aria-pressed="false" aria-controls="measure-panel"><svg><use href="#i-ruler"/></svg><span>Measure</span></button>
                 <button id="sight-toggle" type="button" title="Line of sight" aria-label="Line of sight" aria-pressed="false" aria-controls="sight-panel"><svg><use href="#i-eye"/></svg><span>Line of sight</span></button>
                 <button id="sun-toggle" type="button" title="Sun and shadows" aria-label="Sun and shadows" aria-pressed="false" aria-controls="sun-panel"><svg><use href="#i-sun"/></svg><span>Sun and shadows</span></button>
                 <button id="heat-toggle" type="button" title="Show results heatmap" aria-label="Results heatmap" aria-pressed="false"><svg><use href="#i-heat"/></svg><span>Results heatmap</span></button>
               </div>
-              <div class="map-tools-section" role="group" aria-labelledby="map-tools-display"><p class="map-tools-heading" id="map-tools-display">Display</p>
+              <div class="map-tools-section" role="group" aria-labelledby="map-tools-display"><p class="map-tools-heading" aria-hidden="true" id="map-tools-display">Display</p>
                 <button id="cluster-toggle" type="button" title="Stop grouping pins into clusters" aria-label="Group nearby pins into clusters" aria-pressed="true"><svg><use href="#i-cluster"/></svg><span>Group nearby pins</span></button>
                 <button id="cinema-toggle" type="button" title="Cinematic camera" aria-label="Cinematic camera" aria-pressed="false"><svg><use href="#i-film"/></svg><span>Cinematic camera</span></button>
                 <button id="radar-toggle" type="button" title="Show a radar sweep while searching" aria-label="Radar sweep while searching" aria-pressed="false"><svg><use href="#i-radar"/></svg><span>Radar sweep</span></button>
@@ -378,8 +378,8 @@
           <div class="export-actions">
             <button class="btn export export-small" id="trace-selected" type="button" disabled title="Trace the network from the selected result (a power line or substation, pipeline, railway or waterway)"><svg><use href="#i-network"/></svg> Trace</button>
             <details class="export-menu" id="export-menu">
-              <summary class="btn export" id="export-menu-toggle" title="Download the results"><svg><use href="#i-download"/></svg> Export</summary>
-              <div class="export-options" role="group" aria-label="Export results">
+              <summary class="btn export" id="export-menu-toggle" title="Download the results" aria-haspopup="menu" aria-expanded="false" aria-controls="export-options"><svg><use href="#i-download"/></svg> Export</summary>
+              <div class="export-options" id="export-options" role="menu" aria-label="Export results">
                 <button class="btn bare" id="export" title="Download features with map geometry as GeoJSON">GeoJSON</button>
                 <button class="btn bare" id="export-csv" title="Download the results table as CSV">CSV table</button>
                 <button class="btn bare" id="export-kml" title="Download the results as KML for Google Earth">KML (Google Earth)</button>

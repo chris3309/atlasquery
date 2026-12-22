@@ -2085,7 +2085,8 @@ const themePicker = createThemePicker({
     if (next !== basemap) selectBasemap(next);
   }
 });
-createDisclosureMenu({ details: themeMenu, items: themePicker.buttons });
+// The Theme menu opens from the keyboard on the current theme.
+createDisclosureMenu({ details: themeMenu, items: themePicker.buttons, preferChecked: true });
 applyPinTheme(themePicker.theme);
 pins.retheme();
 selectBasemap(basemap);
