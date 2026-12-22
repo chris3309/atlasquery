@@ -28,7 +28,7 @@ test('builds Bing, Apple, Yandex and Google Earth imagery links, Yandex longitud
   assert.equal(links[0].href, 'https://www.bing.com/maps?cp=37.770512~-122.433099&lvl=18&style=a');
   assert.equal(links[1].href, 'https://maps.apple.com/?ll=37.770512,-122.433099&q=37.770512,-122.433099&z=18&t=h');
   assert.equal(links[2].href, 'https://yandex.com/maps/?ll=-122.433099,37.770512&z=18&l=sat&pt=-122.433099,37.770512');
-  assert.equal(links[3].href, 'https://earth.google.com/web/@37.770512,-122.433099,0a,800d,0y,0h,0t,0r');
+  assert.equal(links[3].href, 'https://earth.google.com/web/@37.770512,-122.433099,0a,800d,35y,0h,0t,0r');
   for (const link of links) assert.doesNotThrow(() => new URL(link.href));
 });
 

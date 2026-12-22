@@ -36,7 +36,7 @@ export function placeLinks(lat, lon) {
 // Other map services with their own satellite or aerial imagery, which often differs in date and quality
 // from Esri's and Google's, so a second look can show what one image hides. Built from each service's own
 // link format: Bing Maps aerial (cp=lat~lon), Apple Maps satellite with labels (t=h), Yandex Maps
-// satellite (longitude first, with a placemark), and Google Earth on the web looking straight down.
+// satellite (longitude first, with a placemark), and Google Earth on the web looking straight down (0 tilt, 35° field of view, from 800 m).
 export function moreMapLinks(lat, lon) {
   if (!validPoint(lat, lon)) return [];
   const la = fixed(lat);
@@ -45,6 +45,6 @@ export function moreMapLinks(lat, lon) {
     { label: 'Bing', title: 'Open Bing Maps aerial imagery here', href: `https://www.bing.com/maps?cp=${la}~${lo}&lvl=18&style=a` },
     { label: 'Apple', title: 'Open Apple Maps satellite imagery here', href: `https://maps.apple.com/?ll=${la},${lo}&q=${la},${lo}&z=18&t=h` },
     { label: 'Yandex', title: 'Open Yandex Maps satellite imagery here', href: `https://yandex.com/maps/?ll=${lo},${la}&z=18&l=sat&pt=${lo},${la}` },
-    { label: 'Google Earth', title: 'Open Google Earth on the web here', href: `https://earth.google.com/web/@${la},${lo},0a,800d,0y,0h,0t,0r` }
+    { label: 'Google Earth', title: 'Open Google Earth on the web here', href: `https://earth.google.com/web/@${la},${lo},0a,800d,35y,0h,0t,0r` }
   ];
 }
