@@ -430,6 +430,7 @@ kbd{margin-left:auto;border:1px solid color-mix(in srgb,var(--accent) 73%,var(--
 .leaflet-popup-content a{color:var(--accent)}
 .leaflet-popup-content .popup-links{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 10px}
 .leaflet-popup-content .popup-maps-link{display:inline-flex;align-items:center;min-height:32px;margin:0;padding:0 8px;font:inherit;cursor:pointer;border:1px solid color-mix(in srgb,color-mix(in srgb,var(--accent) 65%,var(--strong)) 37%,var(--bg));border-radius:5px;background:color-mix(in srgb,var(--accent) 19%,var(--bg));color:color-mix(in srgb,var(--accent) 35%,var(--strong));text-decoration:none;font-weight:600}
+.leaflet-popup-content .popup-more-maps{display:flex;flex-wrap:wrap;gap:2px 10px;margin:-4px 0 10px;color:color-mix(in srgb,var(--text) 21%,var(--muted));font-size:.78rem}
 .leaflet-popup-content .popup-maps-link:hover{background:color-mix(in srgb,var(--accent) 13%,var(--border));text-decoration:underline}
 .case-pin{--pin:var(--warn)}
 .case-pin::before{content:'';position:absolute;left:2px;top:0;width:14px;height:14px;border:2px solid var(--bg);border-radius:50% 50% 50% 0;background:var(--pin);transform:rotate(-45deg);box-shadow:0 1px 4px color-mix(in srgb,var(--shadow) 53%,transparent)}

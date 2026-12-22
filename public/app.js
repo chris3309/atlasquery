@@ -8,7 +8,7 @@ import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
 import { addHistoryEntry, canPin, clearUnpinned, filterHistory, groupHistory, historyEntryKey, historyStorageKey, legacyHistoryKey, loadHistory, relativeTime, removeHistoryEntry, serializeHistory, setHistoryPin } from './query-history.js';
 import { turboUrl } from './turbo-link.js';
-import { coordinateText, placeLinks } from './place-links.js';
+import { coordinateText, moreMapLinks, placeLinks } from './place-links.js';
 import { createCoordinateHud } from './coordinate-hud.js';
 import { createGotoBox } from './goto-box.js';
 import { createCaseBoard } from './case-panel.js';
@@ -1236,7 +1236,17 @@ function popupFor(item, source, owner) {
     links.append(copy);
     if (caseBoard) links.append(caseBoard.popupButton({ name: featureName(item), lat, lon, osm: { type: item.type, id: item.id }, tag: mainTag(item) }));
     if (tracer.canTrace(item)) links.append(tracer.popupButton(item, location));
-    container.append(links, imageryHistorySection(lat, lon, owner));
+    // A quieter line of other imagery services, so the main buttons stay few.
+    const more = element('p', 'popup-more-maps', 'More imagery:');
+    for (const { label, title, href } of moreMapLinks(lat, lon)) {
+      const link = element('a', null, label);
+      link.href = href;
+      link.title = title;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      more.append(' ', link);
+    }
+    container.append(links, more, imageryHistorySection(lat, lon, owner));
   }
   const inView = location ? sight.visibility({ lat: location[0], lon: location[1] }) : null;
   if (inView != null) container.append(element('p', 'popup-sight', inView ? 'In view from the observer' : `Hidden from the observer by ${sight.blockedBy}`));
