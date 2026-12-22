@@ -123,9 +123,9 @@ function itemState(item) {
 // Escape that closes a menu does only that, so a tool panel under it stays open.
 const openMenus = new Set();
 
-// What a document-level key or focus event does to an open menu: 'close' for Escape (with no modifier) or
-// focus landing outside it, 'close-escape' when Escape also has to stop there, or null. `inside` says
-// whether the event's target is in the menu; Escape from inside is the menu's own keydown handler's job.
+// What a document-level key or focus event does to an open menu: 'close' for focus landing outside it,
+// 'close-escape' for Escape with no modifier (the menu closes and the key stops there), or null. `inside`
+// says whether the event's target is in the menu; Escape from inside is the menu's own keydown handler's job.
 export function menuDocumentAction({ type, key, inside = false, open = false, modified = false } = {}) {
   if (!open || inside) return null;
   if (type === 'focusin') return 'close';
