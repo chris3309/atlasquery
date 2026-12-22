@@ -20,6 +20,7 @@ import { resultsToGpx, resultsToKml } from './kml-gpx-export.js';
 import { createSightTool } from './sight.js';
 import { createSunTool } from './sun-tool.js';
 import { createMeasureTool } from './measure-tool.js';
+import { createSkylineTool } from './skyline-tool.js';
 import { createRangeRingsTool } from './range-rings-tool.js';
 import { createCodeEditor } from './code-editor.js';
 import { overpassErrorLine } from './code-syntax.js';
@@ -131,15 +132,36 @@ createGotoBox({ map, toggle: byId('goto-toggle'), box: byId('goto-box'), mark: c
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
-// One map tool at a time (sun, measure, line of sight, range rings), since they all place points with map clicks.
-const sun = createSunTool({ map, toggle: byId('sun-toggle'), panel: byId('sun-panel'), photo: () => photoInput.get()?.metadata, onActivate: () => { sight.close(); measure.setActive(false); rangeRings.close(); } });
+// One map tool at a time (sun, measure, line of sight, range rings, skyline panorama), since they all place points with map clicks.
+const sun = createSunTool({ map, toggle: byId('sun-toggle'), panel: byId('sun-panel'), photo: () => photoInput.get()?.metadata, onActivate: () => { sight.close(); measure.setActive(false); rangeRings.close(); skyline.close(); } });
 byId('sight-toggle').addEventListener('click', () => {
   if (sight.active) sun.close();
 });
 // One map tool at a time: opening either the measure tool or line of sight closes the other.
-const measure = createMeasureTool({ map, toggle: byId('measure-toggle'), panel: byId('measure-panel'), onActivate: () => { sight.setActive(false); sun.close(); rangeRings.close(); }, notify: content => toast(content) });
+const measure = createMeasureTool({ map, toggle: byId('measure-toggle'), panel: byId('measure-panel'), onActivate: () => { sight.setActive(false); sun.close(); rangeRings.close(); skyline.close(); }, notify: content => toast(content) });
 byId('sight-toggle').addEventListener('click', () => {
-  if (sight.active) measure.setActive(false);
+  if (sight.active) {
+    measure.setActive(false);
+    skyline.close();
+  }
+});
+// The 360° horizon from a viewpoint, with named peaks from Overpass; see skyline.js.
+const skyline = createSkylineTool({
+  map, toggle: byId('skyline-toggle'), panel: byId('skyline-panel'), strip: byId('skyline-strip'), container: mapPanel,
+  onActivate: () => { sight.close(); sun.close(); measure.setActive(false); },
+  fly: (point, label) => camera.moveTo({ center: [point.lat, point.lon], zoom: Math.max(map.getZoom(), 13) }, { label }),
+  markedPoint: () => coordinateHud?.getPin() ?? null,
+  selectedPoint: () => {
+    const item = selectedItem();
+    return item ? resultPoint(item) : null;
+  },
+  photo: () => photoInput.get(),
+  timeMachineDay: () => timeMachineDay(),
+  request: (text, { signal, bounds, onNote }) => sendOverpass(text, overpassEndpoints({ choice: serverChoice, bounds }), {
+    signal,
+    onFallback: next => onNote(`Trying another Overpass server (${serverName(next)}) for peak names…`),
+    onRetry: (delay, urls) => onNote(`Overpass ${urls.length > 1 ? 'servers are' : 'server is'} busy. Trying again in ${Math.round(delay / 1000)} seconds…`)
+  })
 });
 // Range rings start on the coordinate display's marked point, or the map center when nothing is marked.
 const rangeRings = createRangeRingsTool({ map, toggle: byId('range-toggle'), panel: byId('range-panel'), markedPoint: () => coordinateHud?.getPin() ?? null, onActivate: () => { sight.setActive(false); sun.close(); measure.setActive(false); }, notify: content => toast(content) });
