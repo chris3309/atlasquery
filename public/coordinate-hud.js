@@ -1,10 +1,10 @@
 import { formatCoordinate, formatDecimal, formatLabels, formatNames, formatZoom, metersPerPixel, nextFormat, scaleBar, wrapLongitude } from './coordinates.js';
+import { markedPointHalo, markedPointStyle } from './map-tool-colors.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const formatKey = 'atlas-query-coordinate-format';
 const sourceLabels = { cursor: 'CUR', pin: 'PIN', center: 'CTR' };
 const sourceNames = { cursor: 'cursor', pin: 'marked point', center: 'map center' };
-const pinStyle = { radius: 7, color: '#5ce4c8', weight: 2, opacity: .95, fillColor: '#5ce4c8', fillOpacity: .14, interactive: false };
 
 // What the display reads: the cursor while it is over the map, then the point marked by right-click or long-press, then the map center.
 export function hudReading({ cursor, pin, center, hover }) {
@@ -127,8 +127,9 @@ export function createCoordinateHud({ map, element: root, onPinChange = () => {}
 
   function setPin(latlng) {
     pin = latlng ? { lat: latlng.lat, lng: wrapLongitude(latlng.lng) } : null;
+    // The marked point is a ring in the theme's map tool accent over a halo (map-tool-colors.js).
     if (pinMarker) pinMarker.remove();
-    pinMarker = pin ? L.circleMarker(latlng, pinStyle).addTo(map) : null;
+    pinMarker = pin ? L.layerGroup([L.circleMarker(latlng, markedPointHalo()), L.circleMarker(latlng, markedPointStyle())]).addTo(map) : null;
     schedule();
     onPinChange(pin);
   }
@@ -180,5 +181,12 @@ export function createCoordinateHud({ map, element: root, onPinChange = () => {}
 
   root.hidden = false;
   render();
-  return { setPin, render, getPin: () => pin };
+  // Recolors the marked point for the current theme.
+  function retheme() {
+    const [halo, ring] = pinMarker?.getLayers() ?? [];
+    halo?.setStyle(markedPointHalo());
+    ring?.setStyle(markedPointStyle());
+  }
+
+  return { setPin, render, retheme, getPin: () => pin };
 }

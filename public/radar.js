@@ -139,7 +139,7 @@ export function sweepLevel(now, { startedAt, endedAt = null, outcome = 'scan', t
   return shown * (1 - ease(clamp((now - endedAt) / timing.fadeOut, 0, 1)));
 }
 
-// How far the color has turned from teal to amber after an error, from 0 to 1.
+// How far the color has turned from the accent to amber after an error, from 0 to 1.
 export function amberMix(now, endedAt, timing = radarTiming) {
   if (endedAt == null) return 0;
   return ease(clamp((now - endedAt) / timing.failHold, 0, 1));

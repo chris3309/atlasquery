@@ -176,11 +176,11 @@ export function computeViewshed(grid, { observerX, observerY, radius, observerHe
   };
 }
 
-const visibleColor = [92, 228, 200, 118];
-const hiddenColor = [6, 10, 14, 128];
+export const viewshedColors = Object.freeze({ visible: Object.freeze([92, 228, 200, 118]), hidden: Object.freeze([6, 10, 14, 128]) });
 
-// RGBA pixels for the cropped viewshed, ready for an ImageData.
-export function viewshedPixels(viewshed, width) {
+// RGBA pixels for the cropped viewshed, ready for an ImageData. colors.visible and colors.hidden are
+// [r, g, b, a] for ground in view and out of view (the theme's, from sight.js); Classic's by default.
+export function viewshedPixels(viewshed, width, { visible: visibleColor = viewshedColors.visible, hidden: hiddenColor = viewshedColors.hidden } = {}) {
   const { cells, crop } = viewshed;
   const cropWidth = crop.x1 - crop.x0;
   const pixels = new Uint8ClampedArray(cropWidth * (crop.y1 - crop.y0) * 4);
