@@ -259,6 +259,20 @@ test('reads Google Maps, OpenStreetMap and geo: links', () => {
   assertPoint('geo:38.627,-90.199,120;u=35', arch, 0, 'geo: link');
 });
 
+test('reads the pin in a geo: link’s q, as Android shares it, instead of the 0,0 placeholder', () => {
+  assert.deepEqual(parseLocation('geo:0,0?q=38.627,-90.199(Gateway Arch)'), { lat: 38.627, lng: -90.199, kind: 'geo: link', precision: 1 });
+  assertPoint('geo:0,0?q=38.627,-90.199', arch, 0, 'geo: link');
+  assertPoint('geo:0,0?q=38.627%2C%20-90.199%28Gateway%20Arch%29', arch, 0, 'geo: link');
+  assertPoint('geo:0,0?q=38.627,-90.199(Arch & grounds)', arch, 0, 'geo: link');
+  assert.deepEqual(parseLocation('geo:38.6,-90.2?z=16&q=38.627,-90.199(Arch)'), { lat: 38.627, lng: -90.199, kind: 'geo: link', precision: 1, zoom: 16 });
+  assertError('geo:0,0?q=38.627,-190.199', /longitude -190.199 is outside/);
+  // A place name to search for has no coordinates, so it is refused rather than sent to 0° N 0° E.
+  assertError('geo:0,0?q=Gateway+Arch,+St.+Louis', /names a place/);
+  // A real view with a search term still opens the view.
+  assertPoint('geo:38.627,-90.199?q=coffee', arch, 0, 'geo: link');
+  assert.deepEqual(parseLocation('geo:0,0'), { lat: 0, lng: 0, kind: 'geo: link', precision: 1 });
+});
+
 test('refuses links without usable coordinates', () => {
   assertError('https://maps.app.goo.gl/AbC123', /Short links/);
   assertError('https://goo.gl/maps/AbC123', /Short links/);
@@ -298,4 +312,13 @@ test('the G shortcut works only when nothing that takes typing has focus', () =>
   assert.equal(isGotoShortcut({ key: 'G', shiftKey: true }, body), false);
   assert.equal(isGotoShortcut({ key: 'g', repeat: true }, body), false);
   assert.equal(isGotoShortcut({ key: 'h' }, body), false);
+});
+
+test('reads the Street View links that result popups make', async () => {
+  const { placeLinks } = await import('../public/place-links.js');
+  const streetView = placeLinks(38.8106, -90.6998).find(link => link.label === 'Street View');
+  const point = parseLocation(streetView.href);
+  assert.equal(point.lat, 38.8106);
+  assert.equal(point.lng, -90.6998);
+  assert.equal(point.kind, 'Google Maps link');
 });
