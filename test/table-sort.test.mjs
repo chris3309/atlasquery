@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ariaSort, createNaturalCompare, isBlank, nextSort, shownSummary, sortRows } from '../public/table-sort.js';
+import { ariaSort, createNaturalCompare, focusAfterRender, isBlank, nextSort, pageForKey, shownSummary, sortRows } from '../public/table-sort.js';
 
 const ids = rows => rows.map(row => row.id);
 
@@ -93,4 +93,32 @@ test('filtering before sorting gives the same order as sorting then filtering', 
     const filteredFirst = sortRows(items.filter(item => item.kept), state, columns).map(item => item.id);
     assert.deepEqual(filteredFirst, sortedFirst, `same order for ${state?.direction ?? 'the default order'}`);
   }
+});
+
+test('the page that holds a selected row', () => {
+  const rows = Array.from({ length: 12 }, (_, index) => ({ key: `node/${index}` }));
+  const keyOf = row => row.key;
+  assert.equal(pageForKey(rows, 'node/0', keyOf, 5, 2), 0);
+  assert.equal(pageForKey(rows, 'node/4', keyOf, 5, 0), 0);
+  assert.equal(pageForKey(rows, 'node/5', keyOf, 5, 0), 1);
+  assert.equal(pageForKey(rows, 'node/11', keyOf, 5, 0), 2);
+  assert.equal(pageForKey(rows, 'node/7', keyOf, 5, 1), 1);
+  // Filtered out or nothing selected: the table stays where it is.
+  assert.equal(pageForKey(rows, 'way/1', keyOf, 5, 1), null);
+  assert.equal(pageForKey(rows, null, keyOf, 5, 1), null);
+  assert.equal(pageForKey([], 'node/1', keyOf, 5, 0), null);
+});
+
+test('focus after the table is redrawn', () => {
+  const state = (keys, previousDisabled = false, nextDisabled = false) => ({ keys, previousDisabled, nextDisabled });
+  assert.equal(focusAfterRender(null, state(['a'])), null);
+  assert.deepEqual(focusAfterRender({ kind: 'row', key: 'b' }, state(['a', 'b'])), { kind: 'row', key: 'b' });
+  // The focused row left the page, as after a filter: the first row takes focus, or the filter box when none is left.
+  assert.deepEqual(focusAfterRender({ kind: 'row', key: 'z' }, state(['a', 'b'])), { kind: 'row', key: 'a' });
+  assert.deepEqual(focusAfterRender({ kind: 'row', key: 'z' }, state([])), { kind: 'filter' });
+  // Next on the last page is disabled, so focus moves to Previous; with both disabled it lands on the page count.
+  assert.deepEqual(focusAfterRender({ kind: 'next' }, state(['a'], false, false)), { kind: 'next' });
+  assert.deepEqual(focusAfterRender({ kind: 'next' }, state(['a'], false, true)), { kind: 'previous' });
+  assert.deepEqual(focusAfterRender({ kind: 'previous' }, state(['a'], true, false)), { kind: 'next' });
+  assert.deepEqual(focusAfterRender({ kind: 'previous' }, state(['a'], true, true)), { kind: 'info' });
 });
