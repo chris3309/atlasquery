@@ -116,8 +116,10 @@ export function createOverlayTool({ map, toggle, panel, dropZone, onActivate = (
   function draw(name, parsed) {
     const color = overlayColor(drawn);
     const id = ++drawn;
+    // Lines and areas take the path options given to L.geoJSON itself. A `style` option would also restyle
+    // the point markers, washing their fill out to the areas' light tint.
     const layer = L.geoJSON({ type: 'FeatureCollection', features: parsed.features }, {
-      style: () => ({ color, weight: 2.5, opacity: 0.95, fillColor: color, fillOpacity: 0.14, className: 'overlay-shape' }),
+      color, weight: 2.5, opacity: 0.95, fillColor: color, fillOpacity: 0.14, className: 'overlay-shape',
       pointToLayer: (feature, latlng) => L.circleMarker(latlng, { radius: 5.5, color: '#10151c', weight: 1.5, fillColor: color, fillOpacity: 0.95, className: 'overlay-point' }),
       onEachFeature: (feature, shape) => {
         shape.bindPopup(() => popupContent(feature), { maxWidth: 320 });
