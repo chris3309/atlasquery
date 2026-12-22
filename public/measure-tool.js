@@ -1,11 +1,13 @@
 // The map's measure tool: click to add points, see each leg, the running total and the last bearing,
 // and close the shape for its area. The math lives in measure.js; this file wires it to Leaflet.
 import { formatArea, formatBearing, formatLength, geodesicPath, measurePath, measurementText, unitSystems, unwrapLon } from './measure.js';
+import { casingStyle, mapToolColors } from './map-tool-colors.js';
 
 const unitsKey = 'atlas-query-measure-units';
-const pathStyle = { color: '#ffd37a', weight: 2.5, opacity: .95, interactive: false };
-const liveStyle = { color: '#ffd37a', weight: 2, opacity: .8, dashArray: '5 6', interactive: false };
-const areaStyle = { ...pathStyle, fillColor: '#ffd37a', fillOpacity: .14 };
+// Lines take the theme's map tool line color (map-tool-colors.js), each over a halo casing.
+const pathStyle = () => ({ color: mapToolColors.line, weight: 2.5, opacity: .95, interactive: false });
+const liveStyle = () => ({ color: mapToolColors.line, weight: 2, opacity: .8, dashArray: '5 6', interactive: false });
+const areaStyle = () => ({ ...pathStyle(), fillColor: mapToolColors.line, fillOpacity: .14 });
 // Two clicks this close together, in screen pixels, are the halves of a double-click.
 const doubleClickSlop = 6;
 
@@ -40,9 +42,22 @@ export function createMeasureTool({ map, toggle, panel, onActivate = () => {}, n
   const closedInput = byName('closed');
   const layers = L.layerGroup();
   const labels = L.layerGroup().addTo(layers);
-  const path = L.polyline([], pathStyle).addTo(layers);
-  const area = L.polygon([], areaStyle);
-  const live = L.polyline([], liveStyle);
+  // Each line is a pair: the casing underneath and the line on top, added and removed together.
+  const cased = (make, style) => ({ casing: make([], casingStyle(style())), line: make([], style()), style });
+  const path = cased(L.polyline, pathStyle);
+  const area = cased(L.polygon, areaStyle);
+  const live = cased(L.polyline, liveStyle);
+  const show = pair => {
+    for (const layer of [pair.casing, pair.line]) if (!layers.hasLayer(layer)) layers.addLayer(layer);
+  };
+  const hide = pair => {
+    for (const layer of [pair.casing, pair.line]) if (layers.hasLayer(layer)) layers.removeLayer(layer);
+  };
+  const setLatLngs = (pair, latlngs) => {
+    pair.casing.setLatLngs(latlngs);
+    pair.line.setLatLngs(latlngs);
+  };
+  show(path);
   const cursorLabel = L.tooltip({ permanent: true, direction: 'right', offset: [12, 0], className: 'measure-label measure-cursor', interactive: false, opacity: 1 });
   let active = false;
   let units = readUnits();
@@ -106,10 +121,10 @@ export function createMeasureTool({ map, toggle, panel, onActivate = () => {}, n
     }
     labels.clearLayers();
     const [shown, hidden] = result.closed ? [area, path] : [path, area];
-    shown.setLatLngs(latlngs);
-    if (layers.hasLayer(hidden)) layers.removeLayer(hidden);
-    if (!layers.hasLayer(shown)) layers.addLayer(shown);
-    if (result.closed) label(area.getBounds().getCenter(), formatArea(result.area, units), 'measure-area');
+    setLatLngs(shown, latlngs);
+    hide(hidden);
+    show(shown);
+    if (result.closed) label(area.line.getBounds().getCenter(), formatArea(result.area, units), 'measure-area');
     const distances = [...result.legs.map(leg => leg.distance), ...(result.closed ? [result.closingLeg.distance] : [])];
     legPaths.forEach((leg, index) => {
       const middle = leg[Math.floor(leg.length / 2)];
@@ -131,14 +146,14 @@ export function createMeasureTool({ map, toggle, panel, onActivate = () => {}, n
   // The dashed segment from the last point to the cursor, with the leg, new total and bearing beside it.
   function renderLive() {
     if (!active || finished || !points.length || !cursor) {
-      layers.removeLayer(live);
+      hide(live);
       cursorLabel.remove();
       return;
     }
     const last = points.at(-1);
     const target = { lat: cursor.lat, lon: unwrapLon(last.lon, cursor.lng) };
-    live.setLatLngs(geodesicPath(last, target).map(point => [point.lat, point.lon]));
-    layers.addLayer(live);
+    setLatLngs(live, geodesicPath(last, target).map(point => [point.lat, point.lon]));
+    show(live);
     const [leg] = measurePath([last, target]).legs;
     const content = document.createElement('span');
     content.append(
@@ -304,10 +319,19 @@ export function createMeasureTool({ map, toggle, panel, onActivate = () => {}, n
   }
   updateHint();
 
+  // Recolors the lines and area for the current theme; the points and labels follow the stylesheet.
+  function retheme() {
+    for (const pair of [path, area, live]) {
+      pair.casing.setStyle(casingStyle(pair.style()));
+      pair.line.setStyle(pair.style());
+    }
+  }
+
   return {
     get active() {
       return active;
     },
-    setActive
+    setActive,
+    retheme
   };
 }

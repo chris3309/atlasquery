@@ -3,11 +3,22 @@ import {
   validSightPoint, viewshedBounds, viewshedPixels, viewshedVisibility
 } from './terrain.js';
 import { createProxyReader, createSurfaceTileLoader, surfaceAttribution } from './surface.js';
+import { casingStyle, mapToolColors, rgbaBytes } from './map-tool-colors.js';
 
 const svgNamespace = 'http://www.w3.org/2000/svg';
 const groundAttribution = 'Terrain: <a href="https://registry.opendata.aws/terrain-tiles/">AWS Terrain Tiles</a>';
-const visibleLine = { color: '#5ce4c8', weight: 3, opacity: .95, interactive: false };
-const blockedLine = { color: '#ff7a6b', weight: 3, opacity: .95, dashArray: '6 6', interactive: false };
+// The sight line takes the theme's ok and blocked colors (map-tool-colors.js). The blocked part is also
+// dashed, so the two read apart without color, and both sit on a halo casing for contrast on imagery.
+export function sightLineStyle(kind, colors = mapToolColors) {
+  return kind === 'blocked'
+    ? { color: colors.blocked, weight: 3, opacity: .95, dashArray: '6 6', lineCap: 'butt', interactive: false }
+    : { color: colors.ok, weight: 3, opacity: .95, interactive: false };
+}
+
+// Ground in view and out of view, for viewshedPixels. The alphas match Classic's original shading.
+export function viewshedPalette(colors = mapToolColors) {
+  return { visible: rgbaBytes(colors.ok, 118), hidden: rgbaBytes(colors.hidden, 128) };
+}
 
 // Words and sources for the two elevation models: bare ground, or the surface with buildings and trees.
 export const sightModels = {
@@ -172,7 +183,7 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
 
   function clearProfile() {
     profileGeneration++;
-    for (const line of lines) layers.removeLayer(line);
+    for (const line of lines) layers.removeLayer(line.layer);
     lines = [];
     profilePanel.hidden = true;
     profilePanel.replaceChildren();
@@ -186,6 +197,21 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
     });
     layers.addLayer(item);
     return item;
+  }
+
+  function viewshedImage(grid, result) {
+    const width = result.crop.x1 - result.crop.x0;
+    const height = result.crop.y1 - result.crop.y0;
+    const canvas = Object.assign(document.createElement('canvas'), { width, height });
+    canvas.getContext('2d').putImageData(new ImageData(viewshedPixels(result, grid.width, viewshedPalette()), width, height), 0, 0);
+    return canvas.toDataURL('image/png');
+  }
+
+  const partStyle = ({ kind, casing }) => (casing ? casingStyle(sightLineStyle(kind)) : sightLineStyle(kind));
+
+  // A cased line: the halo underneath, then the line itself.
+  function sightLine(latlngs, kind) {
+    return [true, false].map(casing => ({ kind, casing, layer: L.polyline(latlngs, lineStyle(partStyle({ kind, casing }))) }));
   }
 
   async function runViewshed() {
@@ -206,11 +232,7 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
       const grid = await terrain().grid(observer, options.radius);
       if (generation !== viewGeneration) return;
       const result = computeViewshed(grid, { observerX: grid.observerX, observerY: grid.observerY, ...options });
-      const width = result.crop.x1 - result.crop.x0;
-      const height = result.crop.y1 - result.crop.y0;
-      const canvas = Object.assign(document.createElement('canvas'), { width, height });
-      canvas.getContext('2d').putImageData(new ImageData(viewshedPixels(result, grid.width), width, height), 0, 0);
-      overlay = L.imageOverlay(canvas.toDataURL('image/png'), viewshedBounds(grid, result), {
+      overlay = L.imageOverlay(viewshedImage(grid, result), viewshedBounds(grid, result), {
         className: 'sight-overlay', interactive: false, attribution: words().attribution
       });
       layers.addLayer(overlay);
@@ -258,11 +280,11 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
       if (blocker) {
         const t = blocker.distance / result.total;
         const middle = [observer.lat + (target.lat - observer.lat) * t, observer.lon + (target.lon - observer.lon) * t];
-        lines = [L.polyline([from, middle], lineStyle(visibleLine)), L.polyline([middle, to], lineStyle(blockedLine))];
+        lines = [...sightLine([from, middle], 'visible'), ...sightLine([middle, to], 'blocked')];
       } else {
-        lines = [L.polyline([from, to], lineStyle(visibleLine))];
+        lines = sightLine([from, to], 'visible');
       }
-      for (const line of lines) layers.addLayer(line);
+      for (const line of lines) layers.addLayer(line.layer);
     } catch (error) {
       if (generation !== profileGeneration) return;
       const message = error.name === 'TimeoutError' || error instanceof TypeError ? words().failed : error.message;
@@ -374,12 +396,19 @@ export function createSightTool({ map, toggle, panel, onChange = () => {} }) {
   }
   updateHint();
 
+  // Redraws the sight line and the viewshed shading in the current theme's colors, without refetching.
+  function retheme() {
+    for (const line of lines) line.layer.setStyle(partStyle(line));
+    if (overlay && view) overlay.setUrl(viewshedImage(view.grid, view.result));
+  }
+
   return {
     get active() {
       return active;
     },
     close: () => setActive(false),
     setActive,
+    retheme,
     hasViewshed: () => Boolean(view),
     // What hides a point in the current model, for popups and table titles.
     get blockedBy() {

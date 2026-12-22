@@ -1,5 +1,5 @@
 @font-face{font-family:Inter;src:url('/vendor/inter.woff2') format('woff2');font-weight:100 900;font-display:swap}
-:root{color-scheme:dark;--bg:#0f1419;--sidebar:#11171d;--surface:#151d25;--input:#10161c;--border:#27323d;--subtle:#1d2730;--text:#e9eff4;--muted:#9caebd;--muter:#8497a7;--accent:#5ce4c8;--accent-dark:#193c37;--accent-fill:var(--accent);--on-accent:#0c221d;--warn:#ffc857;--danger:#ff7a6b;--ok:#7be38f;--strong:#ffffff;--shadow:#05090b;--pin:#5ce4c8;--font:Inter,system-ui,sans-serif;--heading-font:var(--font);--map-filter:brightness(1.28) contrast(.88) sepia(.25) hue-rotate(157deg) saturate(1.35);--map-filter-light:none;--code-alt:#8fc5d8;--code-setting:#7cc4ff;--code-setting-value:#bcdcff;--sun-shadow:#cbbdff;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;font-family:var(--font);font-size:16px}
+:root{color-scheme:dark;--bg:#0f1419;--sidebar:#11171d;--surface:#151d25;--input:#10161c;--border:#27323d;--subtle:#1d2730;--text:#e9eff4;--muted:#9caebd;--muter:#8497a7;--accent:#5ce4c8;--accent-dark:#193c37;--accent-fill:var(--accent);--on-accent:#0c221d;--warn:#ffc857;--danger:#ff7a6b;--ok:#7be38f;--strong:#ffffff;--shadow:#05090b;--pin:#5ce4c8;--font:Inter,system-ui,sans-serif;--heading-font:var(--font);--map-filter:brightness(1.28) contrast(.88) sepia(.25) hue-rotate(157deg) saturate(1.35);--map-filter-light:none;--code-alt:#8fc5d8;--code-setting:#7cc4ff;--code-setting-value:#bcdcff;--sun-shadow:#cbbdff;--map-tool-line:#ffd37a;--map-tool-accent:#5ce4c8;--map-tool-ok:#5ce4c8;--map-tool-blocked:#ff7a6b;--map-tool-shadow:#b9a6ff;--map-tool-trace:#a98bff;--map-tool-trace-core:#efe8ff;--map-tool-trace-fresh:#ffffff;--map-tool-halo:#05090b;--map-tool-hidden:#060a0e;--mono:'SFMono-Regular',Consolas,'Liberation Mono',monospace;font-family:var(--font);font-size:16px}
 *{box-sizing:border-box}
 body{margin:0;min-width:320px;background:var(--bg);color:var(--text)}
 button,textarea,input{font:inherit}
@@ -319,8 +319,8 @@ kbd{margin-left:auto;border:1px solid color-mix(in srgb,var(--accent) 73%,var(--
 .atlas-pin-tip-dot{width:8px;height:8px;border-radius:50%}
 .atlas-pin-tip-name{max-width:260px;overflow:hidden;text-overflow:ellipsis;font-weight:650}
 .atlas-pin-tip-tag{grid-column:2;max-width:260px;overflow:hidden;text-overflow:ellipsis;color:var(--muted);font:.7rem var(--mono)}
-/* While measure, sun or line of sight places points with map clicks, the results canvas lets clicks through to the tool, as the tools expect of result shapes. */
-#map.measure-active .leaflet-atlas-results-pane canvas,#map.sun-active .leaflet-atlas-results-pane canvas,#map.sight-active .leaflet-atlas-results-pane canvas,#map.skyline-active .leaflet-atlas-results-pane canvas{pointer-events:none}
+/* While measure, sun, line of sight range rings or skyline panorama places points with map clicks, the results canvas lets clicks through to the tool, as the tools expect of result shapes. */
+#map.measure-active .leaflet-atlas-results-pane canvas,#map.sun-active .leaflet-atlas-results-pane canvas,#map.sight-active .leaflet-atlas-results-pane canvas,#map.range-active .leaflet-atlas-results-pane canvas,#map.skyline-active .leaflet-atlas-results-pane canvas{pointer-events:none}
 /* The legend sits left of the .map-controls column (right 16px + 36px wide, 12px + 36px on phones), which runs the full map height on phones. */
 #map .leaflet-right .pin-legend{margin-right:60px}
 @media(max-width:700px){#map .leaflet-right .pin-legend{margin-right:56px}}
@@ -503,7 +503,11 @@ dialog::backdrop{background:color-mix(in srgb,var(--shadow) 73%,transparent)}
 .help-steps li{margin:7px 0}
 .history-filter{width:100%;min-height:32px;padding:4px 9px;background:var(--input);border:1px solid var(--border);border-radius:6px;color:var(--text);font-size:.85rem}
 .history-filter::placeholder{color:var(--muter)}
-.history-list{display:grid;gap:7px;list-style:none;margin:10px 0 0;padding:0}
+.history-list{display:grid;gap:14px;list-style:none;margin:10px 0 0;padding:0}
+.history-group-heading{display:flex;align-items:center;gap:8px;margin:0 0 6px;font-size:.7rem;font-weight:650;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+.history-group-heading::after{content:"";flex:1;height:1px;background:var(--border)}
+.history-group-pinned .history-group-heading{color:color-mix(in srgb,var(--warn) 70%,var(--muted))}
+.history-group-list{display:grid;gap:7px;list-style:none;margin:0;padding:0}
 .history-item{display:flex;align-items:center;gap:6px}
 .history-open{flex:1;min-width:0;text-align:left;white-space:normal;padding:8px 10px;justify-content:space-between;border-color:var(--border)}
 .history-open:hover{background:color-mix(in srgb,var(--accent) 1%,var(--border))}
@@ -768,7 +772,7 @@ dialog.palette[open]::backdrop{animation:palette-fade .2s ease-out}
 .sun-marker:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 8%,var(--strong));outline-offset:3px}
 #map.measure-active{cursor:crosshair}
 /* While a tool places points with map clicks, results let clicks through, so a point can go on a result instead of opening its popup. */
-#map.measure-active .leaflet-overlay-pane path.leaflet-interactive,#map.sun-active .leaflet-overlay-pane path.leaflet-interactive,#map.sight-active .leaflet-overlay-pane path.leaflet-interactive,#map.skyline-active .leaflet-overlay-pane path.leaflet-interactive{pointer-events:none;cursor:crosshair}
+#map.measure-active .leaflet-overlay-pane path.leaflet-interactive,#map.sun-active .leaflet-overlay-pane path.leaflet-interactive,#map.sight-active .leaflet-overlay-pane path.leaflet-interactive,#map.range-active .leaflet-overlay-pane path.leaflet-interactive,#map.skyline-active .leaflet-overlay-pane path.leaflet-interactive{pointer-events:none;cursor:crosshair}
 .measure-point{border-radius:50%;border:2px solid color-mix(in srgb,var(--surface) 29%,var(--bg));background:color-mix(in srgb,var(--warn) 79%,var(--strong));box-shadow:0 0 0 1.5px color-mix(in srgb,var(--warn) 79%,var(--strong));cursor:move}
 .measure-point.first{background:color-mix(in srgb,var(--accent) 8%,var(--strong))}
 .measure-point.closable{box-shadow:0 0 0 4px color-mix(in srgb,color-mix(in srgb,var(--warn) 79%,var(--strong)) 60%,transparent);cursor:pointer}
@@ -784,6 +788,18 @@ dialog.palette[open]::backdrop{animation:palette-fade .2s ease-out}
 .measure-closing{color:color-mix(in srgb,var(--warn) 79%,var(--strong))}
 .measure-close{display:flex;align-items:center;gap:7px;color:color-mix(in srgb,var(--text) 72%,var(--muted));font-size:.75rem}
 .measure-close:has(input:disabled){color:color-mix(in srgb,var(--muted) 75%,var(--border))}
+/* Range rings: the ring, line and cone colors come from the theme's accent, so they follow every theme. */
+#map.range-active{cursor:crosshair}
+.range-fields{grid-template-columns:repeat(2,minmax(0,1fr))}
+.range-fields .range-radii{grid-column:1/-1}
+.sight-fields input[aria-invalid=true]{border-color:var(--danger)}
+.leaflet-overlay-pane path.range-ring{stroke:var(--accent);stroke-width:2;stroke-opacity:.9;fill:none}
+.leaflet-overlay-pane path.range-bearing{stroke:color-mix(in srgb,var(--accent) 55%,var(--strong));stroke-width:2.5;stroke-opacity:.95;stroke-dasharray:8 5;fill:none}
+.leaflet-overlay-pane path.range-wedge{stroke:var(--accent);stroke-width:1.5;stroke-opacity:.8;fill:var(--accent);fill-opacity:.12}
+.leaflet-overlay-pane path.range-wedge-outline{fill:none}
+.range-center{border-radius:50%;border:2px solid color-mix(in srgb,var(--surface) 29%,var(--bg));background:var(--accent-fill);box-shadow:0 0 0 2px color-mix(in srgb,var(--accent) 8%,var(--strong)),0 2px 8px color-mix(in srgb,var(--shadow) 67%,transparent);cursor:move}
+.range-center:focus-visible{outline:2px solid color-mix(in srgb,var(--accent) 8%,var(--strong));outline-offset:3px}
+.leaflet-tooltip.range-label{border-color:color-mix(in srgb,var(--accent) 40%,var(--border))}
 @media(max-width:700px){.sight-panel{top:auto;bottom:16px;left:12px;width:calc(100% - 24px);max-height:62%}}
 /* Network tracer: its panel sits at the top right beside the map buttons, so it can stay open with the other map tools. */
 .sight-panel.trace-panel{left:auto;right:62px;width:min(330px,calc(100% - 94px))}
@@ -808,8 +824,8 @@ dialog.palette[open]::backdrop{animation:palette-fade .2s ease-out}
 .trace-filters legend{padding:0 4px;color:color-mix(in srgb,var(--text) 19%,var(--muted));font-size:.7rem;font-weight:600}
 .trace-filter{display:flex;align-items:baseline;gap:6px;color:color-mix(in srgb,var(--text) 72%,var(--muted));font-size:.75rem}
 .trace-filter strong{font-weight:620;overflow-wrap:anywhere}
-.trace-station{border-radius:50%;border:2px solid color-mix(in srgb,var(--bg) 71%,var(--surface));background:color-mix(in srgb,var(--strong) 21%,var(--warn));box-shadow:0 0 0 2px #a98bff,0 0 12px #a98bff}
-.trace-station.is-start{background:#efe8ff;box-shadow:0 0 0 2px color-mix(in srgb,var(--strong) 21%,var(--warn)),0 0 14px color-mix(in srgb,var(--strong) 21%,var(--warn))}
+.trace-station{border-radius:50%;border:2px solid color-mix(in srgb,var(--bg) 71%,var(--surface));background:color-mix(in srgb,var(--strong) 21%,var(--warn));box-shadow:0 0 0 2px var(--map-tool-trace),0 0 12px var(--map-tool-trace)}
+.trace-station.is-start{background:var(--map-tool-trace-core);box-shadow:0 0 0 2px color-mix(in srgb,var(--strong) 21%,var(--warn)),0 0 14px color-mix(in srgb,var(--strong) 21%,var(--warn))}
 .leaflet-tooltip.trace-tip{display:grid;gap:1px;padding:4px 7px;border:1px solid #4a4370;border-radius:6px;background:#17142af0;color:#efe8ff;font:500 11px/1.35 var(--font);box-shadow:0 2px 8px color-mix(in srgb,var(--shadow) 67%,transparent)}
 .leaflet-tooltip.trace-tip span span{color:#b9b0d6}
 .leaflet-popup-content .popup-trace{border-color:#5a4c8f;background:#2a2346;color:#e6defe}

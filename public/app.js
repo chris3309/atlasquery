@@ -6,7 +6,7 @@ import { buildShareHash, legacyBasemap, parseShareHash, shareablePlan } from './
 import { appendClueRanking, readClueRanking } from './clue-ranking.js';
 import { locateErrorMessage, zoomForAccuracy } from './locate.js';
 import { createClueEditor, describeClueFeature } from './clue-editor.js';
-import { addHistoryEntry, canPin, clearUnpinned, filterHistory, historyEntryKey, historyStorageKey, legacyHistoryKey, loadHistory, relativeTime, removeHistoryEntry, serializeHistory, setHistoryPin } from './query-history.js';
+import { addHistoryEntry, canPin, clearUnpinned, filterHistory, groupHistory, historyEntryKey, historyStorageKey, legacyHistoryKey, loadHistory, relativeTime, removeHistoryEntry, serializeHistory, setHistoryPin } from './query-history.js';
 import { turboUrl } from './turbo-link.js';
 import { coordinateText, placeLinks } from './place-links.js';
 import { createCoordinateHud } from './coordinate-hud.js';
@@ -21,15 +21,17 @@ import { createSightTool } from './sight.js';
 import { createSunTool } from './sun-tool.js';
 import { createMeasureTool } from './measure-tool.js';
 import { createSkylineTool } from './skyline-tool.js';
+import { createRangeRingsTool } from './range-rings-tool.js';
 import { createCodeEditor } from './code-editor.js';
 import { overpassErrorLine } from './code-syntax.js';
 import { createResultFilter, parseResultFilter } from './result-filter.js';
-import { ariaSort, nextSort, shownSummary, sortRows } from './table-sort.js';
+import { ariaSort, focusAfterRender, nextSort, pageForKey, shownSummary, sortRows } from './table-sort.js';
 import { anySignal } from './signals.js';
 import { readGenerateResponse, readPhotoResponse } from './api-response.js';
 import { emptyState, searchesMapView } from './empty-state.js';
 import { createCommandPalette } from './command-palette.js';
 import { createThemePicker, preferredBasemap, readSavedTheme } from './theme.js';
+import { applyMapToolTheme } from './map-tool-colors.js';
 import { home, isNearHome } from './home.js';
 import { createCinematicCamera } from './cinematic-camera.js';
 import { imageryHistory, loadReleases, releaseForDay, tileFor, waybackAttribution } from './wayback.js';
@@ -130,13 +132,13 @@ createGotoBox({ map, toggle: byId('goto-toggle'), box: byId('goto-box'), mark: c
 const historyMode = byId('history-mode');
 const historyDate = byId('history-date');
 const sight = createSightTool({ map, toggle: byId('sight-toggle'), panel: byId('sight-panel'), onChange: sightChanged });
-// One map tool at a time (sun, measure, line of sight, skyline panorama), since they all place points with map clicks.
-const sun = createSunTool({ map, toggle: byId('sun-toggle'), panel: byId('sun-panel'), photo: () => photoInput.get()?.metadata, onActivate: () => { sight.close(); measure.setActive(false); skyline.close(); } });
+// One map tool at a time (sun, measure, line of sight, range rings, skyline panorama), since they all place points with map clicks.
+const sun = createSunTool({ map, toggle: byId('sun-toggle'), panel: byId('sun-panel'), photo: () => photoInput.get()?.metadata, onActivate: () => { sight.close(); measure.setActive(false); rangeRings.close(); skyline.close(); } });
 byId('sight-toggle').addEventListener('click', () => {
   if (sight.active) sun.close();
 });
 // One map tool at a time: opening either the measure tool or line of sight closes the other.
-const measure = createMeasureTool({ map, toggle: byId('measure-toggle'), panel: byId('measure-panel'), onActivate: () => { sight.setActive(false); sun.close(); skyline.close(); }, notify: content => toast(content) });
+const measure = createMeasureTool({ map, toggle: byId('measure-toggle'), panel: byId('measure-panel'), onActivate: () => { sight.setActive(false); sun.close(); rangeRings.close(); skyline.close(); }, notify: content => toast(content) });
 byId('sight-toggle').addEventListener('click', () => {
   if (sight.active) {
     measure.setActive(false);
@@ -160,6 +162,11 @@ const skyline = createSkylineTool({
     onFallback: next => onNote(`Trying another Overpass server (${serverName(next)}) for peak names…`),
     onRetry: (delay, urls) => onNote(`Overpass ${urls.length > 1 ? 'servers are' : 'server is'} busy. Trying again in ${Math.round(delay / 1000)} seconds…`)
   })
+});
+// Range rings start on the coordinate display's marked point, or the map center when nothing is marked.
+const rangeRings = createRangeRingsTool({ map, toggle: byId('range-toggle'), panel: byId('range-panel'), markedPoint: () => coordinateHud?.getPin() ?? null, onActivate: () => { sight.setActive(false); sun.close(); measure.setActive(false); }, notify: content => toast(content) });
+byId('sight-toggle').addEventListener('click', () => {
+  if (sight.active) rangeRings.close();
 });
 // Plays a radar sweep over the map while a query runs, then pings each result as it arrives.
 const radar = createRadarSweep({ map, toggle: byId('radar-toggle'), points: () => presentElements(elements, changeMarks).map(coordinates).filter(Boolean), notify: toast });
@@ -1253,7 +1260,11 @@ function selectResult(key, move) {
   selected = key;
   pins.select(key);
   updateTraceButton();
+  // A result picked on the map turns the table to the page that holds its row, unless the filter hides it.
+  const holding = pageForKey(shownRows(), key, keyFor, pageSize, page);
+  if (holding != null) page = holding;
   renderRows();
+  revealSelectedRow();
   const layer = layers.get(key);
   if (move && layer) {
     if (clusters.reveal(key)) return;
@@ -1374,18 +1385,61 @@ function showSortHeaders() {
   }
 }
 
+// The rows the table shows, filtered and sorted, across all pages.
+function shownRows(showSight = sight.hasViewshed()) {
+  const terms = parseResultFilter(byId('filter-results').value.trim());
+  // Filtering first leaves fewer rows to sort, and gives the same order because the sort is stable.
+  return tableOrder(showSight, terms.length ? elements.filter(item => resultMatches(item, terms)) : elements);
+}
+
+// What has keyboard focus in the table before a redraw, so it can be put back afterwards.
+function tableFocus() {
+  const active = document.activeElement;
+  if (!active || active === document.body) return null;
+  if (active.id === 'previous' || active.id === 'next') return { kind: active.id };
+  const button = active.closest?.('#result-rows button.row-name');
+  return button ? { kind: 'row', key: button.dataset.key } : null;
+}
+
+function restoreTableFocus(focus) {
+  const target = focusAfterRender(focus, {
+    keys: [...byId('result-rows').querySelectorAll('button.row-name:not(:disabled)')].map(button => button.dataset.key),
+    previousDisabled: byId('previous').disabled,
+    nextDisabled: byId('next').disabled
+  });
+  if (!target) return;
+  const node = target.kind === 'row' ? [...byId('result-rows').querySelectorAll('button.row-name')].find(button => button.dataset.key === target.key)
+    : target.kind === 'info' ? byId('page-info') : target.kind === 'filter' ? byId('filter-results') : byId(target.kind);
+  node?.focus({ preventScroll: target.kind !== 'row' });
+}
+
+// Scrolls the table box so the selected row is in view, without scrolling the page around it.
+function revealSelectedRow() {
+  const row = byId('result-rows').querySelector('tr.is-selected');
+  const wrap = row?.closest('.table-wrap');
+  if (!wrap) return;
+  const box = wrap.getBoundingClientRect();
+  const rect = row.getBoundingClientRect();
+  const top = box.top + (wrap.querySelector('thead')?.offsetHeight ?? 0);
+  if (rect.top < top) wrap.scrollTop -= top - rect.top;
+  else if (rect.bottom > box.bottom) wrap.scrollTop += rect.bottom - box.bottom;
+}
+
 function renderRows() {
   const filter = byId('filter-results').value.trim();
-  const terms = parseResultFilter(filter);
   const showSight = sight.hasViewshed();
-  // Filtering first leaves fewer rows to sort, and gives the same order because the sort is stable.
-  const filtered = tableOrder(showSight, terms.length ? elements.filter(item => resultMatches(item, terms)) : elements);
+  const focus = tableFocus();
+  const filtered = shownRows(showSight);
+  // A filter or a smaller result set can leave the page past the end; show the last page instead of nothing.
+  page = Math.min(page, Math.max(0, Math.ceil(filtered.length / pageSize) - 1));
   const offset = page * pageSize;
   byId('sight-heading-column').hidden = !showSight;
   const rows = filtered.slice(offset, offset + pageSize).map(item => {
     const key = keyFor(item);
     const row = element('tr', selected === key ? 'is-selected' : null);
     const name = element('button', 'row-name', featureName(item));
+    name.dataset.key = key;
+    if (selected === key) name.setAttribute('aria-current', 'true');
     name.disabled = !layers.has(key);
     name.addEventListener('click', () => selectResult(key, true));
     const coord = coordinates(item);
@@ -1432,6 +1486,7 @@ function renderRows() {
   shown.textContent = shownSummary(filtered.length, elements.length);
   shown.hidden = !shown.textContent;
   showSortHeaders();
+  restoreTableFocus(focus);
 }
 
 function emptyCell(state) {
@@ -1620,7 +1675,7 @@ function showHistory() {
     const now = Date.now();
     const pinnable = canPin(entries);
     const rows = new Map();
-    list.replaceChildren(...shown.map(entry => {
+    const historyRow = entry => {
       const key = historyEntryKey(entry);
       const label = historyLabel(entry);
       const row = element('li', entry.pinned ? 'history-item pinned' : 'history-item');
@@ -1645,6 +1700,17 @@ function showHistory() {
       row.append(open, pin, remove);
       rows.set(key, { open, pin, remove });
       return row;
+    };
+    // Entries sit under day headings (Pinned, Today, Yesterday, Past 7 days, Older), each its own list.
+    list.replaceChildren(...groupHistory(shown, now).map(({ key, label, entries: grouped }) => {
+      const group = element('li', `history-group history-group-${key}`);
+      const heading = element('h3', 'history-group-heading', label);
+      heading.id = `history-group-${key}`;
+      const items = element('ul', 'history-group-list');
+      items.setAttribute('aria-labelledby', heading.id);
+      items.append(...grouped.map(historyRow));
+      group.append(heading, items);
+      return group;
     }));
     const unpinned = entries.filter(entry => !entry.pinned).length;
     if (!unpinned) confirming = false;
@@ -2036,6 +2102,11 @@ function applyPinTheme(theme) {
   const read = name => style.getPropertyValue(`--${name}`);
   setPinPalette({ pin: read('pin'), ok: read('ok'), danger: read('danger'), warn: read('warn'), muted: read('muted'), background: read('bg'), text: read('text') });
 }
+// Map tools that draw with JavaScript take the theme's --map-tool-* colors, then redraw what they show.
+function applyMapToolColors() {
+  applyMapToolTheme(document.documentElement);
+  for (const tool of [measure, sight, sun, tracer, coordinateHud]) tool?.retheme?.();
+}
 const themeMenu = byId('theme-menu');
 const themePicker = createThemePicker({
   menu: themeMenu,
@@ -2043,14 +2114,17 @@ const themePicker = createThemePicker({
   onChange: theme => {
     applyPinTheme(theme);
     pins.retheme();
+    applyMapToolColors();
     // A street basemap follows the theme's tone; imagery stays as it is.
     const next = preferredBasemap(theme, basemap);
     if (next !== basemap) selectBasemap(next);
   }
 });
-createDisclosureMenu({ details: themeMenu, items: themePicker.buttons });
+// The Theme menu opens from the keyboard on the current theme.
+createDisclosureMenu({ details: themeMenu, items: themePicker.buttons, preferChecked: true });
 applyPinTheme(themePicker.theme);
 pins.retheme();
+applyMapToolColors();
 selectBasemap(basemap);
 createCommandPalette({ dialog: byId('command-palette'), button: byId('palette-button'), isBlocked: () => byId('dialog').open });
 byId('server-button').addEventListener('click', () => {

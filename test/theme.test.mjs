@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
-import { applyTheme, defaultTheme, parseTheme, preferredBasemap, readTheme, themeClasses, themeInfo, themeList, themes, themeStorageKey, writeTheme } from '../public/theme.js';
+import { applyTheme, createThemePicker, defaultTheme, parseTheme, preferredBasemap, readTheme, themeClasses, themeInfo, themeList, themes, themeStorageKey, writeTheme } from '../public/theme.js';
 
 const read = path => readFileSync(new URL(path, import.meta.url), 'utf8');
 
@@ -149,4 +149,36 @@ test('the page loads the boot script in the head as a file, which the CSP allows
   assert.match(head, /<script src="\/theme-boot\.js"><\/script>/);
   assert.ok(head.indexOf('theme-boot.js') < head.indexOf('/styles.css'));
   assert.match(head, /<link rel="stylesheet" href="\/themes\.css">/);
+});
+
+test('the Theme menu marks the current theme as the checked radio item', () => {
+  const element = () => {
+    const attributes = {};
+    return {
+      attributes, dataset: {}, style: { setProperty() {} }, children: [],
+      setAttribute(name, value) { attributes[name] = String(value); },
+      getAttribute(name) { return attributes[name] ?? null; },
+      append(...nodes) { this.children.push(...nodes); },
+      addEventListener() {}
+    };
+  };
+  globalThis.document = { createElement: element, querySelector: () => null };
+  globalThis.window = { addEventListener() {} };
+  const summary = element();
+  const root = { classList: { toggle() {} } };
+  try {
+    const picker = createThemePicker({ menu: { querySelector: () => summary }, options: element(), root, storage: memoryStorage({ [themeStorageKey]: 'field' }) });
+    assert.ok(picker.buttons.every(button => button.getAttribute('role') === 'menuitemradio'));
+    assert.deepEqual(picker.buttons.filter(button => button.getAttribute('aria-checked') === 'true').map(button => button.dataset.theme), ['field']);
+    assert.ok(picker.buttons.every(button => button.getAttribute('aria-pressed') === null), 'aria-pressed does not belong on a radio item');
+    picker.set('terminal');
+    assert.deepEqual(picker.buttons.filter(button => button.getAttribute('aria-checked') === 'true').map(button => button.dataset.theme), ['terminal']);
+    assert.equal(summary.getAttribute('aria-label'), 'Theme: Terminal');
+  } finally {
+    delete globalThis.document;
+    delete globalThis.window;
+  }
+  const css = read('../public/themes.css');
+  assert.match(css, /\.theme-option\[aria-checked=true\]\{/);
+  assert.ok(!css.includes('.theme-option[aria-pressed'), 'the checked style follows aria-checked');
 });

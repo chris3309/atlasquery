@@ -23,6 +23,7 @@ export const paletteActions = [
   { id: 'measure', title: 'Measure distance and area', group: 'Map', icon: 'i-ruler', target: '#measure-toggle', keywords: 'ruler distance area length bearing perimeter' },
   { id: 'trace', title: 'Trace network from selected result', group: 'Map', icon: 'i-network', target: '#trace-selected', keywords: 'follow connected power line grid substation pipeline railway river waterway tracer' },
   { id: 'sun', title: 'Sun and shadows', group: 'Map', icon: 'i-sun', target: '#sun-toggle', keywords: 'shadow solar sunrise sunset azimuth elevation time of day' },
+  { id: 'range', title: 'Range rings and bearing line', group: 'Map', icon: 'i-range', target: '#range-toggle', keywords: 'distance circles radius radii bearing cone azimuth direction estimate from point' },
   { id: 'coord-format', title: 'Switch coordinate format', group: 'Map', icon: 'i-target', target: '[data-hud="format"]', keywords: 'decimal degrees dms mgrs lat lng latitude longitude' },
   { id: 'coord-copy', title: 'Copy coordinates', group: 'Map', icon: 'i-copy', target: '[data-hud="copy"]', keywords: 'clipboard lat lng latitude longitude marked point map center' },
   { id: 'compare', title: 'Compare imagery', group: 'Map', icon: 'i-compare', target: '#compare-toggle', keywords: 'swipe split before after change wayback side by side' },

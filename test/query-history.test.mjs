@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  addHistoryEntry, canPin, clearUnpinned, filterHistory, historyEntryKey, historyLimit, loadHistory, normalizeHistoryEntry,
+  addHistoryEntry, canPin, clearUnpinned, filterHistory, groupHistory, historyEntryKey, historyGroup, historyLimit, loadHistory, normalizeHistoryEntry,
   orderHistory, pinLimit, relativeTime, removeHistoryEntry, serializeHistory, setHistoryPin
 } from '../public/query-history.js';
 
@@ -134,6 +134,30 @@ test('the filter matches description, query text, label and clue plan, ignoring 
   assert.deepEqual(match('libraries motorway'), []);
 });
 
+test('history groups entries under day headings', () => {
+  const now = new Date(2026, 11, 21, 15, 0).getTime();
+  const at = (day, hour) => new Date(2026, 11, day, hour, 0).getTime();
+  const entries = orderHistory([
+    ql('pinned old', at(1, 9), { pinned: true }),
+    ql('this afternoon', at(21, 14)),
+    ql('after midnight', at(21, 0)),
+    ql('late yesterday', at(20, 23)),
+    ql('last tuesday', at(16, 10)),
+    ql('a week ago', at(14, 10)),
+    ql('november', new Date(2026, 10, 2, 8).getTime())
+  ]);
+  const groups = groupHistory(entries, now);
+  assert.deepEqual(groups.map(group => group.label), ['Pinned', 'Today', 'Yesterday', 'Past 7 days', 'Older']);
+  assert.deepEqual(groups.map(group => group.entries.map(entry => entry.source)), [
+    ['pinned old'], ['this afternoon', 'after midnight'], ['late yesterday'], ['last tuesday'], ['a week ago', 'november']
+  ]);
+  // Empty groups are left out, and a clock a little ahead of an entry still reads as today.
+  assert.deepEqual(groupHistory([ql('soon', now + 60000)], now).map(group => group.key), ['today']);
+  assert.deepEqual(groupHistory([], now), []);
+  assert.equal(historyGroup(ql('x', at(15, 12)), now), 'week');
+  assert.equal(historyGroup(ql('x', at(14, 23)), now), 'older');
+});
+
 test('relative time labels', () => {
   const now = new Date(2026, 11, 16, 14, 30).getTime();
   const at = (...parts) => new Date(...parts).getTime();
@@ -151,4 +175,20 @@ test('relative time labels', () => {
   const earlyMorning = at(2026, 11, 16, 0, 30);
   assert.equal(relativeTime(at(2026, 11, 15, 23, 0), earlyMorning), 'Yesterday');
   assert.equal(relativeTime(at(2026, 11, 16, 0, 10), earlyMorning), '20 min ago');
+});
+
+test('history search folds letters the way the results filter does', () => {
+  const entries = [
+    ql('nwr["name"="Hauptstraße"]({{bbox}});out;', 3, { description: 'Hauptstraße in Köln' }),
+    ql('nwr["amenity"="cafe"]({{bbox}});out;', 2, { description: 'Cafés in Łódź' }),
+    clue(1)
+  ];
+  entries[2].generated.plan.place = 'Tromsø, Norway';
+  const match = text => filterHistory(entries, text).map(entry => entry.time);
+  assert.deepEqual(match('strasse'), [3]);
+  assert.deepEqual(match('STRASSE koln'), [3]);
+  assert.deepEqual(match('lodz'), [2]);
+  assert.deepEqual(match('Łódź'), [2]);
+  assert.deepEqual(match('tromso'), [1]);
+  assert.deepEqual(match('hauptstraße'), [3]);
 });

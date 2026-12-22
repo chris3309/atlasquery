@@ -76,3 +76,24 @@ export function shownSummary(shown, total, locale) {
   if (!(total > 0) || shown >= total) return '';
   return `${shown.toLocaleString(locale)} of ${total.toLocaleString(locale)} shown`;
 }
+
+// The page that holds the row with this key, so selecting a result on the map can bring its row into view.
+// Returns the current page when the row is on it, and null when the shown rows do not include it (it is
+// filtered out, or nothing is selected), so the table stays where it is.
+export function pageForKey(rows, key, keyOf, pageSize, current = 0) {
+  if (key == null || !(pageSize > 0)) return null;
+  const index = rows.findIndex(row => keyOf(row) === key);
+  if (index < 0) return null;
+  const page = Math.floor(index / pageSize);
+  return page === current ? current : page;
+}
+
+// Where keyboard focus goes after the table is redrawn. A row's name button comes back by its key; a pager
+// button that is now disabled hands focus to the other pager button, so focus never falls to the page body.
+export function focusAfterRender(focus, { keys, previousDisabled, nextDisabled }) {
+  if (!focus) return null;
+  if (focus.kind === 'row') return keys.includes(focus.key) ? { kind: 'row', key: focus.key } : keys.length ? { kind: 'row', key: keys[0] } : { kind: 'filter' };
+  if (focus.kind === 'previous') return !previousDisabled ? focus : !nextDisabled ? { kind: 'next' } : { kind: 'info' };
+  if (focus.kind === 'next') return !nextDisabled ? focus : !previousDisabled ? { kind: 'previous' } : { kind: 'info' };
+  return null;
+}
