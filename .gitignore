@@ -2,4 +2,4 @@ dist/
 .env
 .env.local
 node_modules/
-.openai/.sites/
+.openai/
