@@ -12,7 +12,8 @@ import { coordinateText, moreMapLinks, placeLinks } from './place-links.js';
 import { createCoordinateHud } from './coordinate-hud.js';
 import { createGotoBox } from './goto-box.js';
 import { createCaseBoard } from './case-panel.js';
-import { createPhotoInput, unreadableNote } from './photo-input.js';
+import { createPhotoInput, isPhotoFile, unreadableNote } from './photo-input.js';
+import { guardFileDrops } from './drop-guard.js';
 import { createPhotoConsole } from './photo-console-view.js';
 import { describeLocation, describeTaken } from './photo-metadata.js';
 import { isOsmRecord, resultsToCsv } from './csv-export.js';
@@ -49,7 +50,7 @@ import { createTerrain3d } from './terrain-3d.js';
 import { createTimeline } from './timeline-scrubber.js';
 import { createPinLayer } from './pin-layer.js';
 import { setPinPalette } from './pin-style.js';
-import { createDisclosureMenu, createMapToolsMenu } from './map-tools-menu.js';
+import { createDisclosureMenu, createMapToolsMenu, linkMenu } from './map-tools-menu.js';
 import { createNetworkTracer } from './network-trace-layer.js';
 import { createWikidataLoader, wikidataId } from './wikidata.js';
 
@@ -1972,6 +1973,13 @@ byId('region-show').addEventListener('click', () => {
 document.addEventListener('paste', event => {
   if (clueMode && !controller) photoInput.pasted(event);
 });
+// A file dropped beside the photo box (or anywhere else that doesn't take files) would replace the app with
+// the file. The drop is cancelled, and a photo missed in clue mode gets a pointer to the box.
+guardFileDrops(document, event => {
+  if (clueMode && Array.from(event.dataTransfer?.files ?? []).some(isPhotoFile)) {
+    showMessage('generate-message', 'Drop the photo on the photo box to add it.');
+  }
+});
 run.addEventListener('click', runQuery);
 byId('view-search').addEventListener('click', runQuery);
 for (const button of document.querySelectorAll('[data-example]')) {
@@ -2075,6 +2083,11 @@ layerPicker.addEventListener('keydown', event => {
   layerPicker.open = false;
   layerToggle.focus();
 });
+// The basemap picker closes with the other menus: when one of them opens, when focus leaves it, and on Escape.
+layerPicker.addEventListener('focusout', event => {
+  if (layerPicker.open && event.relatedTarget && !layerPicker.contains(event.relatedTarget)) layerPicker.open = false;
+});
+linkMenu({ details: layerPicker, close: () => { layerPicker.open = false; } });
 // Every map tool but zoom, fit and the basemap sits in the Map tools menu; see map-tools-menu.js.
 createMapToolsMenu({ details: byId('map-tools'), panel: mapPanel });
 const exportMenu = byId('export-menu');

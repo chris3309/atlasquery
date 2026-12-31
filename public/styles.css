@@ -903,12 +903,18 @@ td.empty-cell{width:auto;padding:22px 21px;white-space:normal;font-family:inheri
 /* Timeline scrubber: the time machine date on a track along the bottom of the map. Overlays anchored to the
    bottom of the map move up by --timeline-lift while it is open. */
 @property --pos{syntax:'<number>';inherits:true;initial-value:1}
-.map-panel{--timeline-lift:0px}
+/* The Skyline panorama strip lifts them too, by --skyline-lift, and lifts the timeline itself above the
+   strip. The coordinate display and Leaflet's bottom controls already sit above the strip by their own
+   bottom offsets, so they only take the timeline's lift. */
+.map-panel{--timeline-lift:0px;--skyline-lift:0px}
 .map-panel.timeline-open{--timeline-lift:68px}
-.map-panel :is(.coord-hud,.map-coords,.map-alert,.leaflet-bottom){translate:0 calc(-1 * var(--timeline-lift));transition:translate .35s cubic-bezier(.2,.8,.2,1)}
+.map-panel.skyline-open{--skyline-lift:var(--skyline-height)}
+.map-panel :is(.coord-hud,.map-coords,.leaflet-bottom){translate:0 calc(-1 * var(--timeline-lift));transition:translate .35s cubic-bezier(.2,.8,.2,1)}
+.map-panel .map-alert{translate:0 calc(-1 * (var(--timeline-lift) + var(--skyline-lift)));transition:translate .35s cubic-bezier(.2,.8,.2,1)}
+.map-panel .timeline{translate:0 calc(-1 * var(--skyline-lift))}
 /* The overview map and the camera readout keep their own transitions, so they only take the lift. */
-.map-panel :is(.minimap,.flight-hud){translate:0 calc(-1 * var(--timeline-lift))}
-@media(min-width:701px){.map-panel .map-bars{translate:0 calc(-1 * var(--timeline-lift));transition:translate .35s cubic-bezier(.2,.8,.2,1)}}
+.map-panel :is(.minimap,.flight-hud){translate:0 calc(-1 * (var(--timeline-lift) + var(--skyline-lift)))}
+@media(min-width:701px){.map-panel :is(.map-bars,.compare-bar){translate:0 calc(-1 * (var(--timeline-lift) + var(--skyline-lift)));transition:translate .35s cubic-bezier(.2,.8,.2,1)}}
 @media(max-width:700px){.map-panel :is(.view-button,.sight-panel){translate:0 calc(-1 * var(--timeline-lift))}}
 .timeline{position:absolute;z-index:3;left:16px;right:62px;bottom:10px;height:56px;display:flex;align-items:center;gap:14px;padding:0 8px 0 9px;border:1px solid color-mix(in srgb,var(--accent) 41%,var(--bg));border-radius:11px;background:repeating-linear-gradient(180deg,color-mix(in srgb,var(--accent) 3%,transparent) 0 1px,transparent 1px 3px),linear-gradient(180deg,color-mix(in srgb,color-mix(in srgb,var(--surface) 98%,var(--accent)) 90%,transparent),color-mix(in srgb,var(--bg) 96%,transparent));backdrop-filter:blur(8px) saturate(1.15);box-shadow:inset 0 1px 0 color-mix(in srgb,var(--accent) 11%,transparent),0 0 24px color-mix(in srgb,var(--accent) 12%,transparent),0 8px 22px color-mix(in srgb,var(--shadow) 45%,transparent);color:var(--text);animation:atlas-timeline-in .45s cubic-bezier(.2,.8,.2,1)}
 @keyframes atlas-timeline-in{from{opacity:0;transform:translateY(14px)}}
