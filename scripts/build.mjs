@@ -1,4 +1,5 @@
 import { mkdir, readFile, readdir, writeFile, copyFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 
 const assets = {};
@@ -59,6 +60,11 @@ export default { fetch(request, env) { return handleRequest(request, env, serveA
 `;
 
 await mkdir('dist/server', { recursive: true });
-await mkdir('dist/.openai', { recursive: true });
 await writeFile('dist/server/index.js', worker);
-await copyFile('.openai/hosting.json', 'dist/.openai/hosting.json');
+
+// Hosting settings stay out of the repository. When a local .openai/hosting.json
+// exists, the build still copies it so a hosted Site keeps its project link.
+if (existsSync('.openai/hosting.json')) {
+  await mkdir('dist/.openai', { recursive: true });
+  await copyFile('.openai/hosting.json', 'dist/.openai/hosting.json');
+}
